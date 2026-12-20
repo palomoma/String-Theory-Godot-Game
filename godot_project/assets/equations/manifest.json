@@ -1,0 +1,8 @@
+{
+  "ideal_string": "res://assets/equations/eq_ideal_string.png",
+  "ideal_string_active": "res://assets/equations/eq_ideal_string_active.png",
+  "cents_deviation": "res://assets/equations/eq_cents.png",
+  "thermal_strain": "res://assets/equations/eq_thermal_strain.png",
+  "first_law": "res://assets/equations/eq_first_law.png",
+  "radiation": "res://assets/equations/eq_radiation.png"
+}

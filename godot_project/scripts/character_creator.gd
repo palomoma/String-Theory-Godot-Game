@@ -1,11 +1,8 @@
 extends Control
 
 var _name_edit: LineEdit
-var _preview_root: Node3D
-var _head_mat: StandardMaterial3D
-var _hair_mat: StandardMaterial3D
-var _jacket_mat: StandardMaterial3D
-var _shirt_mat: StandardMaterial3D
+var _preview_char: StylizedCharacter
+var _anim_mode: String = "Idle"
 
 const SKIN_OPTIONS: Array[Color] = [
 	Color(0.95, 0.80, 0.69),
@@ -46,16 +43,15 @@ func _ready() -> void:
 	hbox.add_theme_constant_override("separation", 24)
 	add_child(hbox)
 
-	# Left: Customization Controls
 	var left_pad := MarginContainer.new()
 	left_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left_pad.add_theme_constant_override("margin_left", 48)
-	left_pad.add_theme_constant_override("margin_top", 40)
-	left_pad.add_theme_constant_override("margin_bottom", 40)
+	left_pad.add_theme_constant_override("margin_top", 38)
+	left_pad.add_theme_constant_override("margin_bottom", 38)
 	hbox.add_child(left_pad)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 12)
+	vbox.add_theme_constant_override("separation", 11)
 	left_pad.add_child(vbox)
 
 	var title := Label.new()
@@ -76,20 +72,34 @@ func _ready() -> void:
 
 	_add_swatch_row(vbox, "Skin Tone", SKIN_OPTIONS, func(c: Color) -> void:
 		GameState.skin_color = c
-		_head_mat.albedo_color = c
+		_sync_preview_colors()
 	)
 	_add_swatch_row(vbox, "Hair Color", HAIR_OPTIONS, func(c: Color) -> void:
 		GameState.hair_color = c
-		_hair_mat.albedo_color = c
+		_sync_preview_colors()
 	)
 	_add_swatch_row(vbox, "Jacket Style", JACKET_OPTIONS, func(c: Color) -> void:
 		GameState.jacket_color = c
-		_jacket_mat.albedo_color = c
+		_sync_preview_colors()
 	)
 	_add_swatch_row(vbox, "Shirt Color", SHIRT_OPTIONS, func(c: Color) -> void:
 		GameState.shirt_color = c
-		_shirt_mat.albedo_color = c
+		_sync_preview_colors()
 	)
+
+	var anim_row := HBoxContainer.new()
+	anim_row.add_theme_constant_override("separation", 10)
+	vbox.add_child(anim_row)
+	for anim_name in ["Idle", "Walk", "Talk"]:
+		var ab := Button.new()
+		ab.text = "Pose: %s" % anim_name
+		ab.pressed.connect(func() -> void:
+			AudioManager.play_click()
+			_anim_mode = anim_name
+			if _preview_char != null:
+				_preview_char.play_anim(anim_name)
+		)
+		anim_row.add_child(ab)
 
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 14)
@@ -110,7 +120,6 @@ func _ready() -> void:
 	)
 	btn_row.add_child(back_btn)
 
-	# Right: 3D Live Character Preview
 	var vpc := SubViewportContainer.new()
 	vpc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vpc.stretch = true
@@ -122,6 +131,16 @@ func _ready() -> void:
 	vpc.add_child(vp)
 
 	_build_preview_scene(vp)
+
+
+func _sync_preview_colors() -> void:
+	if _preview_char != null:
+		_preview_char.apply_colors(
+			GameState.skin_color,
+			GameState.hair_color,
+			GameState.jacket_color,
+			GameState.shirt_color
+		)
 
 
 func _add_swatch_row(parent: VBoxContainer, label: String, colors: Array[Color], cb: Callable) -> void:
@@ -155,67 +174,33 @@ func _build_preview_scene(vp: SubViewport) -> void:
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color(0.08, 0.12, 0.18)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.75, 0.80, 0.90)
-	e.ambient_light_energy = 0.9
+	e.ambient_light_color = Color(0.80, 0.85, 0.94)
+	e.ambient_light_energy = 0.95
 	env.environment = e
 	vp.add_child(env)
 
 	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-35, 35, 0)
+	light.rotation_degrees = Vector3(-32, 35, 0)
 	vp.add_child(light)
 
 	var cam := Camera3D.new()
-	cam.position = Vector3(0.0, 1.15, 2.55)
+	cam.position = Vector3(0.0, 1.08, 2.75)
 	vp.add_child(cam)
-	cam.look_at(Vector3(0.0, 0.95, 0.0))
+	cam.look_at(Vector3(0.0, 0.92, 0.0))
 
-	_preview_root = Node3D.new()
-	vp.add_child(_preview_root)
-
-	_head_mat = _std_mat(GameState.skin_color)
-	_hair_mat = _std_mat(GameState.hair_color)
-	_jacket_mat = _std_mat(GameState.jacket_color)
-	_shirt_mat = _std_mat(GameState.shirt_color)
-	var jeans := _std_mat(Color(0.16, 0.20, 0.28))
-
-	_add_part(Vector3(0.42, 0.78, 0.22), Vector3(0, 0.39, 0), jeans)
-	_add_part(Vector3(0.50, 0.62, 0.26), Vector3(0, 1.09, 0), _jacket_mat)
-	_add_part(Vector3(0.22, 0.54, 0.27), Vector3(0, 1.10, 0.01), _shirt_mat)
-	_add_sphere(0.17, Vector3(0, 1.58, 0), _head_mat)
-	_add_part(Vector3(0.36, 0.14, 0.36), Vector3(0, 1.71, -0.02), _hair_mat)
-
-
-func _std_mat(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 0.7
-	return m
-
-
-func _add_part(sz: Vector3, pos: Vector3, m: Material) -> void:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = sz
-	mi.mesh = bm
-	mi.material_override = m
-	mi.position = pos
-	_preview_root.add_child(mi)
-
-
-func _add_sphere(r: float, pos: Vector3, m: Material) -> void:
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = r
-	sm.height = r * 2.0
-	mi.mesh = sm
-	mi.material_override = m
-	mi.position = pos
-	_preview_root.add_child(mi)
+	_preview_char = StylizedCharacter.new()
+	vp.add_child(_preview_char)
+	_preview_char.setup(
+		GameState.skin_color,
+		GameState.hair_color,
+		GameState.jacket_color,
+		GameState.shirt_color
+	)
 
 
 func _process(delta: float) -> void:
-	if _preview_root != null:
-		_preview_root.rotate_y(delta * 0.75)
+	if _preview_char != null:
+		_preview_char.rotate_y(delta * 0.55)
 
 
 func _on_begin() -> void:

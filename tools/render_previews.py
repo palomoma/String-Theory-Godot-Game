@@ -73,6 +73,31 @@ def main() -> None:
     setup_render_stage((0.25, -3.1, 1.35), (0.25, 0.0, 0.45))
     render_to("preview_props_3q.png")
 
+    # 4. Character Human & Organic Vegetation (full framing + headshot)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    import_glb("character_human.glb", (0.0, 0.0, 0.0))
+    setup_render_stage((1.25, -4.45, 1.05), (0.0, 0.0, 0.90))
+    render_to("preview_character_3q.png")
+
+    bpy.context.scene.camera.location = (0.45, -1.35, 1.62)
+    from mathutils import Vector
+    bpy.context.scene.camera.rotation_euler = Vector((-0.45, 1.35, -0.02)).to_track_quat("-Z", "Y").to_euler()
+    render_to("preview_character_head.png")
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    import_glb("palm_tree.glb", (-2.4, 0.0, 0.0))
+    import_glb("street_tree.glb", (2.4, 0.0, 0.0))
+    import_glb("planter_shrub.glb", (0.0, -0.4, 0.0))
+    setup_render_stage((0.0, -16.5, 4.2), (0.0, 0.0, 3.3))
+    render_to("preview_vegetation.png")
+
+    # 5. Guitar Headstock & Tuning Machines closeup
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    import_glb("guitar_lp.glb", (-0.14, 0.0, 0.0))
+    import_glb("guitar_strat.glb", (0.16, 0.0, 0.0))
+    setup_render_stage((0.0, -0.78, 0.90), (0.0, 0.0, 0.88))
+    render_to("preview_headstocks.png")
+
 
 if __name__ == "__main__":
     main()

@@ -28,15 +28,22 @@ var _dialogue_lines: Array[String] = []
 var _dialogue_index: int = 0
 var _dialogue_open: bool = false
 
+# 3D Full-Framed Guitar Inspection Modal
 var _inspect_panel: PanelContainer
+var _inspect_vp: SubViewport
+var _inspect_root: Node3D
+var _inspect_cam: Camera3D
 var _inspect_title: Label
 var _inspect_specs: Label
 var _inspect_buy_btn: Button
 var _inspect_spec: Dictionary = {}
 var _inspect_open: bool = false
+var _inspect_dragging: bool = false
 
 var _tuner_ui: TunerStationUI
-
+var _notebook_panel: PanelContainer
+var _notebook_body: Label
+var _notebook_eq: EquationCard
 var _full_map_panel: PanelContainer
 var _full_map_canvas: Control
 var _help_panel: PanelContainer
@@ -81,7 +88,6 @@ func _ready() -> void:
 
 	var panel_style := _panel_style(Color(0.06, 0.09, 0.14, 0.76))
 
-	# Top-left exploration HUD
 	_tl_panel = PanelContainer.new()
 	_tl_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tl_panel.position = Vector2(16, 16)
@@ -117,20 +123,19 @@ func _ready() -> void:
 
 	var hint_lbl := Label.new()
 	hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint_lbl.text = "WASD Move | Shift Sprint | E Interact | M Minimap | Tab Full Map | H Help | F1 Hide HUD | Esc Pause"
+	hint_lbl.text = "WASD Move | Shift Sprint | E Interact | N Notes | M Minimap | Tab Map | H Help | Esc Pause"
 	hint_lbl.add_theme_font_size_override("font_size", 11)
 	hint_lbl.add_theme_color_override("font_color", Color(0.74, 0.80, 0.88))
 	tl_box.add_child(hint_lbl)
 
-	# Toast notification
 	_toast_label = Label.new()
 	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_label.anchor_left = 0.5
 	_toast_label.anchor_right = 0.5
 	_toast_label.anchor_top = 0.14
 	_toast_label.anchor_bottom = 0.14
-	_toast_label.offset_left = -300
-	_toast_label.offset_right = 300
+	_toast_label.offset_left = -320
+	_toast_label.offset_right = 320
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.add_theme_font_size_override("font_size", 16)
 	_toast_label.add_theme_color_override("font_color", Color(0.55, 0.95, 0.72))
@@ -139,7 +144,6 @@ func _ready() -> void:
 	_toast_label.visible = false
 	add_child(_toast_label)
 
-	# Minimap (top-right)
 	_minimap_panel = PanelContainer.new()
 	_minimap_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_minimap_panel.anchor_left = 1.0
@@ -157,7 +161,6 @@ func _ready() -> void:
 	_minimap_canvas.draw.connect(_draw_minimap)
 	_minimap_panel.add_child(_minimap_canvas)
 
-	# Experiment-only Scientific Telemetry (hidden during ordinary exploration)
 	_thermo_panel = PanelContainer.new()
 	_thermo_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_thermo_panel.anchor_left = 1.0
@@ -176,7 +179,7 @@ func _ready() -> void:
 	_thermo_label.add_theme_color_override("font_color", Color(0.80, 0.92, 1.0))
 	_thermo_panel.add_child(_thermo_label)
 
-	var dstyle := _panel_style(Color(0.05, 0.08, 0.13, 0.94))
+	var dstyle := _panel_style(Color(0.05, 0.08, 0.13, 0.95))
 	dstyle.border_width_top = 2
 	dstyle.border_width_bottom = 2
 	dstyle.border_width_left = 2
@@ -185,6 +188,7 @@ func _ready() -> void:
 
 	_build_dialogue_panel(dstyle)
 	_build_inspect_panel(dstyle)
+	_build_notebook_panel(dstyle)
 	_build_full_map_panel(dstyle)
 	_build_help_panel(dstyle)
 
@@ -211,9 +215,9 @@ func _build_dialogue_panel(dstyle: StyleBoxFlat) -> void:
 	_dialogue_panel.anchor_right = 0.5
 	_dialogue_panel.anchor_top = 1.0
 	_dialogue_panel.anchor_bottom = 1.0
-	_dialogue_panel.offset_left = -390
-	_dialogue_panel.offset_right = 390
-	_dialogue_panel.offset_top = -185
+	_dialogue_panel.offset_left = -400
+	_dialogue_panel.offset_right = 400
+	_dialogue_panel.offset_top = -195
 	_dialogue_panel.offset_bottom = -20
 	_dialogue_panel.add_theme_stylebox_override("panel", dstyle)
 	_dialogue_panel.visible = false
@@ -247,44 +251,162 @@ func _build_inspect_panel(dstyle: StyleBoxFlat) -> void:
 	_inspect_panel.anchor_right = 0.5
 	_inspect_panel.anchor_top = 0.5
 	_inspect_panel.anchor_bottom = 0.5
-	_inspect_panel.offset_left = -280
-	_inspect_panel.offset_right = 280
-	_inspect_panel.offset_top = -180
-	_inspect_panel.offset_bottom = 180
+	_inspect_panel.offset_left = -410
+	_inspect_panel.offset_right = 410
+	_inspect_panel.offset_top = -255
+	_inspect_panel.offset_bottom = 255
 	_inspect_panel.add_theme_stylebox_override("panel", dstyle)
 	_inspect_panel.visible = false
 	add_child(_inspect_panel)
 
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 18)
+	_inspect_panel.add_child(hbox)
+
+	# Full-framed 3D Guitar Preview (uncropped!)
+	var vpc := SubViewportContainer.new()
+	vpc.custom_minimum_size = Vector2(300, 460)
+	vpc.stretch = true
+	vpc.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			_inspect_dragging = ev.pressed
+		elif ev is InputEventMouseMotion and _inspect_dragging and _inspect_root != null:
+			_inspect_root.rotate_y(ev.relative.x * 0.015)
+	)
+	hbox.add_child(vpc)
+
+	_inspect_vp = SubViewport.new()
+	_inspect_vp.own_world_3d = true
+	_inspect_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	vpc.add_child(_inspect_vp)
+
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.07, 0.10, 0.16)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.85, 0.88, 0.94)
+	e.ambient_light_energy = 1.0
+	env.environment = e
+	_inspect_vp.add_child(env)
+	var dl := DirectionalLight3D.new()
+	dl.rotation_degrees = Vector3(-30, 30, 0)
+	_inspect_vp.add_child(dl)
+	_inspect_cam = Camera3D.new()
+	_inspect_cam.fov = 42.0
+	_inspect_cam.position = Vector3(0.0, 0.56, 1.55)
+	_inspect_vp.add_child(_inspect_cam)
+	_inspect_cam.look_at(Vector3(0.0, 0.54, 0.0))
+	_inspect_root = Node3D.new()
+	_inspect_vp.add_child(_inspect_root)
+
 	var iv := VBoxContainer.new()
+	iv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	iv.add_theme_constant_override("separation", 10)
-	_inspect_panel.add_child(iv)
+	hbox.add_child(iv)
 
 	_inspect_title = Label.new()
-	_inspect_title.add_theme_font_size_override("font_size", 19)
+	_inspect_title.add_theme_font_size_override("font_size", 21)
 	_inspect_title.add_theme_color_override("font_color", Color(0.98, 0.85, 0.48))
 	iv.add_child(_inspect_title)
 
 	_inspect_specs = Label.new()
 	_inspect_specs.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_inspect_specs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_inspect_specs.add_theme_font_size_override("font_size", 14)
 	_inspect_specs.add_theme_color_override("font_color", Color(0.92, 0.94, 0.98))
 	iv.add_child(_inspect_specs)
 
+	var rot_hint := Label.new()
+	rot_hint.text = "Drag the 3D guitar to inspect body contour, neck, and headstock."
+	rot_hint.add_theme_font_size_override("font_size", 12)
+	rot_hint.add_theme_color_override("font_color", Color(0.65, 0.78, 0.90))
+	iv.add_child(rot_hint)
+
 	var btn_row := HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 12)
+	btn_row.add_theme_constant_override("separation", 10)
 	iv.add_child(btn_row)
+
+	var pluck_btn := Button.new()
+	pluck_btn.text = "Strum Preview"
+	pluck_btn.custom_minimum_size = Vector2(130, 38)
+	pluck_btn.pressed.connect(func() -> void:
+		AudioManager.play_guitar_pluck(float(_inspect_spec.get("freq", 220.0)))
+	)
+	btn_row.add_child(pluck_btn)
 
 	_inspect_buy_btn = Button.new()
 	_inspect_buy_btn.text = "Purchase Guitar"
-	_inspect_buy_btn.custom_minimum_size = Vector2(200, 38)
+	_inspect_buy_btn.custom_minimum_size = Vector2(180, 38)
 	_inspect_buy_btn.pressed.connect(_on_buy_pressed)
 	btn_row.add_child(_inspect_buy_btn)
 
 	var close_btn := Button.new()
 	close_btn.text = "Close [Esc]"
-	close_btn.custom_minimum_size = Vector2(120, 38)
+	close_btn.custom_minimum_size = Vector2(110, 38)
 	close_btn.pressed.connect(close_inspection)
 	btn_row.add_child(close_btn)
+
+
+func _build_notebook_panel(dstyle: StyleBoxFlat) -> void:
+	_notebook_panel = PanelContainer.new()
+	_notebook_panel.anchor_left = 0.5
+	_notebook_panel.anchor_right = 0.5
+	_notebook_panel.anchor_top = 0.5
+	_notebook_panel.anchor_bottom = 0.5
+	_notebook_panel.offset_left = -360
+	_notebook_panel.offset_right = 360
+	_notebook_panel.offset_top = -255
+	_notebook_panel.offset_bottom = 255
+	_notebook_panel.add_theme_stylebox_override("panel", dstyle)
+	_notebook_panel.visible = false
+	add_child(_notebook_panel)
+
+	var nv := VBoxContainer.new()
+	nv.add_theme_constant_override("separation", 10)
+	_notebook_panel.add_child(nv)
+
+	var hdr := HBoxContainer.new()
+	nv.add_child(hdr)
+	var nt := Label.new()
+	nt.text = "Research Notebook & Mission Log  [N / Esc to Close]"
+	nt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nt.add_theme_font_size_override("font_size", 18)
+	nt.add_theme_color_override("font_color", Color(0.96, 0.84, 0.44))
+	hdr.add_child(nt)
+	var nb_close := Button.new()
+	nb_close.text = "Close"
+	nb_close.pressed.connect(func() -> void:
+		_notebook_panel.visible = false
+		inspection_closed.emit()
+	)
+	hdr.add_child(nb_close)
+
+	_notebook_body = Label.new()
+	_notebook_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notebook_body.add_theme_font_size_override("font_size", 13)
+	_notebook_body.add_theme_color_override("font_color", Color(0.90, 0.94, 0.98))
+	nv.add_child(_notebook_body)
+
+	_notebook_eq = EquationCard.new()
+	_notebook_eq.configure_ideal_string()
+	nv.add_child(_notebook_eq)
+
+
+func _refresh_notebook() -> void:
+	var g_name := str(GameState.purchased_guitar.get("name", "None yet"))
+	var g_neck := str(GameState.purchased_guitar.get("neck", "—"))
+	var g_str := str(GameState.purchased_guitar.get("strings", "—"))
+	var m1_str := "Completed" if GameState.mission1_stage >= 4 else "In Progress"
+	var m2_str := "Completed (+100$ Research Stipend)" if GameState.mission2_stage >= 3 else ("In Progress" if GameState.mission2_stage >= 1 else "Locked (Finish M1 first)")
+	_notebook_body.text = (
+		"Engineer: %s   |   Purchased Guitar: %s\n" % [GameState.player_name, g_name]
+		+ "Specs: %s   |   %s\n\n" % [g_neck, g_str]
+		+ "Mission 1 (Your First Guitar): %s\n" % m1_str
+		+ "Mission 2 (Getting in Tune — Ideal Vibrating String): %s\n\n" % m2_str
+		+ "Key Takeaway: Increasing tension F increases frequency f as sqrt(F) when L and mu are fixed. "
+		+ "Upcoming AME 310 labs explore how temperature changes L and F through thermal strain (alpha * delta_T)."
+	)
 
 
 func _build_full_map_panel(dstyle: StyleBoxFlat) -> void:
@@ -318,7 +440,7 @@ func _build_full_map_panel(dstyle: StyleBoxFlat) -> void:
 	mv.add_child(_full_map_canvas)
 
 	var leg := Label.new()
-	leg.text = "Green: Apartment (Home) | Gold: Thermal Fret & Luthiery | Cyan: Teaching Studio (M2) | Gray: Upcoming Labs"
+	leg.text = "Green: Apartment | Gold: Guitar Store | Cyan: Teaching Studio (M2) | Gray: Upcoming Labs"
 	leg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	leg.add_theme_font_size_override("font_size", 12)
 	mv.add_child(leg)
@@ -353,9 +475,8 @@ func _build_help_panel(dstyle: StyleBoxFlat) -> void:
 	body.text = (
 		"Movement: W / A / S / D  (Hold Shift to Sprint, Space to Jump)\n"
 		+ "Camera: Move Mouse  (Left Click to capture, Esc for Pause Menu)\n"
-		+ "Interact: E  (Open doors, talk to NPCs, inspect guitars, use stations)\n"
-		+ "Navigation: M toggles Minimap, Tab opens Full Neighborhood Map\n"
-		+ "Display: F1 minimizes HUD overlays\n\n"
+		+ "Interact: E  (Open doors, talk to NPCs, inspect guitars, use workbench)\n"
+		+ "Tools: N Research Notebook | M Minimap | Tab Full Map | F1 Hide HUD\n\n"
 		+ "Stuck? Open Pause [Esc] and click 'Return to Apartment'."
 	)
 	body.add_theme_font_size_override("font_size", 14)
@@ -431,11 +552,9 @@ func _draw_full_map() -> void:
 	var c := _full_map_canvas
 	var sz := c.size
 	c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.09, 0.12, 0.17))
-	# World x in [-30, 40], z in [-16, 32]
 	var to_px := func(wx: float, wz: float) -> Vector2:
 		return Vector2((wx + 30.0) / 70.0 * sz.x, (wz + 16.0) / 48.0 * sz.y)
 
-	# University Avenue & Cross street
 	var av_tl: Vector2 = to_px.call(-30.0, 3.0)
 	var av_br: Vector2 = to_px.call(40.0, 11.0)
 	c.draw_rect(Rect2(av_tl, av_br - av_tl), Color(0.22, 0.24, 0.28))
@@ -496,6 +615,15 @@ func open_guitar_inspection(spec: Dictionary) -> void:
 	_inspect_open = true
 	_inspect_panel.visible = true
 	_prompt_label.text = ""
+	for c in _inspect_root.get_children():
+		c.queue_free()
+	var packed := load(str(spec.get("glb", "res://assets/models/guitar_lp.glb"))) as PackedScene
+	if packed != null:
+		var inst := packed.instantiate() as Node3D
+		if inst != null:
+			_inspect_root.rotation_degrees = Vector3(0.0, 18.0, 0.0)
+			_inspect_root.add_child(inst)
+
 	_inspect_title.text = "%s — $%d" % [str(spec.get("name", "Guitar")), int(spec.get("price", 0))]
 	_inspect_specs.text = (
 		"Scale Length: %s\n" % str(spec.get("scale", "24.75\""))
@@ -552,11 +680,18 @@ func _on_buy_pressed() -> void:
 
 
 func is_modal_open() -> bool:
-	return _dialogue_open or _inspect_open or _tuner_ui.visible or _full_map_panel.visible or _help_panel.visible
+	return _dialogue_open or _inspect_open or _tuner_ui.visible or _full_map_panel.visible or _help_panel.visible or _notebook_panel.visible
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _tuner_ui.visible:
+		return
+
+	if _notebook_panel.visible:
+		if event is InputEventKey and event.pressed and (event.keycode == KEY_N or event.keycode == KEY_ESCAPE):
+			_notebook_panel.visible = false
+			inspection_closed.emit()
+			get_viewport().set_input_as_handled()
 		return
 
 	if _full_map_panel.visible:
@@ -598,6 +733,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			GameState.show_minimap = not GameState.show_minimap
 			refresh_objective()
 			GameState.save_game()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_N:
+			_refresh_notebook()
+			_notebook_panel.visible = true
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_TAB:
 			_full_map_panel.visible = true

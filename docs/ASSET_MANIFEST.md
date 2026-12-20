@@ -23,8 +23,14 @@ All 3D models in `godot_project/assets/models/` are generated in-house using Ble
 | `bed_frame.glb` | Student bed with headboard, mattress, blanket, 2 pillows | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
 | `sofa.glb` | 2-seat fabric apartment sofa with cushions | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
 | `bookshelf.glb` | 4-tier wooden bookcase stocked with books | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
-| `palm_tree.glb` | Southern California fan/feather palm tree | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
-| `street_tree.glb` | Broadleaf urban shade tree | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `palm_tree.glb` | Tapered ringed curved trunk with 14 arched multi-segment fronds | `tools/generate_characters_and_foliage.py` (Blender 5.3.1) | Original / Project-authored |
+| `street_tree.glb` | Branched trunk with layered organic foliage canopy | `tools/generate_characters_and_foliage.py` (Blender 5.3.1) | Original / Project-authored |
+| `planter_shrub.glb` | Beveled stone street planter with leafy shrub | `tools/generate_characters_and_foliage.py` (Blender 5.3.1) | Original / Project-authored |
+| `streetlamp.glb` | Fluted lamppost with curved gooseneck arm & lantern | `tools/generate_characters_and_foliage.py` (Blender 5.3.1) | Original / Project-authored |
+| `character_human.glb` | Rigged stylized human (14-bone Armature, Idle/Walk/Talk NLA strips, hands/face/hair/jacket) | `tools/generate_characters_and_foliage.py` (Blender 5.3.1) | Original / Project-authored |
+| `oscilloscope_cart.glb` | Rolling laboratory oscilloscope & analyzer cart | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `lab_stool.glb` | Adjustable 5-caster laboratory stool | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
 | `parked_car.glb` | Stylized compact sedan for street parking | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `assets/equations/*.png` | High-DPI transparent STIX LaTeX equation textures (`eq_ideal_string`, `eq_cents`, `eq_thermal_strain`, `eq_first_law`, `eq_radiation`) | `tools/render_equations.py` (Matplotlib MathText) | Original / Project-authored |
 
 Audio effects and ambient music in `godot_project/scripts/audio_manager.gd` are synthesized procedurally via `AudioStreamGenerator`.

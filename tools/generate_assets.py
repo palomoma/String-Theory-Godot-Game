@@ -295,9 +295,24 @@ def build_electric_guitar(
             kx = 0.078 + (i % 2) * 0.038
             kz = bridge_z - 0.035 - (i // 2) * 0.042
             add_cyl(f"Knob_{i}", 0.012, 0.013, (kx, y_surf - 0.006, kz), black, rot=(math.radians(90.0), 0.0, 0.0))
+        # Pickup selector toggle switch (skip floating position on Flying V)
+        if style not in ("v", "flyingv"):
+            add_cyl("SwitchPlate", 0.013, 0.003, (-0.088, y_surf - 0.002, bridge_z + 0.175), cream, rot=(math.radians(90.0), 0.0, 0.0))
+            add_cyl("SwitchTip", 0.005, 0.016, (-0.088, y_surf - 0.010, bridge_z + 0.175), cream, rot=(math.radians(75.0), 0.0, 0.0))
+        else:
+            add_cyl("SwitchTip", 0.005, 0.016, (0.068, y_surf - 0.010, bridge_z - 0.032), cream, rot=(math.radians(75.0), 0.0, 0.0))
 
-    # Bridge & Stopbar
-    add_box("Bridge", (0.084, 0.012, 0.018), (0.0, y_surf - 0.006, bridge_z), chrome, bevel=0.002)
+    # Pickup pole pieces (6 chrome dots per pickup)
+    for dz in ([0.052, 0.118, 0.184] if style == "strat" else [0.055, 0.158] if style != "tele" else []):
+        for p in range(6):
+            px_p = -0.024 + p * 0.0096
+            add_cyl(f"Pole_{dz}_{p}", 0.0022, 0.004, (px_p, y_surf - 0.011, bridge_z + dz), chrome, rot=(math.radians(90.0), 0.0, 0.0), segs=8)
+
+    # Bridge, 6 Individual Saddles & Stopbar
+    add_box("Bridge", (0.086, 0.010, 0.020), (0.0, y_surf - 0.005, bridge_z), chrome, bevel=0.002)
+    for i in range(6):
+        sx = -0.026 + (i / 5.0) * 0.052
+        add_box(f"Saddle_{i}", (0.007, 0.006, 0.010), (sx, y_surf - 0.009, bridge_z + (i % 2) * 0.0015), chrome, bevel=0.001)
     if style in ("lp", "flyingv"):
         add_box("Stopbar", (0.088, 0.010, 0.012), (0.0, y_surf - 0.005, bridge_z - 0.038), chrome, bevel=0.002)
 
@@ -305,42 +320,72 @@ def build_electric_guitar(
     nut_z = bridge_z + scale_len
     neck_start_z = bridge_z + 0.195
     neck_len = nut_z - neck_start_z
-    add_box("Neck", (0.048, 0.020, neck_len), (0.0, y_surf + 0.008, neck_start_z + neck_len * 0.5), neck_mat, bevel=0.003)
+    add_box("Neck", (0.048, 0.020, neck_len), (0.0, y_surf + 0.008, neck_start_z + neck_len * 0.5), neck_mat, bevel=0.004)
 
     fb_start_z = bridge_z + 0.175
     fb_len = nut_z - fb_start_z
     add_box("Fretboard", (0.050, 0.006, fb_len), (0.0, y_surf - 0.005, fb_start_z + fb_len * 0.5), fb_mat, bevel=0.001)
-    add_box("Nut", (0.046, 0.007, 0.005), (0.0, y_surf - 0.008, nut_z), cream)
+    add_box("Nut", (0.047, 0.007, 0.006), (0.0, y_surf - 0.008, nut_z), cream, bevel=0.001)
 
     for n in range(1, 23):
         fz = bridge_z + scale_len * (1.0 - 2.0 ** (-n / 12.0))
         add_box(f"Fret_{n}", (0.049, 0.0022, 0.0018), (0.0, y_surf - 0.0088, fz), chrome)
+    # Fretboard inlay dots (3, 5, 7, 9, 12, 15, 17, 19, 21)
+    for fret_dot in (3, 5, 7, 9, 15, 17, 19, 21):
+        f_prev = bridge_z + scale_len * (1.0 - 2.0 ** (-(fret_dot - 1) / 12.0))
+        f_curr = bridge_z + scale_len * (1.0 - 2.0 ** (-fret_dot / 12.0))
+        add_cyl(f"Inlay_{fret_dot}", 0.0026, 0.0015, (0.0, y_surf - 0.0082, 0.5 * (f_prev + f_curr)), cream, rot=(math.radians(90.0), 0.0, 0.0), segs=10)
 
-    # Headstock (tilts slightly back toward +Y)
-    tilt = math.radians(10.0) if style in ("lp", "flyingv") else math.radians(3.0)
-    head_len = 0.165
-    head_z = nut_z + head_len * 0.5 - 0.004
-    head_y = y_surf + 0.004 + math.sin(tilt) * (head_len * 0.45)
-    add_box("Headstock", (0.068, 0.015, head_len), (0.0, head_y, head_z), body_mat, rot=(tilt, 0.0, 0.0), bevel=0.003)
+    # Sculpted Contoured Headstocks (Open-Book 3+3, Curved Strat/Tele Scroll, Arrowhead V)
+    tilt = math.radians(11.0) if style in ("lp", "v", "flyingv") else math.radians(3.5)
+    head_y_base = y_surf + 0.003
+    if style == "lp":
+        hs_ctrl = [
+            (-0.024, 0.0), (0.024, 0.0), (0.040, 0.035), (0.037, 0.145),
+            (0.020, 0.165), (0.0, 0.156), (-0.020, 0.165), (-0.037, 0.145), (-0.040, 0.035),
+        ]
+    elif style in ("v", "flyingv"):
+        hs_ctrl = [
+            (-0.024, 0.0), (0.024, 0.0), (0.042, 0.065), (0.028, 0.168),
+            (0.0, 0.195), (-0.028, 0.168), (-0.042, 0.065),
+        ]
+    else:  # Strat / Tele / Superstrat 6-in-line scroll silhouette
+        hs_ctrl = [
+            (-0.024, 0.0), (0.024, 0.0), (0.026, 0.060), (0.022, 0.125),
+            (0.030, 0.165), (0.012, 0.184), (-0.018, 0.175), (-0.032, 0.140),
+            (-0.032, 0.045),
+        ]
+    hs_pts = [(x, nut_z + z) for (x, z) in catmull_rom_closed(hs_ctrl, 3)]
+    hs_obj = build_extruded_xz("Headstock", hs_pts, 0.015, body_mat, y_center=head_y_base, bevel=0.0025)
+    # Tilt headstock around the nut pivot
+    bpy.context.view_layer.objects.active = hs_obj
+    for v in hs_obj.data.vertices:
+        dz = v.co.z - nut_z
+        dy = v.co.y - head_y_base
+        v.co.y = head_y_base + dy * math.cos(tilt) + dz * math.sin(tilt)
+        v.co.z = nut_z - dy * math.sin(tilt) + dz * math.cos(tilt)
 
-    # 6 Tuning Machines (PegBtn_0..5 can be rotated cleanly!)
+    # 6 Tuning Machines (PegBtn_0..5 rotate cleanly on their shafts)
     peg_posts: list[tuple[float, float, float]] = []
     for i in range(6):
         if style in ("strat", "tele", "superstrat"):
-            px = -0.036
-            pz = nut_z + 0.025 + i * 0.023
+            px = -0.040
+            pz = nut_z + 0.024 + i * 0.023
+            post_x = -0.016 + i * 0.001
         else:
-            px = -0.038 if i < 3 else 0.038
-            pz = nut_z + 0.032 + (i % 3) * 0.038
-        py = y_surf + 0.002 + math.sin(tilt) * (pz - nut_z)
-        post_x = px * 0.45 if style not in ("strat", "tele", "superstrat") else -0.015 + i * 0.001
-        add_cyl(f"PegPost_{i}", 0.0042, 0.022, (post_x, py - 0.007, pz), chrome, rot=(math.radians(90.0) + tilt, 0.0, 0.0))
-        add_box(f"PegBtn_{i}", (0.016, 0.005, 0.010), (px, py, pz), chrome, rot=(tilt, 0.0, 0.0), bevel=0.001)
-        peg_posts.append((post_x, py - 0.011, pz))
+            px = -0.048 if i < 3 else 0.048
+            pz = nut_z + 0.034 + (i % 3) * 0.038
+            post_x = -0.022 if i < 3 else 0.022
+        py = head_y_base + math.sin(tilt) * (pz - nut_z)
+        add_cyl(f"PegBush_{i}", 0.0065, 0.004, (post_x, py - 0.007, pz), chrome, rot=(math.radians(90.0) + tilt, 0.0, 0.0), segs=12)
+        add_cyl(f"PegPost_{i}", 0.0042, 0.022, (post_x, py - 0.011, pz), chrome, rot=(math.radians(90.0) + tilt, 0.0, 0.0), segs=12)
+        add_cyl(f"PegShaft_{i}", 0.0032, abs(px - post_x), (0.5 * (px + post_x), py + 0.002, pz), chrome, rot=(0.0, math.radians(90.0), 0.0), segs=8)
+        add_box(f"PegBtn_{i}", (0.016, 0.006, 0.012), (px, py + 0.002, pz), chrome, rot=(tilt, 0.0, 0.0), bevel=0.0015)
+        peg_posts.append((post_x, py - 0.013, pz))
 
-    # 6 Strings (bridge -> nut AND nut -> tuning post)
-    radii = [0.00135, 0.00115, 0.00095, 0.00080, 0.00068, 0.00058]
-    y_str = y_surf - 0.0115
+    # 6 Strings (bridge saddle -> nut AND nut -> tuning post)
+    radii = [0.00140, 0.00120, 0.00100, 0.00084, 0.00072, 0.00060]
+    y_str = y_surf - 0.0122
     for i in range(6):
         t = i / 5.0
         xb = -0.026 + 0.052 * t
@@ -564,40 +609,6 @@ def build_bookshelf() -> None:
     export_glb("bookshelf.glb")
 
 
-def build_palm_tree() -> None:
-    clear_scene()
-    bark = make_mat("PalmBark", (0.42, 0.34, 0.26, 1.0), roughness=0.92)
-    frond = make_mat("PalmFrond", (0.20, 0.48, 0.22, 1.0), roughness=0.72)
-    segs = 8
-    h_step = 0.68
-    for i in range(segs):
-        r_bot = 0.22 - i * 0.014
-        x_off = math.sin(i * 0.22) * 0.18
-        add_cyl(f"Trunk_{i}", r_bot, h_step + 0.05, (x_off, 0.0, i * h_step + h_step * 0.5), bark, rot=(0.0, math.radians(math.cos(i * 0.22) * 4.0), 0.0), segs=10)
-    top_x = math.sin((segs - 1) * 0.22) * 0.18
-    top_z = segs * h_step
-    for f in range(10):
-        ang = f * (2.0 * math.pi / 10.0)
-        droop = math.radians(24.0 + (f % 2) * 10.0)
-        add_box(f"Frond_{f}", (2.05, 0.36, 0.04), (top_x + math.cos(ang) * 0.98, math.sin(ang) * 0.98, top_z - 0.12), frond, rot=(0.0, droop, ang), bevel=0.01)
-    export_glb("palm_tree.glb")
-
-
-def build_street_tree() -> None:
-    clear_scene()
-    bark = make_mat("Bark", (0.36, 0.26, 0.18, 1.0), roughness=0.92)
-    leaf = make_mat("Leaves", (0.22, 0.46, 0.20, 1.0), roughness=0.80)
-    add_cyl("Trunk", 0.18, 2.2, (0.0, 0.0, 1.1), bark, segs=10)
-    for i, (cx, cy, cz, r) in enumerate([(0.0, 0.0, 2.9, 1.25), (-0.75, 0.45, 2.55, 0.90), (0.80, -0.35, 2.65, 0.92), (0.20, 0.70, 2.75, 0.85)]):
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=r, location=(cx, cy, cz))
-        obj = bpy.context.active_object
-        obj.name = f"Canopy_{i}"
-        for p in obj.data.polygons:
-            p.use_smooth = True
-        assign_mat(obj, leaf)
-    export_glb("street_tree.glb")
-
-
 def build_parked_car() -> None:
     clear_scene()
     paint = make_mat("CarPaint", (0.22, 0.38, 0.56, 1.0), roughness=0.22, metallic=0.65)
@@ -613,6 +624,40 @@ def build_parked_car() -> None:
             add_cyl(f"Tire_{wx}_{wy}", 0.32, 0.22, (wx, wy, 0.32), tire, rot=(math.radians(90.0), 0.0, 0.0), segs=18)
             add_cyl(f"Rim_{wx}_{wy}", 0.20, 0.23, (wx, wy, 0.32), rim, rot=(math.radians(90.0), 0.0, 0.0), segs=14)
     export_glb("parked_car.glb")
+
+
+def build_oscilloscope_cart() -> None:
+    """Rolling scientific oscilloscope & frequency analyzer cart for Teaching Studio."""
+    clear_scene()
+    frame = make_mat("CartSteel", (0.20, 0.22, 0.26, 1.0), 0.38, 0.78)
+    chassis = make_mat("ScopeBody", (0.84, 0.86, 0.88, 1.0), 0.45, 0.15)
+    screen = make_mat("ScopeScreen", (0.04, 0.14, 0.18, 1.0), 0.15, 0.10)
+    dial = make_mat("ScopeDial", (0.14, 0.16, 0.20, 1.0), 0.35, 0.30)
+
+    add_box("ShelfBot", (0.68, 0.50, 0.03), (0.0, 0.0, 0.12), frame, bevel=0.004)
+    add_box("ShelfTop", (0.68, 0.50, 0.03), (0.0, 0.0, 0.82), frame, bevel=0.004)
+    for lx in (-0.31, 0.31):
+        for ly in (-0.22, 0.22):
+            add_cyl(f"CartPost_{lx}_{ly}", 0.018, 0.78, (lx, ly, 0.46), frame)
+            add_cyl(f"Caster_{lx}_{ly}", 0.032, 0.025, (lx, ly, 0.032), dial, rot=(0.0, math.radians(90.0), 0.0))
+    add_box("ScopeBox", (0.48, 0.38, 0.30), (0.0, 0.02, 0.985), chassis, bevel=0.008)
+    add_box("ScopeBezel", (0.26, 0.02, 0.20), (-0.08, -0.172, 0.99), screen, bevel=0.003)
+    for i in range(4):
+        add_cyl(f"ScopeKnob_{i}", 0.016, 0.018, (0.14, -0.178, 0.90 + i * 0.055), dial, rot=(math.radians(90.0), 0.0, 0.0))
+    export_glb("oscilloscope_cart.glb")
+
+
+def build_lab_stool() -> None:
+    clear_scene()
+    steel = make_mat("StoolSteel", (0.20, 0.22, 0.25, 1.0), 0.35, 0.85)
+    pad = make_mat("StoolPad", (0.14, 0.15, 0.17, 1.0), 0.78)
+    add_cyl("Seat", 0.19, 0.065, (0.0, 0.0, 0.62), pad, segs=20)
+    add_cyl("Column", 0.024, 0.46, (0.0, 0.0, 0.38), steel, segs=12)
+    add_cyl("FootRing", 0.15, 0.016, (0.0, 0.0, 0.22), steel, segs=18)
+    for i in range(5):
+        ang = i * math.tau / 5.0
+        add_strut(f"BaseLeg_{i}", (0.0, 0.0, 0.12), (math.cos(ang) * 0.25, math.sin(ang) * 0.25, 0.02), 0.015, steel)
+    export_glb("lab_stool.glb")
 
 
 def main() -> None:
@@ -631,8 +676,8 @@ def main() -> None:
     build_bed()
     build_sofa()
     build_bookshelf()
-    build_palm_tree()
-    build_street_tree()
+    build_oscilloscope_cart()
+    build_lab_stool()
     build_parked_car()
     print("All Blender GLB assets exported successfully.")
 

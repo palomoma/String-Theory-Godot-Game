@@ -11,6 +11,8 @@ var connected: bool = false
 var _http: HTTPRequest
 var _busy: bool = false
 var _pending_kind: String = ""
+var _queued_retune_idx: int = -1
+var _queued_retune_delta: float = 0.0
 
 
 func _ready() -> void:
@@ -44,12 +46,23 @@ func reset_chamber(initial_temp: float = 20.0, env_temp: float = 45.0, h_conv: f
 
 
 func mission2_start(gear: Dictionary) -> void:
-	_busy = false
+	_queued_retune_idx = -1
+	_queued_retune_delta = 0.0
+	if _busy:
+		_http.cancel_request()
+		_busy = false
 	_send_post("/mission2/start", {"gear": gear}, "mission2")
 
 
 func mission2_retune(string_index: int, delta_cents: float) -> void:
-	_busy = false
+	if _busy:
+		if _queued_retune_idx == string_index or _queued_retune_idx < 0:
+			_queued_retune_idx = string_index
+			_queued_retune_delta += delta_cents
+		else:
+			_queued_retune_idx = string_index
+			_queued_retune_delta = delta_cents
+		return
 	_send_post("/mission2/retune", {
 		"string_index": string_index,
 		"delta_cents": delta_cents,
@@ -99,6 +112,12 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 	var data: Dictionary = parsed
 	if _pending_kind == "mission2":
 		mission2_updated.emit(data)
+		if _queued_retune_idx >= 0 and absf(_queued_retune_delta) > 0.0001:
+			var idx := _queued_retune_idx
+			var d := _queued_retune_delta
+			_queued_retune_idx = -1
+			_queued_retune_delta = 0.0
+			mission2_retune(idx, d)
 	elif _pending_kind == "health" and data.has("state"):
 		state_updated.emit(data["state"])
 	elif data.has("neck"):

@@ -10,6 +10,9 @@ var _home_stand_anchor: Node3D
 var _home_guitar_node: Node3D = null
 var _studio_stand_anchor: Node3D
 var _studio_guitar_node: Node3D = null
+var _andrew_char: StylizedCharacter
+var _penkova_char: StylizedCharacter
+var _active_speaker_char: StylizedCharacter = null
 
 var _chamber_modes: Array[Dictionary] = [
 	{"name": "Room 20°C", "env_temp": 20.0, "h": 12.0, "radiation": false},
@@ -137,6 +140,10 @@ func _ready() -> void:
 
 	if not GameState.purchased_guitar.is_empty():
 		_refresh_guitar_props(GameState.purchased_guitar)
+	if _andrew_char != null:
+		_andrew_char.set_track_target(_player)
+	if _penkova_char != null:
+		_penkova_char.set_track_target(_player)
 
 	if not GameState.intro_seen and not ("--snapshot" in OS.get_cmdline_user_args()):
 		GameState.intro_seen = true
@@ -150,15 +157,14 @@ func _ready() -> void:
 func _capture_snapshots() -> void:
 	_player.set_ui_locked(true)
 	var cam := Camera3D.new()
-	cam.fov = 74.0
+	cam.fov = 72.0
 	add_child(cam)
 	cam.current = true
 	var out_dir := ProjectSettings.globalize_path("res://").path_join("../docs/renders").simplify_path()
 	var shots := [
-		["godot_apartment.png", Vector3(-13.8, 1.85, -2.5), Vector3(-9.0, 1.1, -7.8)],
-		["godot_street.png", Vector3(-5.0, 2.6, 13.5), Vector3(5.0, 1.8, -5.0)],
-		["godot_guitar_store.png", Vector3(3.0, 2.1, -2.4), Vector3(8.5, 1.5, -11.5)],
-		["godot_teaching_studio.png", Vector3(7.0, 2.0, 17.2), Vector3(11.5, 1.5, 23.0)],
+		["godot_street_v2.png", Vector3(-4.5, 2.2, 13.8), Vector3(6.0, 2.1, -4.5)],
+		["godot_studio_v2.png", Vector3(6.6, 1.9, 17.6), Vector3(11.4, 1.5, 23.8)],
+		["godot_char_npc.png", Vector3(8.5, 1.55, 19.6), Vector3(9.2, 1.45, 22.8)],
 	]
 	for s in shots:
 		cam.position = s[1]
@@ -169,6 +175,41 @@ func _capture_snapshots() -> void:
 		var img := get_viewport().get_texture().get_image()
 		if img != null:
 			img.save_png(out_dir.path_join(s[0]))
+
+	# Also capture Physical 3D Tuner UI + MathText Equation + Oscilloscope!
+	_hud.open_tuner("res://assets/models/guitar_lp.glb")
+	_hud.update_tuner_state({
+		"strings": [
+			{"idx": 0, "note": "E4", "f0": 329.6276, "freq": 325.59, "cents": -21.3, "tension": 66.66, "mu0": 0.00040, "L0": 0.62865, "in_tune": false},
+			{"idx": 1, "note": "B3", "f0": 246.9417, "freq": 246.94, "cents": 0.0, "tension": 68.82, "mu0": 0.00071, "L0": 0.62865, "in_tune": true},
+			{"idx": 2, "note": "G3", "f0": 195.9977, "freq": 192.85, "cents": -28.0, "tension": 64.10, "mu0": 0.00112, "L0": 0.62865, "in_tune": false},
+			{"idx": 3, "note": "D3", "f0": 146.8324, "freq": 148.11, "cents": 15.0, "tension": 83.20, "mu0": 0.00238, "L0": 0.62865, "in_tune": false},
+			{"idx": 4, "note": "A2", "f0": 110.0, "freq": 108.80, "cents": -19.0, "tension": 85.40, "mu0": 0.00456, "L0": 0.62865, "in_tune": false},
+			{"idx": 5, "note": "E2", "f0": 82.4069, "freq": 83.60, "cents": 25.0, "tension": 79.10, "mu0": 0.00715, "L0": 0.62865, "in_tune": false},
+		],
+		"all_in_tune": false,
+		"floating_bridge": false,
+		"safeguard_note": "",
+	})
+	var tuner_ui := _hud.find_child("*TunerStationUI*", false, false)
+	for child in _hud.get_children():
+		if child is TunerStationUI:
+			(child as TunerStationUI)._on_prediction_choice(true)
+			break
+	for _i in range(12):
+		await get_tree().process_frame
+	var t_img := get_viewport().get_texture().get_image()
+	if t_img != null:
+		t_img.save_png(out_dir.path_join("godot_tuner_ui.png"))
+
+	# Also capture Mission 2 Completion Debrief (with Dr. Penkova)
+	_hud.close_tuner()
+	_on_mission2_tuner_completed()
+	for _j in range(4):
+		await get_tree().process_frame
+	var d_img := get_viewport().get_texture().get_image()
+	if d_img != null:
+		d_img.save_png(out_dir.path_join("godot_m2_debrief.png"))
 	get_tree().quit()
 
 
@@ -214,19 +255,27 @@ func _on_tuner_retune(string_index: int, delta_cents: float) -> void:
 func _on_mission2_tuner_completed() -> void:
 	GameState.complete_mission2()
 	_open_dialogue("Dr. Anita Penkova", [
-		"Well done, %s! Every string is settled within +-3 cents. You just experienced the ideal vibrating-string relationship:" % GameState.player_name,
-		"  f = (1 / 2L) * sqrt(F / mu)\nwhere f is fundamental frequency (Hz), L is vibrating length (m), F is string tension (N), and mu is linear mass density (kg/m).",
-		"Holding L and mu fixed, tightening a peg increases tension F, which raises frequency f proportional to sqrt(F). (We assume uniform tension, fixed endpoints, and negligible bending stiffness.)",
-		"Note that this equation is purely mechanical—it is NOT a thermodynamic law! In our next labs, we'll see how heating and cooling change L and tension F, causing pitch drift."
-	])
+		"Well done, %s! All 6 strings are tuned within +-3.0 cents. You just verified the ideal vibrating-string relationship:" % GameState.player_name,
+		"  f = (1 / 2L) * sqrt(F / mu)  [See Research Notebook [N] for full LaTeX equation, assumptions, and saved log!]",
+		"Holding L and mu constant, turning a peg changes tension F, shifting pitch f proportional to sqrt(F). Remember: this is a mechanical law, NOT a thermodynamic law.",
+		"Next in AME 310: we'll expose your guitar to cold, heat, and orbital vacuum to see how thermal expansion changes L and tension F!"
+	], _penkova_char)
 
 
 func _on_modal_closed() -> void:
+	if _active_speaker_char != null:
+		_active_speaker_char.set_talking(false)
+		_active_speaker_char = null
 	if not _pause_panel.visible and not _hud.is_modal_open():
 		_player.set_ui_locked(false)
 
 
-func _open_dialogue(speaker: String, lines: Array[String]) -> void:
+func _open_dialogue(speaker: String, lines: Array[String], npc_char: StylizedCharacter = null) -> void:
+	if _active_speaker_char != null:
+		_active_speaker_char.set_talking(false)
+	_active_speaker_char = npc_char
+	if _active_speaker_char != null:
+		_active_speaker_char.set_talking(true)
 	_player.set_ui_locked(true)
 	_hud.open_dialogue(speaker, lines)
 
@@ -495,18 +544,37 @@ func _build_district_streets_and_landscaping() -> void:
 		_deco_box(Vector3(0.45, 0.02, 1.8), Vector3(-2.5 + x_off, 0.045, 1.5), crosswalk)
 		_deco_box(Vector3(0.45, 0.02, 1.8), Vector3(-2.5 + x_off, 0.045, 11.5), crosswalk)
 
-	# Streetlights, Palm Trees, Broadleaf Trees, Parked Cars
+	# Streetlamps, Palm Trees, Broadleaf Trees, Planter Shrubs, Parked Cars, Campus Students
 	for lx in [-22.0, -13.0, 3.0, 14.0, 24.0]:
-		_deco_box(Vector3(0.14, 4.8, 0.14), Vector3(lx, 2.4, 2.65), dark_metal)
-		_deco_box(Vector3(0.75, 0.12, 0.22), Vector3(lx, 4.8, 2.95), dark_metal)
-		var palm := _spawn_glb("res://assets/models/palm_tree.glb", Vector3(lx + 2.6, 0.11, 2.55), Vector3(0.0, lx * 21.0, 0.0))
+		var lamp := _spawn_glb("res://assets/models/streetlamp.glb", Vector3(lx, 0.11, 2.65), Vector3.ZERO)
+		if lamp != null:
+			add_child(lamp)
+		var palm := _spawn_glb("res://assets/models/palm_tree.glb", Vector3(lx + 2.6, 0.11, 2.45), Vector3(0.0, lx * 21.0, 0.0))
 		if palm != null:
 			add_child(palm)
+
+	for px in [-16.5, 1.5, 12.2]:
+		var planter := _spawn_glb("res://assets/models/planter_shrub.glb", Vector3(px, 0.11, -0.65), Vector3.ZERO)
+		if planter != null:
+			add_child(planter)
+		_static_box("PlanterCol_" + str(px), Vector3(1.15, 0.9, 1.15), Vector3(px, 0.56, -0.65), _invisible_mat())
 
 	for tx in [-16.0, -7.0, 7.0, 19.0]:
 		var tree := _spawn_glb("res://assets/models/street_tree.glb", Vector3(tx, 0.11, 10.6), Vector3(0.0, tx * 15.0, 0.0))
 		if tree != null:
 			add_child(tree)
+
+	# Ambient campus students near Cafe & Plaza
+	var stu1 := StylizedCharacter.new()
+	stu1.position = Vector3(19.5, 0.11, -0.4)
+	stu1.rotation_degrees = Vector3(0, -35, 0)
+	add_child(stu1)
+	stu1.setup(Color(0.72, 0.53, 0.39), Color(0.14, 0.11, 0.09), Color(0.48, 0.16, 0.18), Color(0.92, 0.92, 0.92))
+	var stu2 := StylizedCharacter.new()
+	stu2.position = Vector3(26.2, 0.11, 11.2)
+	stu2.rotation_degrees = Vector3(0, 155, 0)
+	add_child(stu2)
+	stu2.setup(Color(0.95, 0.80, 0.69), Color(0.78, 0.62, 0.30), Color(0.16, 0.42, 0.32), Color(0.20, 0.22, 0.26))
 
 	# Parked sedans along the avenue
 	for cx in [-15.5, 16.5]:
@@ -788,18 +856,19 @@ func _build_guitar_store() -> void:
 		if demo_g != null:
 			demo_stand.add_child(demo_g)
 
-	# Checkout & Repair Counter (East side) + Andrew NPC
+	# Checkout & Repair Counter (East side) + Articulated Andrew NPC
 	_static_box("CheckoutCounter", Vector3(1.0, 0.98, 4.2), origin + Vector3(4.2, 0.61, 0.6), counter_mat)
-	_deco_box(Vector3(0.40, 0.78, 0.22), origin + Vector3(5.3, 0.53, 0.6), _mat(Color(0.18, 0.19, 0.22), 0.85, 0.0))
-	_deco_box(Vector3(0.48, 0.64, 0.26), origin + Vector3(5.3, 1.24, 0.6), _mat(Color(0.20, 0.42, 0.56), 0.8, 0.0))
-	var head := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.15
-	sph.height = 0.30
-	head.mesh = sph
-	head.material_override = _mat(Color(0.84, 0.68, 0.56), 0.7, 0.0)
-	head.position = origin + Vector3(5.3, 1.74, 0.6)
-	add_child(head)
+	_andrew_char = StylizedCharacter.new()
+	_andrew_char.name = "AndrewNPC"
+	_andrew_char.position = origin + Vector3(5.3, 0.12, 0.6)
+	_andrew_char.rotation_degrees = Vector3(0, -90, 0)
+	add_child(_andrew_char)
+	_andrew_char.setup(
+		Color(0.84, 0.68, 0.56),
+		Color(0.32, 0.20, 0.12),
+		Color(0.18, 0.36, 0.52),
+		Color(0.90, 0.90, 0.88)
+	)
 
 	_make_interact_box(
 		"ShopkeeperTrigger",
@@ -815,15 +884,15 @@ func _build_guitar_store() -> void:
 					"Welcome to Thermal Fret & Luthiery, %s! Feel free to walk the showroom—we've got electrics on the back wall, acoustics to the right, and amps on the left." % GameState.player_name,
 					"Inspect at least 3 electric guitars on the display wall to compare scale length, neck wood, bridge hardware, and string alloys.",
 					"Pick whichever fits your $%d budget, then take it home to your apartment stand!" % GameState.credits
-				])
+				], _andrew_char)
 			elif GameState.mission1_stage == 2:
 				_open_dialogue("Andrew — Master Luthier", [
 					"You've checked out %d/3 guitars so far. Press [E] on any guitar along the back wall to compare specs and purchase." % mini(GameState.inspected_guitars.size(), 3)
-				])
+				], _andrew_char)
 			else:
 				_open_dialogue("Andrew — Master Luthier", [
 					"That %s is a great pick! Head back to your apartment stand—and don't forget Dr. Penkova's Teaching Studio across University Ave." % str(GameState.purchased_guitar.get("name", "guitar"))
-				])
+				], _andrew_char)
 	)
 
 
@@ -876,51 +945,99 @@ func _build_teaching_studio() -> void:
 		sl.omni_range = 10.5
 		add_child(sl)
 
-	# Lecture Whiteboard on back wall displaying f = (1 / 2L) √(F / μ)
-	_deco_box(Vector3(3.8, 1.5, 0.06), origin + Vector3(0.0, 2.05, 4.20), _mat(Color(0.94, 0.96, 0.97), 0.45, 0.0))
-	var wb_lbl := _add_sign(origin + Vector3(0.0, 2.05, 4.14), "f = (1 / 2L) × √(F / μ)\nf: Hz | L: m | F: N | μ: kg/m", Color(0.10, 0.16, 0.28))
+	# Teaching Board (dark slate + crisp MathText PNG Sprite3D + variable key)
+	_deco_box(Vector3(4.2, 1.8, 0.08), origin + Vector3(0.0, 2.05, 4.22), _mat(Color(0.08, 0.13, 0.18), 0.55, 0.0))
+	var eq_tex := load("res://assets/equations/eq_ideal_string.png") as Texture2D
+	if eq_tex != null:
+		var eq_sp := Sprite3D.new()
+		eq_sp.texture = eq_tex
+		eq_sp.pixel_size = 0.0014
+		eq_sp.position = origin + Vector3(-0.65, 2.22, 4.15)
+		eq_sp.rotation_degrees = Vector3(0, 180, 0)
+		add_child(eq_sp)
+	var wb_lbl := _add_sign(origin + Vector3(1.05, 2.05, 4.15), "IDEAL STRING MODEL\nf: Frequency (Hz)\nL: Vibrating Length (m)\nF: Tension (N)\nμ: Linear Density (kg/m)", Color(0.84, 0.92, 0.98))
 	wb_lbl.rotation_degrees = Vector3(0, 180, 0)
-	wb_lbl.pixel_size = 0.004
+	wb_lbl.pixel_size = 0.0036
 
-	# Dr. Anita Penkova NPC (respectful stylized educator matching existing character art style)
-	_deco_box(Vector3(0.40, 0.78, 0.22), origin + Vector3(-1.8, 0.53, 2.2), _mat(Color(0.18, 0.20, 0.26), 0.85, 0.0))
-	_deco_box(Vector3(0.48, 0.64, 0.26), origin + Vector3(-1.8, 1.24, 2.2), _mat(Color(0.46, 0.18, 0.22), 0.75, 0.0))
-	var head := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.15
-	sph.height = 0.30
-	head.mesh = sph
-	head.material_override = _mat(Color(0.88, 0.74, 0.64), 0.7, 0.0)
-	head.position = origin + Vector3(-1.8, 1.74, 2.2)
-	add_child(head)
+	# Dr. Anita Penkova's Instructor Workstation, Bookshelf, Instruments & Posters
+	var inst_desk := _spawn_glb("res://assets/models/study_desk.glb", origin + Vector3(-3.6, 0.12, 2.5), Vector3(0, 180, 0))
+	if inst_desk != null:
+		add_child(inst_desk)
+	_static_box("StudioDeskCol", Vector3(1.65, 0.85, 0.82), origin + Vector3(-3.6, 0.55, 2.5), _invisible_mat())
+	var inst_stool := _spawn_glb("res://assets/models/lab_stool.glb", origin + Vector3(-3.6, 0.12, 3.3), Vector3.ZERO)
+	if inst_stool != null:
+		add_child(inst_stool)
+
+	var studio_shelf := _spawn_glb("res://assets/models/bookshelf.glb", origin + Vector3(-4.95, 0.12, -1.2), Vector3(0, 90, 0))
+	if studio_shelf != null:
+		add_child(studio_shelf)
+	_static_box("StudioShelfCol", Vector3(0.42, 1.85, 1.1), origin + Vector3(-4.95, 1.04, -1.2), _invisible_mat())
+
+	# Scientific Rolling Oscilloscope Cart + Studio Amp + Lab Stools + Wall Posters
+	var osc_cart := _spawn_glb("res://assets/models/oscilloscope_cart.glb", origin + Vector3(3.1, 0.12, 2.4), Vector3(0, 180, 0))
+	if osc_cart != null:
+		add_child(osc_cart)
+	_static_box("OscCol", Vector3(0.75, 1.15, 0.55), origin + Vector3(3.1, 0.70, 2.4), _invisible_mat())
+
+	var bench_stool := _spawn_glb("res://assets/models/lab_stool.glb", origin + Vector3(1.4, 0.12, 1.35), Vector3.ZERO)
+	if bench_stool != null:
+		add_child(bench_stool)
+
+	var st_amp := _spawn_glb("res://assets/models/tube_amp.glb", origin + Vector3(4.65, 0.12, 1.6), Vector3(0, -90, 0))
+	if st_amp != null:
+		add_child(st_amp)
+
+	var ref_mnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(4.95, 2.35, -0.5), Vector3(0, -90, 0))
+	if ref_mnt != null:
+		add_child(ref_mnt)
+	var ref_g := _spawn_glb("res://assets/models/guitar_acoustic.glb", origin + Vector3(4.82, 1.35, -0.5), Vector3(0, -90, 0))
+	if ref_g != null:
+		add_child(ref_g)
+
+	# Framed Lab Posters on East/West walls
+	_deco_box(Vector3(0.04, 1.1, 0.85), origin + Vector3(-5.22, 2.05, 0.8), _mat(Color(0.16, 0.30, 0.48), 0.5, 0.0))
+	_deco_box(Vector3(0.04, 1.1, 0.85), origin + Vector3(5.22, 2.05, -2.2), _mat(Color(0.56, 0.24, 0.20), 0.5, 0.0))
+
+	# Dr. Anita Penkova NPC (Articulated StylizedCharacter + Head Tracking + Talk Anim)
+	_penkova_char = StylizedCharacter.new()
+	_penkova_char.name = "PenkovaNPC"
+	_penkova_char.position = origin + Vector3(-1.8, 0.12, 2.3)
+	_penkova_char.rotation_degrees = Vector3(0, 170, 0)
+	add_child(_penkova_char)
+	_penkova_char.setup(
+		Color(0.90, 0.75, 0.65),
+		Color(0.22, 0.16, 0.12),
+		Color(0.92, 0.93, 0.95), # Lab coat / academic blazer
+		Color(0.46, 0.18, 0.22)  # Cardinal shirt
+	)
 
 	_make_interact_box(
 		"PenkovaTrigger",
 		Vector3(1.3, 1.9, 1.3),
-		origin + Vector3(-1.8, 1.05, 2.0),
+		origin + Vector3(-1.8, 1.05, 2.1),
 		"[E] Speak with Dr. Anita Penkova",
 		func(_actor: Node) -> void:
 			if GameState.mission1_stage < 4:
 				_open_dialogue("Dr. Anita Penkova", [
 					"Hi %s! Finish picking up your first guitar from Thermal Fret & Luthiery and placing it on your apartment stand first, then come right back here for our tuning lab." % GameState.player_name
-				])
+				], _penkova_char)
 			elif GameState.mission2_stage <= 1:
 				GameState.mission2_stage = 2
 				GameState.save_game()
 				GameState.state_changed.emit()
 				_open_dialogue("Dr. Anita Penkova", [
 					"Welcome to the Teaching Studio, %s! Glad you brought your %s." % [GameState.player_name, str(GameState.purchased_guitar.get("name", "guitar"))],
-					"Before we heat or cool any instrument in AME 310, we need to understand how string tension, length, and linear density determine pitch.",
-					"Step over to the Tuning Station beside me and press [E]. Pluck each string, rotate the tuning pegs, and watch how tension changes frequency!"
-				])
+					"Before we heat or cool any instrument in AME 310, we need to understand how tension, vibrating length, and linear mass density govern pitch.",
+					"Step up to the Guitar Workbench beside me and press [E]. Pluck a string, predict what tension changes do, and rotate the 3D pegs until all 6 strings are in tune!"
+				], _penkova_char)
 			elif GameState.mission2_stage == 2:
 				_open_dialogue("Dr. Anita Penkova", [
-					"Head over to the Tuning Station [E] next to the whiteboard to tune all 6 strings within +-3.0 cents."
-				])
+					"Step over to the Guitar Workbench [E] next to the oscilloscope cart and tune all 6 strings within +-3.0 cents."
+				], _penkova_char)
 			else:
 				_open_dialogue("Dr. Anita Penkova", [
-					"Great work mastering f = (1 / 2L) * sqrt(F / mu)! Next time, we'll take your tuned guitar into the Thermal & Cryogenic Labs to watch temperature change that tension."
-				])
+					"Great work on Mission 2! Press [N] anytime to review your Research Notebook and equations. Our upcoming thermal labs will test how temperature shifts tension F."
+				], _penkova_char)
 	)
 
 	# Tuning Station Workbench + Purchased Guitar Stand
