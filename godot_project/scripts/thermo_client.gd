@@ -1,0 +1,89 @@
+class_name ThermoClient
+extends Node
+
+signal state_updated(data: Dictionary)
+signal connection_changed(connected: bool, message: String)
+
+@export var server_url: String = "http://127.0.0.1:8765"
+
+var connected: bool = false
+var _http: HTTPRequest
+var _busy: bool = false
+var _pending_kind: String = ""
+
+
+func _ready() -> void:
+	_http = HTTPRequest.new()
+	_http.timeout = 2.5
+	add_child(_http)
+	_http.request_completed.connect(_on_request_completed)
+
+
+func check_health() -> void:
+	_send_get("/health", "health")
+
+
+func step_chamber(env_temp: float, h_conv: float, radiation: bool, dt: float) -> void:
+	_send_post("/step", {
+		"env_temp": env_temp,
+		"h": h_conv,
+		"radiation": radiation,
+		"dt": dt,
+	}, "step")
+
+
+func reset_chamber(initial_temp: float = 20.0, env_temp: float = 45.0, h_conv: float = 45.0, radiation: bool = false, alloy_id: String = "nickel_steel") -> void:
+	_send_post("/reset", {
+		"initial_temp": initial_temp,
+		"env_temp": env_temp,
+		"h": h_conv,
+		"radiation": radiation,
+		"gear": {"str_mat": alloy_id},
+	}, "reset")
+
+
+func _send_get(path: String, kind: String) -> void:
+	if _busy:
+		return
+	_busy = true
+	_pending_kind = kind
+	var err := _http.request(server_url + path)
+	if err != OK:
+		_busy = false
+		_set_connected(false, "Request error")
+
+
+func _send_post(path: String, payload: Dictionary, kind: String) -> void:
+	if _busy:
+		return
+	_busy = true
+	_pending_kind = kind
+	var headers := PackedStringArray(["Content-Type: application/json"])
+	var err := _http.request(server_url + path, headers, HTTPClient.METHOD_POST, JSON.stringify(payload))
+	if err != OK:
+		_busy = false
+		_set_connected(false, "Request error")
+
+
+func _set_connected(ok: bool, msg: String) -> void:
+	if connected != ok:
+		connected = ok
+		connection_changed.emit(connected, msg)
+
+
+func _on_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	_busy = false
+	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
+		_set_connected(false, "Python engine offline (run start_python_server.ps1)")
+		return
+	var text := body.get_string_from_utf8()
+	var parsed: Variant = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		_set_connected(false, "Invalid JSON from Python engine")
+		return
+	_set_connected(true, "Python engine connected")
+	var data: Dictionary = parsed
+	if _pending_kind == "health" and data.has("state"):
+		state_updated.emit(data["state"])
+	elif data.has("neck"):
+		state_updated.emit(data)
