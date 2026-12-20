@@ -49,6 +49,7 @@ var mission2_stage: int = 0
 var inspected_guitars: Array[String] = []
 var purchased_guitar_id: String = ""
 var purchased_guitar: Dictionary = {}
+var selected_amp_id: String = "clean_combo"
 var thermal_results: Dictionary = {}
 
 
@@ -278,6 +279,7 @@ func save_game() -> void:
 			"inspected_guitars": inspected_guitars,
 			"purchased_guitar_id": purchased_guitar_id,
 			"purchased_guitar": purchased_guitar,
+			"selected_amp_id": selected_amp_id,
 		},
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -330,6 +332,7 @@ func load_game() -> void:
 		for item in p.get("inspected_guitars", []):
 			inspected_guitars.append(str(item))
 		purchased_guitar_id = str(p.get("purchased_guitar_id", ""))
+		selected_amp_id = str(p.get("selected_amp_id", "clean_combo"))
 		if typeof(p.get("purchased_guitar")) == TYPE_DICTIONARY:
 			purchased_guitar = p["purchased_guitar"]
 		if p.has("guitar_location"):

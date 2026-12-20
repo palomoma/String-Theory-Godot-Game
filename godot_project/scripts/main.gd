@@ -540,28 +540,20 @@ func _build_pause_menu() -> void:
 	_pause_panel.offset_right = 185
 	_pause_panel.offset_top = -175
 	_pause_panel.offset_bottom = 175
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.10, 0.16, 0.95)
-	style.corner_radius_top_left = 10
-	style.corner_radius_top_right = 10
-	style.corner_radius_bottom_left = 10
-	style.corner_radius_bottom_right = 10
-	style.content_margin_left = 24
-	style.content_margin_right = 24
-	style.content_margin_top = 18
-	style.content_margin_bottom = 18
+	var style := AcademyTheme.panel(Color(0.055, 0.082, 0.132, 0.96), AcademyTheme.GOLD, 2, 12, 24, 20)
 	_pause_panel.add_theme_stylebox_override("panel", style)
 	_pause_panel.visible = false
 	_hud.add_child(_pause_panel)
 
 	var pv := VBoxContainer.new()
-	pv.add_theme_constant_override("separation", 8)
+	pv.add_theme_constant_override("separation", 9)
 	_pause_panel.add_child(pv)
 
 	var t := Label.new()
-	t.text = "Paused"
+	t.text = "PAUSED"
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_font_size_override("font_size", 22)
+	t.add_theme_color_override("font_color", AcademyTheme.GOLD)
 	pv.add_child(t)
 
 	_add_pause_btn(pv, "Resume", func() -> void:
@@ -748,7 +740,7 @@ func _build_district_streets_and_landscaping() -> void:
 	# Perimeter low campus garden walls & hedges enclosing playable edge cleanly
 	var wall_m := _mat(Color(0.72, 0.68, 0.61), 0.86, 0.0)
 	var hedge_m := _mat(Color(0.18, 0.38, 0.18), 0.84, 0.0)
-	for side_x in [-30.8, 38.2]:
+	for side_x in [-30.8, 44.6]:
 		_deco_box(Vector3(0.45, 0.85, 48.0), Vector3(side_x, 0.42, 8.0), wall_m)
 		_deco_box(Vector3(0.95, 1.05, 46.0), Vector3(side_x + (1.0 if side_x > 0 else -1.0), 0.55, 8.0), hedge_m)
 
@@ -835,9 +827,9 @@ func _build_district_streets_and_landscaping() -> void:
 
 	# District perimeter boundaries
 	_static_box("BoundW", Vector3(0.5, 4.0, 70.0), Vector3(-31.0, 2.0, 8.0), _invisible_mat())
-	_static_box("BoundE", Vector3(0.5, 4.0, 70.0), Vector3(38.0, 2.0, 8.0), _invisible_mat())
-	_static_box("BoundN", Vector3(72.0, 4.0, 0.5), Vector3(3.0, 2.0, -18.0), _invisible_mat())
-	_static_box("BoundS", Vector3(72.0, 4.0, 0.5), Vector3(3.0, 2.0, 32.0), _invisible_mat())
+	_static_box("BoundE", Vector3(0.5, 4.0, 70.0), Vector3(45.0, 2.0, 8.0), _invisible_mat())
+	_static_box("BoundN", Vector3(78.0, 4.0, 0.5), Vector3(6.0, 2.0, -18.0), _invisible_mat())
+	_static_box("BoundS", Vector3(78.0, 4.0, 0.5), Vector3(6.0, 2.0, 32.0), _invisible_mat())
 
 
 func _build_apartment() -> void:
@@ -1137,12 +1129,12 @@ func _build_guitar_store() -> void:
 	var counter_mat := _mat(Color(0.26, 0.19, 0.14), 0.48, 0.0)
 
 	_static_box("ShopFloor", Vector3(20.0, 0.12, 15.0), origin + Vector3(0, 0.06, 0), floor_wood)
-	_static_box("ShopCeiling", Vector3(20.4, 0.30, 15.4), origin + Vector3(0, 4.25, 0), roof_mat)
-	_static_box("ShopBack", Vector3(20.0, 4.1, 0.24), origin + Vector3(0, 2.17, -7.38), wall_int)
-	_static_box("ShopWest", Vector3(0.24, 4.1, 15.0), origin + Vector3(-9.88, 2.17, 0), wall_ext)
-	_static_box("ShopEast", Vector3(0.24, 4.1, 15.0), origin + Vector3(9.88, 2.17, 0), wall_ext)
+	_static_box("ShopCeiling", Vector3(20.4, 0.30, 15.4), origin + Vector3(0, 7.55, 0), roof_mat)
+	_static_box("ShopBack", Vector3(20.0, 7.4, 0.24), origin + Vector3(0, 3.82, -7.38), wall_int)
+	_static_box("ShopWest", Vector3(0.24, 7.4, 15.0), origin + Vector3(-9.88, 3.82, 0), wall_ext)
+	_static_box("ShopEast", Vector3(0.24, 7.4, 15.0), origin + Vector3(9.88, 3.82, 0), wall_ext)
 
-	# Wide glass storefront + center double-door entry
+	# Wide glass storefront + 2nd-story atrium windows + center double-door entry
 	_static_box("ShopFrontLBase", Vector3(9.2, 0.85, 0.24), origin + Vector3(-5.38, 0.54, 7.38), wall_ext)
 	_static_box("ShopFrontLTop", Vector3(9.2, 1.00, 0.24), origin + Vector3(-5.38, 3.68, 7.38), wall_ext)
 	_deco_box(Vector3(8.8, 2.30, 0.05), origin + Vector3(-5.38, 2.08, 7.38), _glass_mat())
@@ -1150,25 +1142,32 @@ func _build_guitar_store() -> void:
 	_static_box("ShopFrontRBase", Vector3(9.2, 0.85, 0.24), origin + Vector3(5.38, 0.54, 7.38), wall_ext)
 	_static_box("ShopFrontRTop", Vector3(9.2, 1.00, 0.24), origin + Vector3(5.38, 3.68, 7.38), wall_ext)
 	_deco_box(Vector3(8.8, 2.30, 0.05), origin + Vector3(5.38, 2.08, 7.38), _glass_mat())
+	# 2nd-story facade band & tall glass atrium windows
+	_static_box("ShopFront2ndWallL", Vector3(2.2, 3.35, 0.24), origin + Vector3(-8.90, 5.82, 7.38), wall_ext)
+	_static_box("ShopFront2ndWallR", Vector3(2.2, 3.35, 0.24), origin + Vector3(8.90, 5.82, 7.38), wall_ext)
+	_static_box("ShopFront2ndTop", Vector3(20.0, 0.65, 0.24), origin + Vector3(0.0, 7.18, 7.38), wall_ext)
+	_deco_box(Vector3(15.6, 2.68, 0.05), origin + Vector3(0.0, 5.52, 7.38), _glass_mat())
 	_deco_box(Vector3(19.6, 0.18, 1.40), origin + Vector3(0, 3.00, 8.08), _mat(Color(0.14, 0.24, 0.34), 0.72, 0.0))
-	# Flagship architectural details: brick pilasters, stone plinth, stepped parapet, storefront mullions & rooftop HVAC
+	# Flagship 2-story architectural details: brick pilasters, stone plinth, stepped parapet, storefront mullions & rooftop HVAC
 	var shop_stone := _mat(Color(0.74, 0.70, 0.64), 0.82, 0.0)
 	var shop_trim := _mat(Color(0.12, 0.15, 0.20), 0.42, 0.55)
 	var shop_gold := _mat(Color(0.86, 0.68, 0.30), 0.38, 0.45)
-	_deco_box(Vector3(20.6, 0.26, 15.6), origin + Vector3(0, 4.42, 0), shop_stone)
-	_deco_box(Vector3(20.3, 0.72, 15.3), origin + Vector3(0, 4.90, 0), _mat(Color(0.16, 0.20, 0.27), 0.72, 0.05))
-	_deco_box(Vector3(20.5, 0.10, 15.5), origin + Vector3(0, 4.56, 0), shop_gold)
-	_deco_box(Vector3(20.5, 0.12, 15.5), origin + Vector3(0, 5.30, 0), shop_stone)
-	# Corner & storefront bay pilasters
+	_deco_box(Vector3(20.6, 0.26, 15.6), origin + Vector3(0, 7.72, 0), shop_stone)
+	_deco_box(Vector3(20.3, 0.72, 15.3), origin + Vector3(0, 8.20, 0), _mat(Color(0.16, 0.20, 0.27), 0.72, 0.05))
+	_deco_box(Vector3(20.5, 0.10, 15.5), origin + Vector3(0, 7.86, 0), shop_gold)
+	_deco_box(Vector3(20.5, 0.12, 15.5), origin + Vector3(0, 8.60, 0), shop_stone)
+	# Corner & storefront bay pilasters (full 2-story height!)
 	for px in [-9.92, -5.35, -0.95, 0.95, 5.35, 9.92]:
-		_deco_box(Vector3(0.32, 4.30, 0.34), origin + Vector3(px, 2.22, 7.42), shop_stone)
+		_deco_box(Vector3(0.32, 7.58, 0.34), origin + Vector3(px, 3.86, 7.42), shop_stone)
 	for mx in [-7.65, -3.15, 3.15, 7.65]:
 		_deco_box(Vector3(0.08, 2.34, 0.12), origin + Vector3(mx, 2.08, 7.42), shop_trim)
+		_deco_box(Vector3(0.08, 2.68, 0.12), origin + Vector3(mx, 5.52, 7.42), shop_trim)
 	_deco_box(Vector3(19.6, 0.10, 0.22), origin + Vector3(0, 3.00, 8.78), shop_gold) # canopy fascia edge
+	_deco_box(Vector3(20.2, 0.18, 0.26), origin + Vector3(0, 4.18, 7.46), shop_gold) # 2nd-floor belt line
 	_deco_box(Vector3(19.8, 0.24, 0.18), origin + Vector3(0, 0.18, 7.45), shop_stone)
-	_add_rooftop_hvac(origin + Vector3(-6.0, 4.40, -2.5))
-	_add_rooftop_hvac(origin + Vector3(5.5, 4.40, 1.5))
-	_add_rooftop_skylight(origin + Vector3(0.0, 4.40, -0.5), Vector2(5.2, 2.2))
+	_add_rooftop_hvac(origin + Vector3(-6.0, 7.70, -2.5))
+	_add_rooftop_hvac(origin + Vector3(5.5, 7.70, 1.5))
+	_add_rooftop_skylight(origin + Vector3(0.0, 7.70, -0.5), Vector2(5.2, 2.2))
 	# Two-story-tall iconic electric guitar landmark outside Thermal Fret & Luthiery!
 	_deco_box(Vector3(1.75, 0.78, 1.75), origin + Vector3(-7.6, 0.45, 9.05), shop_stone)
 	_deco_box(Vector3(1.92, 0.12, 1.92), origin + Vector3(-7.6, 0.88, 9.05), shop_gold)
@@ -1345,10 +1344,111 @@ func _build_guitar_store() -> void:
 		if ped != null:
 			add_child(ped)
 
-	var acc_shelf := _spawn_glb("res://assets/models/bookshelf.glb", origin + Vector3(2.2, 0.12, -2.5), Vector3(0, -90, 0))
+	var acc_shelf := _spawn_glb("res://assets/models/bookshelf.glb", origin + Vector3(8.7, 0.12, -3.2), Vector3(0, -90, 0))
 	if acc_shelf != null:
 		add_child(acc_shelf)
-	_static_box("AccCol", Vector3(0.42, 1.85, 1.10), origin + Vector3(2.2, 1.04, -2.5), _invisible_mat())
+	_static_box("AccCol", Vector3(0.42, 1.85, 1.10), origin + Vector3(8.7, 1.04, -3.2), _invisible_mat())
+
+	# ===== 2ND STORY MEZZANINE, WALKABLE STAIRCASE & UPSTAIRS AMP GALLERY =====
+	var mez_y := 3.62
+	_static_box("ShopMezzanine", Vector3(19.6, 0.18, 5.3), origin + Vector3(0.0, mez_y - 0.09, -4.65), floor_wood)
+	# Balcony safety railings (glass + steel) leaving clear stair opening at x in [1.4, 3.7]
+	_static_box("MezRailColL", Vector3(11.1, 1.05, 0.12), origin + Vector3(-4.25, mez_y + 0.52, -2.06), _invisible_mat())
+	_deco_box(Vector3(11.1, 0.07, 0.09), origin + Vector3(-4.25, mez_y + 1.02, -2.06), shop_gold)
+	_deco_box(Vector3(11.1, 0.88, 0.04), origin + Vector3(-4.25, mez_y + 0.50, -2.06), _glass_mat())
+	_static_box("MezRailColR", Vector3(6.0, 1.05, 0.12), origin + Vector3(6.70, mez_y + 0.52, -2.06), _invisible_mat())
+	_deco_box(Vector3(6.0, 0.07, 0.09), origin + Vector3(6.70, mez_y + 1.02, -2.06), shop_gold)
+	_deco_box(Vector3(6.0, 0.88, 0.04), origin + Vector3(6.70, mez_y + 0.50, -2.06), _glass_mat())
+
+	# Walkable wide staircase rising smoothly from z=+4.6 (y=0.12) up to z=-2.0 (y=3.62) at x=2.55
+	var stair_x := 2.55
+	var stair_w := 2.15
+	var z_start := 4.6
+	var z_end := -2.0
+	var rise := mez_y - 0.12
+	var run := z_start - z_end
+	var slope_len := sqrt(run * run + rise * rise)
+	var slope_ang := atan2(rise, run)
+	var ramp := StaticBody3D.new()
+	ramp.name = "ShopStairRamp"
+	ramp.position = origin + Vector3(stair_x, 0.12 + rise * 0.5 - 0.06, (z_start + z_end) * 0.5)
+	ramp.rotation.x = slope_ang
+	var rcol := CollisionShape3D.new()
+	var rsh := BoxShape3D.new()
+	rsh.size = Vector3(stair_w, 0.16, slope_len + 0.15)
+	rcol.shape = rsh
+	ramp.add_child(rcol)
+	add_child(ramp)
+	# 16 visible wooden treads + side steel stringers & handrails
+	var steps_n := 16
+	for si in range(steps_n):
+		var u := (float(si) + 0.5) / float(steps_n)
+		_deco_box(Vector3(stair_w, 0.12, run / float(steps_n) + 0.04), origin + Vector3(stair_x, 0.12 + u * rise, lerpf(z_start, z_end, u)), slat_wood)
+	for sx in [-stair_w * 0.5, stair_w * 0.5]:
+		var rail_bar := MeshInstance3D.new()
+		var rbm := BoxMesh.new()
+		rbm.size = Vector3(0.07, 0.07, slope_len)
+		rail_bar.mesh = rbm
+		rail_bar.material_override = shop_gold
+		rail_bar.position = origin + Vector3(stair_x + sx, 0.12 + rise * 0.5 + 0.92, (z_start + z_end) * 0.5)
+		rail_bar.rotation.x = slope_ang
+		add_child(rail_bar)
+		# Dark steel structural stringer beam underneath treads so stairs look solidly grounded
+		var str_bar := MeshInstance3D.new()
+		var sbm := BoxMesh.new()
+		sbm.size = Vector3(0.10, 0.24, slope_len + 0.10)
+		str_bar.mesh = sbm
+		str_bar.material_override = shop_trim
+		str_bar.position = origin + Vector3(stair_x + sx * 0.86, 0.12 + rise * 0.5 - 0.12, (z_start + z_end) * 0.5)
+		str_bar.rotation.x = slope_ang
+		add_child(str_bar)
+	_add_sign(origin + Vector3(stair_x, 2.55, 4.45), "↑ UPSTAIRS AMP GALLERY", Color(0.98, 0.84, 0.42)).pixel_size = 0.0032
+
+	# Upstairs lighting & Amp Gallery Signage
+	for lx in [-6.0, 0.0, 6.0]:
+		var ul := OmniLight3D.new()
+		ul.position = origin + Vector3(lx, 6.95, -4.4)
+		ul.light_color = Color(1.0, 0.93, 0.82)
+		ul.light_energy = 0.95
+		ul.omni_range = 10.5
+		add_child(ul)
+	_add_sign(origin + Vector3(-2.5, 6.55, -7.20), "UPSTAIRS AMP GALLERY & AUDITION LOUNGE", Color(0.98, 0.84, 0.42))
+
+	# 5 Interactive Boutique Amps along upper back wall!
+	var amp_defs := [
+		["clean_combo", "SoCal Clean Tube Combo", 220.0, 0.55, Color(0.18, 0.24, 0.34), -7.6],
+		["brit_crunch", "British Crunch Stack", 196.0, 0.72, Color(0.46, 0.16, 0.14), -4.6],
+		["modern_gain", "Modern High-Gain Half-Stack", 146.8, 0.88, Color(0.12, 0.14, 0.18), -1.6],
+		["jazz_chorus", "Studio Jazz Chorus", 246.9, 0.42, Color(0.24, 0.34, 0.42), 5.4],
+		["acoustic_pre", "Boutique Acoustic Preamp", 293.7, 0.38, Color(0.48, 0.32, 0.18), 8.2],
+	]
+	for ad in amp_defs:
+		var aid := str(ad[0])
+		var aname := str(ad[1])
+		var afreq := float(ad[2])
+		var abright := float(ad[3])
+		var acol_m := _mat(ad[4] as Color, 0.52, 0.25)
+		var ax := float(ad[5])
+		_deco_box(Vector3(1.15, 0.24, 0.85), origin + Vector3(ax, mez_y + 0.12, -6.35), acol_m)
+		var amp_m := _spawn_glb("res://assets/models/tube_amp.glb", origin + Vector3(ax, mez_y + 0.24, -6.35), Vector3.ZERO)
+		if amp_m != null:
+			add_child(amp_m)
+		_add_sign(origin + Vector3(ax, mez_y + 1.48, -7.15), aname, Color(0.86, 0.94, 1.0)).pixel_size = 0.0024
+		_make_interact_box(
+			"Amp_" + aid,
+			Vector3(1.25, 1.40, 1.15),
+			origin + Vector3(ax, mez_y + 0.85, -6.20),
+			"[E] Audition & Select %s" % aname,
+			func(_actor: Node) -> void:
+				GameState.selected_amp_id = aid
+				GameState.save_game()
+				AudioManager.play_guitar_pluck(afreq, abright)
+				_hud.show_notification("Active amp set to %s!" % aname)
+		)
+
+	# Upstairs Audition Lounge rug & benches
+	_deco_box(Vector3(4.2, 0.02, 2.4), origin + Vector3(-4.2, mez_y + 0.01, -4.0), _mat(Color(0.24, 0.18, 0.22), 0.95, 0.0))
+	_deco_box(Vector3(1.6, 0.44, 0.65), origin + Vector3(-4.2, mez_y + 0.22, -4.0), counter_mat)
 	for cz in [1.2, 1.8, 2.4]:
 		var gc := _spawn_glb("res://assets/models/guitar_case.glb", origin + Vector3(8.5, 0.12, cz), Vector3(0, -90, 0))
 		if gc != null:
@@ -1706,8 +1806,8 @@ func _build_upcoming_campus_buildings() -> void:
 	var stone := _mat(Color(0.84, 0.80, 0.74), 0.82, 0.0)
 	var slate := _mat(Color(0.32, 0.38, 0.46), 0.84, 0.0)
 
-	# Thermal Engineering & Cryo Lab (South-Center) + Katrina (Cryo Specialist, female)
-	_build_lab_shell("thermal", Vector3(-5.5, 0, 20.5), Vector2(11.0, 8.5), slate, "THERMAL & CRYO LAB", Color("#b6e9f2"))
+	# Thermal Engineering & Cryo Lab (South-Center, expanded!) + Katrina (Cryo Specialist, female)
+	_build_lab_shell("thermal", Vector3(-5.5, 0, 22.0), Vector2(13.2, 11.5), slate, "THERMAL & CRYO LAB", Color("#b6e9f2"))
 
 	_katrina_char = StylizedCharacter.new()
 	_katrina_char.name = "KatrinaNPC"
@@ -1738,11 +1838,11 @@ func _build_upcoming_campus_buildings() -> void:
 			], _katrina_char)
 	)
 
-	# Materials Science & Luthiery Forge (South-West)
-	_build_lab_shell("materials", Vector3(-19.5, 0, 20.5), Vector2(10.0, 8.5), _mat(Color(.33, .38, .36), .86, 0.0), "MATERIALS SCIENCE LAB", Color("#d9e8b4"))
+	# Materials Science & Luthiery Forge (South-West, expanded!)
+	_build_lab_shell("materials", Vector3(-20.0, 0, 22.0), Vector2(12.4, 11.5), _mat(Color(.33, .38, .36), .86, 0.0), "MATERIALS SCIENCE LAB", Color("#d9e8b4"))
 
-	# Acoustics & Performance Venue (South-East) + Stephanie (Thermal & Orbital Engineer, female)
-	_build_lab_shell("venue", Vector3(24.5, 0, 20.5), Vector2(10.0, 8.5), _mat(Color(.30, .28, .36), .86, 0.0), "ACOUSTIC PERFORMANCE HALL", Color("#f4ce91"))
+	# Acoustics & Performance Venue (South-East, expanded!) + Stephanie (Thermal & Orbital Engineer, female)
+	_build_lab_shell("venue", Vector3(25.0, 0, 22.0), Vector2(13.0, 11.5), _mat(Color(.30, .28, .36), .86, 0.0), "ACOUSTIC PERFORMANCE HALL", Color("#f4ce91"))
 
 	_stephanie_char = StylizedCharacter.new()
 	_stephanie_char.name = "StephanieNPC"
@@ -1790,7 +1890,7 @@ func _build_upcoming_campus_buildings() -> void:
 	_deco_box(Vector3(1.22, 0.20, 7.25), gate + Vector3(0, 5.26, 0), brick)
 	_deco_box(Vector3(1.32, 0.14, 7.40), gate + Vector3(0, 4.26, 0), brick)
 	_add_sign(gate + Vector3(-0.55, 4.75, 0), "USC ENGINEERING CAMPUS", Color(0.98, 0.84, 0.38)).rotation_degrees = Vector3(0, -90, 0)
-	_build_lab_shell("aero", Vector3(35.5, 0, 6.5), Vector2(6.5, 12.0), slate, "AEROSPACE & ORBITAL WING", Color("#bfd5f2"), true)
+	_build_lab_shell("aero", Vector3(37.5, 0, 6.5), Vector2(9.5, 14.4), slate, "AEROSPACE & ORBITAL WING", Color("#bfd5f2"), true)
 	for entry: Dictionary in GameState.THERMAL_STATIONS.values():
 		_build_lab_cradle(entry)
 
@@ -1843,36 +1943,75 @@ func _build_lab_shell(key: String, center: Vector3, size: Vector2, mat: Material
 		deco.call(Vector3(0.09, 2.66, 0.09), Vector3(side * 1.96, 1.36, -depth * 0.5 - 1.24), lab_steel)
 	_add_rooftop_hvac(center + turn * Vector3(-width * 0.22, 3.60, depth * 0.16))
 	_add_rooftop_skylight(center + turn * Vector3(width * 0.16, 3.60, -depth * 0.05), Vector2(2.6, 1.5))
-	# Lightweight interior lab props along back/side walls so pavilions feel equipped (keeps cradle path clear!)
+	# Lightweight themed interior lab props along back/side walls so every test room feels distinct and spacious!
 	var cab_m := _mat(Color(0.24, 0.28, 0.34), 0.55, 0.35)
 	var bench_top := _mat(Color(0.76, 0.78, 0.80), 0.45, 0.15)
-	deco.call(Vector3(width * 0.52, 0.86, 0.65), Vector3(-width * 0.18, 0.52, depth * 0.5 - 0.58), cab_m)
-	deco.call(Vector3(width * 0.54, 0.06, 0.70), Vector3(-width * 0.18, 0.96, depth * 0.5 - 0.58), bench_top)
-	deco.call(Vector3(0.55, 1.75, 0.85), Vector3(width * 0.5 - 0.52, 0.98, depth * 0.22), cab_m) # storage locker
+	var glow_cyan := _mat(Color(0.32, 0.88, 1.0), 0.25, 0.0)
+	glow_cyan.emission_enabled = true
+	glow_cyan.emission = Color(0.28, 0.82, 1.0)
+	glow_cyan.emission_energy_multiplier = 1.2
+	deco.call(Vector3(width * 0.56, 0.86, 0.68), Vector3(-width * 0.14, 0.52, depth * 0.5 - 0.62), cab_m)
+	deco.call(Vector3(width * 0.58, 0.06, 0.74), Vector3(-width * 0.14, 0.96, depth * 0.5 - 0.62), bench_top)
+	deco.call(Vector3(0.55, 1.85, 0.95), Vector3(width * 0.5 - 0.52, 1.04, depth * 0.22), cab_m) # storage locker
+	# Color-coded floor safety perimeter lane
+	deco.call(Vector3(width - 1.8, 0.014, 0.10), Vector3(0, 0.128, depth * 0.5 - 1.35), lab_accent)
+	# Overhead linear lab ceiling light fixture
+	deco.call(Vector3(width * 0.55, 0.08, 0.36), Vector3(0, 3.34, -0.4), _mat(Color(0.95, 0.97, 1.0), 0.2, 0.0))
+
 	if key == "thermal":
-		# Blue cryo LN2 tanks + diagnostic display panel
-		var cryo_m := _mat(Color(0.20, 0.60, 0.82), 0.35, 0.55)
-		for tx in [-0.45, 0.25]:
+		# Cryo chamber bay: 3 blue LN2 tanks + steel manifold pipe + glowing thermostat monitors
+		var cryo_m := _mat(Color(0.18, 0.58, 0.82), 0.35, 0.55)
+		var pipe_m := _mat(Color(0.76, 0.80, 0.84), 0.28, 0.85)
+		for tx in [-0.75, 0.0, 0.75]:
 			var cyl := MeshInstance3D.new()
 			var cm := CylinderMesh.new()
-			cm.top_radius = 0.22
-			cm.bottom_radius = 0.22
-			cm.height = 1.35
+			cm.top_radius = 0.25
+			cm.bottom_radius = 0.25
+			cm.height = 1.65
 			cyl.mesh = cm
 			cyl.material_override = cryo_m
-			cyl.position = center + turn * Vector3(-width * 0.36 + tx, 0.78, depth * 0.26)
+			cyl.position = center + turn * Vector3(-width * 0.36 + tx, 0.94, depth * 0.34)
 			add_child(cyl)
+		deco.call(Vector3(2.1, 0.08, 0.08), Vector3(-width * 0.36, 1.88, depth * 0.34), pipe_m)
+		for mx in [-2.0, 1.8]:
+			deco.call(Vector3(1.5, 0.90, 0.08), Vector3(mx, 2.05, depth * 0.5 - 0.24), cab_m)
+			deco.call(Vector3(1.32, 0.70, 0.06), Vector3(mx, 2.05, depth * 0.5 - 0.28), glow_cyan)
 	elif key == "venue":
-		# Stage monitor wedges & acoustic slat wall panels
-		for ax in [-2.6, -1.3, 0.0, 1.3, 2.6]:
-			deco.call(Vector3(0.95, 1.6, 0.08), Vector3(ax, 1.85, depth * 0.5 - 0.26), _mat(Color(0.22, 0.18, 0.26), 0.92, 0.0))
+		# Raised wood mini-stage, burgundy curtain wings, lighting truss bar & floor monitor wedges
+		var stage_wood := _mat(Color(0.36, 0.24, 0.16), 0.55, 0.0)
+		var curtain_m := _mat(Color(0.42, 0.10, 0.14), 0.90, 0.0)
+		deco.call(Vector3(width - 2.0, 0.24, 3.2), Vector3(0, 0.22, depth * 0.5 - 1.8), stage_wood)
+		for sx in [-1.0, 1.0]:
+			deco.call(Vector3(1.4, 3.1, 0.25), Vector3(sx * (width * 0.5 - 1.05), 1.68, depth * 0.5 - 0.55), curtain_m)
+		deco.call(Vector3(width - 2.6, 0.12, 0.12), Vector3(0, 2.95, depth * 0.5 - 2.9), lab_steel) # lighting truss
+		for ax in [-3.4, -1.7, 0.0, 1.7, 3.4]:
+			deco.call(Vector3(1.1, 1.75, 0.08), Vector3(ax, 1.92, depth * 0.5 - 0.26), _mat(Color(0.22, 0.18, 0.26), 0.92, 0.0))
+			deco.call(Vector3(0.18, 0.18, 0.24), Vector3(ax, 2.82, depth * 0.5 - 2.9), _mat(Color(0.98, 0.80, 0.36), 0.3, 0.0))
 	elif key == "aero":
-		# Solar-array panel frame prop
-		deco.call(Vector3(1.8, 1.0, 0.08), Vector3(-width * 0.28, 1.75, depth * 0.5 - 0.30), _tinted_window_mat())
+		# Cleanroom gold-foil vacuum chamber shroud + solar-array wall panel + orbital telemetry screens
+		var gold_foil := _mat(Color(0.92, 0.72, 0.22), 0.28, 0.88)
+		var shroud := MeshInstance3D.new()
+		var sm := CylinderMesh.new()
+		sm.top_radius = 0.62
+		sm.bottom_radius = 0.62
+		sm.height = 1.95
+		shroud.mesh = sm
+		shroud.material_override = gold_foil
+		shroud.position = center + turn * Vector3(width * 0.28, 1.10, depth * 0.28)
+		add_child(shroud)
+		deco.call(Vector3(3.0, 1.35, 0.08), Vector3(-width * 0.24, 1.85, depth * 0.5 - 0.26), _tinted_window_mat())
+		deco.call(Vector3(1.8, 0.85, 0.08), Vector3(0.2, 2.05, depth * 0.5 - 0.26), glow_cyan)
 	elif key == "materials":
-		# Alloy sample rack with metallic bars
-		deco.call(Vector3(1.6, 0.10, 0.32), Vector3(-width * 0.18, 1.35, depth * 0.5 - 0.38), lab_stone)
-		deco.call(Vector3(1.6, 0.10, 0.32), Vector3(-width * 0.18, 1.85, depth * 0.5 - 0.38), lab_stone)
+		# Metallic alloy sample rack (Nickel, Stainless, Titanium, Invar) + tensile frame prop
+		var alloy_cols := [Color(0.84, 0.86, 0.90), Color(0.94, 0.96, 0.98), Color(0.68, 0.72, 0.78), Color(0.46, 0.50, 0.56)]
+		for si in range(2):
+			deco.call(Vector3(2.8, 0.10, 0.36), Vector3(-width * 0.18, 1.38 + float(si) * 0.58, depth * 0.5 - 0.42), lab_stone)
+		for ai in range(4):
+			deco.call(Vector3(0.14, 0.95, 0.14), Vector3(-width * 0.18 - 0.9 + float(ai) * 0.6, 1.82, depth * 0.5 - 0.40), _mat(alloy_cols[ai], 0.22, 0.90))
+		# Tensile test frame upright portal on right back wall
+		deco.call(Vector3(0.14, 2.0, 0.14), Vector3(width * 0.26 - 0.55, 1.12, depth * 0.5 - 0.65), lab_steel)
+		deco.call(Vector3(0.14, 2.0, 0.14), Vector3(width * 0.26 + 0.55, 1.12, depth * 0.5 - 0.65), lab_steel)
+		deco.call(Vector3(1.25, 0.18, 0.24), Vector3(width * 0.26, 2.12, depth * 0.5 - 0.65), lab_accent)
 	var sign := _add_sign(center + turn * Vector3(0, 3.05, -depth * .5 - .08), label, accent)
 	sign.rotation.y = (PI * .5 if west_entry else 0.0) + PI
 	sign.pixel_size = .0039

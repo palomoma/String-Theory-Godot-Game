@@ -97,11 +97,13 @@ func _ready() -> void:
 	_prompt_label.add_theme_constant_override("outline_size", 4)
 	add_child(_prompt_label)
 
-	var panel_style := _panel_style(Color(0.06, 0.09, 0.14, 0.76))
+	var panel_style := AcademyTheme.panel(Color(0.05, 0.08, 0.13, 0.88), Color("#304c6d"), 1, 12, 14, 10)
+	panel_style.border_width_left = 3
+	panel_style.border_color = AcademyTheme.CYAN
 
 	_tl_panel = PanelContainer.new()
 	_tl_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tl_panel.position = Vector2(16, 16)
+	_tl_panel.position = Vector2(18, 18)
 	_tl_panel.add_theme_stylebox_override("panel", panel_style)
 	add_child(_tl_panel)
 
@@ -155,15 +157,16 @@ func _ready() -> void:
 	_toast_label.visible = false
 	add_child(_toast_label)
 
+	var map_style := AcademyTheme.panel(Color(0.04, 0.07, 0.12, 0.88), Color("#314f72"), 1, 12, 8, 8)
 	_minimap_panel = PanelContainer.new()
 	_minimap_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_minimap_panel.anchor_left = 1.0
 	_minimap_panel.anchor_right = 1.0
-	_minimap_panel.offset_left = -186
-	_minimap_panel.offset_right = -16
-	_minimap_panel.offset_top = 16
-	_minimap_panel.offset_bottom = 186
-	_minimap_panel.add_theme_stylebox_override("panel", panel_style)
+	_minimap_panel.offset_left = -190
+	_minimap_panel.offset_right = -18
+	_minimap_panel.offset_top = 18
+	_minimap_panel.offset_bottom = 190
+	_minimap_panel.add_theme_stylebox_override("panel", map_style)
 	add_child(_minimap_panel)
 
 	_minimap_canvas = Control.new()
