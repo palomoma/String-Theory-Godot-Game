@@ -117,52 +117,81 @@ def standardize_materials(arm_obj: bpy.types.Object, profile: str) -> None:
             if new_mat is not None:
                 slots[i] = new_mat
 
-        # Clean double verts on head/face/hair without mangling UV seams (smooth normals)
+        # Keep crisp stylized normals on head/face/eyes/brows so features NEVER distort or pinch!
         if "head" in oname:
-            bm = bmesh.new()
-            bm.from_mesh(obj.data)
-            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0002)
-            bm.to_mesh(obj.data)
-            bm.free()
+            for p in obj.data.polygons:
+                p.use_smooth = False
+        else:
             for p in obj.data.polygons:
                 p.use_smooth = True
 
 
 def add_glasses_to_head(arm_obj: bpy.types.Object) -> None:
-    """Add sleek glasses mesh skinned 100% to the Head bone (togglable in Godot via 'Glasses')."""
+    """Add sleek symmetrical glasses positioned strictly from the actual eye mesh bounds."""
     head_bone = arm_obj.data.bones.get("Head")
     if head_bone is None:
         return
-    eye_z = 1.690
-    front_y = -0.166
 
-    m_frame = make_mat("Mat_GlassesFrame", (0.12, 0.10, 0.10, 1.0), 0.25, 0.65)
+    eye_pts: list[Vector] = []
+    for obj in bpy.data.objects:
+        if obj.type != "MESH" or "head" not in obj.name.lower():
+            continue
+        mw = obj.matrix_world
+        eye_slot_idxs = {
+            i for i, m in enumerate(obj.data.materials)
+            if m and m.name.startswith("Mat_Eyes")
+        }
+        if eye_slot_idxs:
+            for poly in obj.data.polygons:
+                if poly.material_index in eye_slot_idxs:
+                    for vi in poly.vertices:
+                        eye_pts.append(mw @ obj.data.vertices[vi].co)
+
+    if eye_pts:
+        left_pts = [p for p in eye_pts if p.x < 0.0]
+        right_pts = [p for p in eye_pts if p.x > 0.0]
+        avg_z = sum(p.z for p in eye_pts) / len(eye_pts)
+        # Front-most face Y (-Y is forward in Blender before glTF export)
+        front_y = min(p.y for p in eye_pts) - 0.018
+        if left_pts and right_pts:
+            lx = sum(p.x for p in left_pts) / len(left_pts)
+            rx = sum(p.x for p in right_pts) / len(right_pts)
+            eye_half_x = (abs(lx) + abs(rx)) * 0.5
+        else:
+            eye_half_x = 0.036
+        eye_z = avg_z
+    else:
+        eye_z = 1.665
+        front_y = -0.175
+        eye_half_x = 0.036
+
+    m_frame = make_mat("Mat_GlassesFrame", (0.10, 0.09, 0.11, 1.0), 0.22, 0.72)
     parts: list[bpy.types.Object] = []
     for sx in (-1.0, 1.0):
         bpy.ops.mesh.primitive_torus_add(
-            major_radius=0.017,
-            minor_radius=0.0022,
-            major_segments=16,
+            major_radius=0.019,
+            minor_radius=0.0024,
+            major_segments=18,
             minor_segments=6,
-            location=(sx * 0.044, front_y, eye_z),
+            location=(sx * eye_half_x, front_y, eye_z),
             rotation=(math.radians(90.0), 0.0, 0.0),
         )
         rim = bpy.context.active_object
-        rim.scale = (1.18, 0.78, 1.0)
+        rim.scale = (1.22, 0.80, 1.0)
         bpy.ops.object.transform_apply(scale=True)
         rim.data.materials.append(m_frame)
         parts.append(rim)
 
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(sx * 0.070, front_y + 0.055, eye_z + 0.002))
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(sx * (eye_half_x + 0.025), front_y + 0.056, eye_z + 0.002))
         arm_bar = bpy.context.active_object
-        arm_bar.scale = (0.003, 0.110, 0.003)
+        arm_bar.scale = (0.003, 0.112, 0.003)
         bpy.ops.object.transform_apply(scale=True)
         arm_bar.data.materials.append(m_frame)
         parts.append(arm_bar)
 
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, front_y - 0.002, eye_z + 0.002))
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, front_y - 0.001, eye_z + 0.002))
     bridge = bpy.context.active_object
-    bridge.scale = (0.028, 0.003, 0.003)
+    bridge.scale = (max(0.012, (eye_half_x - 0.020) * 2.0), 0.0032, 0.0032)
     bpy.ops.object.transform_apply(scale=True)
     bridge.data.materials.append(m_frame)
     parts.append(bridge)
@@ -208,7 +237,7 @@ def bake_retargeted_animations(tgt_arm: bpy.types.Object) -> None:
     def make_cycle(act_name: str, frames_total: int, key_fn) -> None:
         act = bpy.data.actions.new(name=act_name)
         tgt_arm.animation_data.action = act
-        for f in range(0, frames_total + 1, 4):
+        for f in range(0, frames_total + 1, 2):
             bpy.context.scene.frame_set(f)
             for pb in p_bones:
                 pb.location = (0.0, 0.0, 0.0)
@@ -225,7 +254,7 @@ def bake_retargeted_animations(tgt_arm: bpy.types.Object) -> None:
     def idle_keys(u: float) -> None:
         s = math.sin(u * math.tau)
         set_rot("Chest", 0.025 * s, 0.0, 0.0)
-        set_rot("Head", -0.02 * s, 0.04 * math.sin(u * math.tau * 0.5), 0.0)
+        set_rot("Head", -0.02 * s, 0.04 * math.sin(u * math.tau), 0.0)
         set_rot("Shoulder.L", -0.10, 0.0, 0.0)
         set_rot("Shoulder.R", -0.10, 0.0, 0.0)
         set_rot("UpperArm.L", -1.26, 0.0, -0.06 - 0.03 * s)
