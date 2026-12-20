@@ -6,7 +6,6 @@ signal interact_prompt_changed(prompt: String)
 @export var walk_speed: float = 4.6
 @export var sprint_speed: float = 7.4
 @export var jump_velocity: float = 4.6
-@export var mouse_sensitivity: float = 0.0022
 @export var interact_distance: float = 3.2
 
 var _camera: Camera3D
@@ -14,9 +13,10 @@ var _ray: RayCast3D
 var _pitch: float = 0.0
 var _gravity: float = 12.0
 var _bob_time: float = 0.0
+var _step_accum: float = 0.0
 var _base_cam_y: float = 1.62
 var _current_target: Node = null
-var _dialogue_locked: bool = false
+var _ui_locked: bool = false
 
 
 func _ready() -> void:
@@ -33,7 +33,7 @@ func _ready() -> void:
 
 	_camera = Camera3D.new()
 	_camera.position = Vector3(0.0, _base_cam_y, 0.0)
-	_camera.fov = 72.0
+	_camera.fov = GameState.fov
 	_camera.current = true
 	add_child(_camera)
 
@@ -44,11 +44,16 @@ func _ready() -> void:
 	_ray.collide_with_bodies = true
 	_camera.add_child(_ray)
 
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	call_deferred("_capture_mouse")
 
 
-func set_dialogue_locked(locked: bool) -> void:
-	_dialogue_locked = locked
+func _capture_mouse() -> void:
+	if not _ui_locked:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func set_ui_locked(locked: bool) -> void:
+	_ui_locked = locked
 	if locked:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		velocity.x = 0.0
@@ -57,33 +62,38 @@ func set_dialogue_locked(locked: bool) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		if _dialogue_locked:
-			return
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+func _input(event: InputEvent) -> void:
+	if _ui_locked:
 		return
 
-	if event is InputEventMouseButton and event.pressed and not _dialogue_locked:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			get_viewport().set_input_as_handled()
 			return
 
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _dialogue_locked:
-		rotate_y(-event.relative.x * mouse_sensitivity)
-		_pitch = clampf(_pitch - event.relative.y * mouse_sensitivity, deg_to_rad(-80.0), deg_to_rad(80.0))
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var sens := GameState.mouse_sensitivity
+		rotate_y(-event.relative.x * sens)
+		_pitch = clampf(_pitch - event.relative.y * sens, deg_to_rad(-82.0), deg_to_rad(82.0))
 		_camera.rotation.x = _pitch
 
-	if event.is_action_pressed("interact") and not _dialogue_locked:
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _ui_locked:
+		return
+	if event.is_action_pressed("interact"):
 		if _current_target != null and _current_target.has_method("on_interact"):
 			_current_target.on_interact(self)
 
 
 func _physics_process(delta: float) -> void:
+	_camera.fov = lerpf(_camera.fov, GameState.fov, clampf(10.0 * delta, 0.0, 1.0))
+
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 
-	if _dialogue_locked:
+	if _ui_locked:
 		move_and_slide()
 		return
 
@@ -101,11 +111,17 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# Subtle head-bob
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()
-	if is_on_floor() and horiz_speed > 0.25:
-		_bob_time += delta * (11.5 if sprinting else 8.2)
-		_camera.position.y = _base_cam_y + sin(_bob_time) * (0.042 if sprinting else 0.025)
+	if is_on_floor() and horiz_speed > 0.35:
+		_step_accum += horiz_speed * delta
+		if _step_accum >= (1.65 if sprinting else 1.45):
+			_step_accum = 0.0
+			AudioManager.play_footstep()
+		if GameState.head_bob_enabled:
+			_bob_time += delta * (11.5 if sprinting else 8.2)
+			_camera.position.y = _base_cam_y + sin(_bob_time) * (0.040 if sprinting else 0.022)
+		else:
+			_camera.position.y = lerpf(_camera.position.y, _base_cam_y, clampf(10.0 * delta, 0.0, 1.0))
 	else:
 		_camera.position.y = lerpf(_camera.position.y, _base_cam_y, clampf(10.0 * delta, 0.0, 1.0))
 

@@ -1,0 +1,104 @@
+extends Node
+
+var _sfx_player: AudioStreamPlayer
+var _sfx_gen: AudioStreamGenerator
+var _ambient_player: AudioStreamPlayer
+var _ambient_gen: AudioStreamGenerator
+var _ambient_phase: float = 0.0
+var _ambient_phase2: float = 0.0
+var _sample_rate: float = 22050.0
+
+
+func _ready() -> void:
+	_sfx_gen = AudioStreamGenerator.new()
+	_sfx_gen.mix_rate = _sample_rate
+	_sfx_gen.buffer_length = 0.45
+	_sfx_player = AudioStreamPlayer.new()
+	_sfx_player.stream = _sfx_gen
+	add_child(_sfx_player)
+	_sfx_player.play()
+
+	_ambient_gen = AudioStreamGenerator.new()
+	_ambient_gen.mix_rate = _sample_rate
+	_ambient_gen.buffer_length = 0.25
+	_ambient_player = AudioStreamPlayer.new()
+	_ambient_player.stream = _ambient_gen
+	add_child(_ambient_player)
+	_ambient_player.play()
+
+
+func _process(_delta: float) -> void:
+	var vol := clampf(GameState.master_volume, 0.0, 1.0)
+	_sfx_player.volume_db = linear_to_db(maxf(vol, 0.0001))
+	_ambient_player.volume_db = linear_to_db(maxf(vol * 0.14, 0.0001))
+	_fill_ambient()
+
+
+func _fill_ambient() -> void:
+	if not _ambient_player.playing:
+		return
+	var pb := _ambient_player.get_stream_playback() as AudioStreamGeneratorPlayback
+	if pb == null:
+		return
+	var frames := pb.get_frames_available()
+	if frames <= 0:
+		return
+	var inc1 := 110.0 / _sample_rate
+	var inc2 := 164.81 / _sample_rate
+	for _i in range(frames):
+		_ambient_phase = fmod(_ambient_phase + inc1, 1.0)
+		_ambient_phase2 = fmod(_ambient_phase2 + inc2, 1.0)
+		var s := 0.28 * sin(TAU * _ambient_phase) + 0.18 * sin(TAU * _ambient_phase2)
+		pb.push_frame(Vector2(s, s))
+
+
+func play_footstep() -> void:
+	_push_tone(95.0, 0.055, 0.28, true)
+
+
+func play_door() -> void:
+	_push_tone(190.0, 0.11, 0.24, true)
+
+
+func play_click() -> void:
+	_push_tone(620.0, 0.035, 0.18, false)
+
+
+func play_purchase() -> void:
+	_push_chord([329.63, 415.30, 493.88, 659.25], 0.36, 0.22)
+
+
+func play_guitar_pluck(freq: float = 246.94) -> void:
+	_push_chord([freq, freq * 1.498, freq * 2.0], 0.34, 0.24)
+
+
+func _push_tone(freq: float, dur: float, amp: float, noisy: bool) -> void:
+	var pb := _sfx_player.get_stream_playback() as AudioStreamGeneratorPlayback
+	if pb == null:
+		return
+	var count := mini(int(dur * _sample_rate), pb.get_frames_available())
+	var phase := 0.0
+	var inc := freq / _sample_rate
+	for i in range(count):
+		var env := exp(-5.0 * float(i) / maxf(float(count), 1.0))
+		phase += inc
+		var s := sin(TAU * phase)
+		if noisy:
+			s = s * 0.45 + randf_range(-0.55, 0.55)
+		var v := s * env * amp
+		pb.push_frame(Vector2(v, v))
+
+
+func _push_chord(freqs: Array, dur: float, amp: float) -> void:
+	var pb := _sfx_player.get_stream_playback() as AudioStreamGeneratorPlayback
+	if pb == null:
+		return
+	var count := mini(int(dur * _sample_rate), pb.get_frames_available())
+	for i in range(count):
+		var t := float(i) / _sample_rate
+		var env := exp(-4.2 * float(i) / maxf(float(count), 1.0))
+		var s := 0.0
+		for f in freqs:
+			s += sin(TAU * float(f) * t)
+		var v := (s / maxf(float(freqs.size()), 1.0)) * env * amp
+		pb.push_frame(Vector2(v, v))

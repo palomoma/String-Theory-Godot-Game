@@ -12,19 +12,13 @@ Native **Godot 4.8** (Compatibility renderer) first-person educational adventure
 - `godot_project/` — Native Godot 4.8 project (Compatibility renderer) with first-person movement, playable neighborhood (apartment, sidewalk, guitar store), working hinged doors, shopkeeper dialogue, procedural guitars, and live Python bridge.
 
 ## Launch Instructions
-1. **Start the Python Thermo Server** (Terminal 1):
-   ```powershell
-   .\start_python_server.ps1
-   ```
-2. **Launch Godot 4 Playable Neighborhood** (Terminal 2):
-   ```powershell
-   .\start_godot.ps1
-   ```
-3. **Standalone Interactive Python Lab** (optional, independent of Godot):
+1. **Single-Click Windows Launcher (Recommended):**
+   Double-click `Play_String_Theory.bat` (or run `.\Play_String_Theory.bat`). It automatically starts the Python thermodynamic server, waits until `/health` is ready, launches Godot 4, and cleanly shuts down the server when you exit.
+2. **Standalone Interactive Python Lab** (optional):
    ```powershell
    .\start_standalone_lab.ps1
    ```
-4. **Run Validation Tests**:
+3. **Run Validation Tests**:
    ```powershell
    .\.venv\Scripts\python.exe -m unittest discover -s python_lab -v
    ```
@@ -33,7 +27,6 @@ Native **Godot 4.8** (Compatibility renderer) first-person educational adventure
 - `WASD` — Move
 - `Shift` — Sprint
 - `Space` — Jump
-- `Mouse` — Look (`Esc` to release/recapture cursor)
-- `E` — Interact (open/close doors, talk to shopkeeper, inspect guitars/bench)
-- `T` — Cycle Thermal Chamber mode (`Room 20°C`, `Desert +45°C`, `Cryo -10°C`, `Vacuum +60°C Rad`)
-- `R` — Reset Thermal Chamber rig to `20°C`
+- `Mouse` — Look (`Left Click` to capture, `Esc` to pause / release)
+- `E` — Interact (open/close doors, talk to shopkeeper, inspect/buy guitars, use stand/desk)
+- `M` — Toggle Minimap

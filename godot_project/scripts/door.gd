@@ -69,6 +69,7 @@ func get_prompt() -> String:
 
 func on_interact(_actor: Node) -> void:
 	is_open = not is_open
+	AudioManager.play_door()
 
 
 func _process(delta: float) -> void:
