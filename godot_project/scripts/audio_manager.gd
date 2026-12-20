@@ -27,6 +27,17 @@ func _ready() -> void:
 	_ambient_player.play()
 
 
+func _exit_tree() -> void:
+	if _sfx_player != null:
+		_sfx_player.stop()
+		_sfx_player.stream = null
+	if _ambient_player != null:
+		_ambient_player.stop()
+		_ambient_player.stream = null
+	_sfx_gen = null
+	_ambient_gen = null
+
+
 func _process(_delta: float) -> void:
 	var vol := clampf(GameState.master_volume, 0.0, 1.0)
 	_sfx_player.volume_db = linear_to_db(maxf(vol, 0.0001))

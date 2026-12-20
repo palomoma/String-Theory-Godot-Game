@@ -30,6 +30,50 @@ class ChamberState:
         self.lock = threading.Lock()
         self.rig: Rig = create_rig()
         self.env: Environment = Environment(20.0, 12.0, False)
+        self.m2_rig: Rig = create_rig(initial=20.0, detune=True)
+
+    def m2_snapshot(self, safeguard_note: str = "") -> dict[str, Any]:
+        tol = 3.0
+        rows = []
+        for s in self.m2_rig.strings:
+            rows.append({
+                "idx": s.idx,
+                "note": s.note,
+                "f0": round(s.f0, 4),
+                "freq": round(s.freq, 4),
+                "cents": round(s.cents, 3),
+                "tension": round(s.tension, 3),
+                "mu0": round(s.mu0, 8),
+                "L0": round(self.m2_rig.L0, 5),
+                "in_tune": abs(s.cents) <= tol,
+                "at_limit": abs(s.cents) >= 499.9,
+            })
+        return {
+            "strings": rows,
+            "tolerance_cents": tol,
+            "all_in_tune": all(r["in_tune"] for r in rows),
+            "floating_bridge": bool(self.m2_rig.gear["bridge"]["floating"]),
+            "safeguard_note": safeguard_note,
+        }
+
+    def m2_start(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self.lock:
+            self.m2_rig = create_rig(payload.get("gear"), None, initial=20.0, detune=True)
+            return self.m2_snapshot()
+
+    def m2_retune(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self.lock:
+            idx = max(0, min(5, int(payload.get("string_index", 0))))
+            delta = float(payload.get("delta_cents", 0.0))
+            before = self.m2_rig.strings[idx].cents
+            changed = retune_rig(self.m2_rig, idx, delta)
+            after = self.m2_rig.strings[idx].cents
+            note = ""
+            if abs(after) >= 499.9:
+                note = "Gameplay safeguard: reached +-500 cent tuning limit (prevents string slack or over-tension)."
+            elif not changed and abs(before) >= 499.9:
+                note = "Gameplay safeguard: peg clamped at +-500 cents."
+            return self.m2_snapshot(note)
 
     def reset(self, payload: dict[str, Any]) -> dict[str, Any]:
         with self.lock:
@@ -122,7 +166,7 @@ class ThermoHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/health":
-            self._send_json(200, {"ok": True, "engine": "thermo_v18_py", "state": STATE.status()})
+            self._send_json(200, {"ok": True, "engine": "thermo_v18_py_m2", "state": STATE.status()})
         elif self.path == "/catalog":
             self._send_json(200, catalog_payload())
         else:
@@ -137,6 +181,10 @@ class ThermoHandler(BaseHTTPRequestHandler):
                 self._send_json(200, STATE.step(payload))
             elif self.path == "/retune":
                 self._send_json(200, STATE.retune(payload))
+            elif self.path == "/mission2/start":
+                self._send_json(200, STATE.m2_start(payload))
+            elif self.path == "/mission2/retune":
+                self._send_json(200, STATE.m2_retune(payload))
             elif self.path == "/simulate":
                 protocol = _resolve_protocol(payload)
                 dt = float(payload.get("dt", THERMO["max_step"]))

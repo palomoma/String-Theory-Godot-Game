@@ -5,10 +5,15 @@ signal dialogue_closed
 signal pause_requested
 signal guitar_purchased(spec: Dictionary)
 signal inspection_closed
+signal tuner_closed
+signal tuner_completed
+signal tuner_retune_requested(string_index: int, delta_cents: float)
 
 var _prompt_label: Label
+var _tl_panel: PanelContainer
 var _objective_label: Label
 var _credits_label: Label
+var _waypoint_label: Label
 var _toast_label: Label
 var _toast_timer: float = 0.0
 
@@ -29,6 +34,12 @@ var _inspect_specs: Label
 var _inspect_buy_btn: Button
 var _inspect_spec: Dictionary = {}
 var _inspect_open: bool = false
+
+var _tuner_ui: TunerStationUI
+
+var _full_map_panel: PanelContainer
+var _full_map_canvas: Control
+var _help_panel: PanelContainer
 
 var _minimap_panel: PanelContainer
 var _minimap_canvas: Control
@@ -57,8 +68,8 @@ func _ready() -> void:
 	_prompt_label.anchor_right = 0.5
 	_prompt_label.anchor_top = 0.60
 	_prompt_label.anchor_bottom = 0.60
-	_prompt_label.offset_left = -280
-	_prompt_label.offset_right = 280
+	_prompt_label.offset_left = -300
+	_prompt_label.offset_right = 300
 	_prompt_label.offset_top = -20
 	_prompt_label.offset_bottom = 20
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -68,18 +79,18 @@ func _ready() -> void:
 	_prompt_label.add_theme_constant_override("outline_size", 4)
 	add_child(_prompt_label)
 
-	var panel_style := _panel_style(Color(0.06, 0.09, 0.14, 0.74))
+	var panel_style := _panel_style(Color(0.06, 0.09, 0.14, 0.76))
 
-	# Top-left exploration HUD (Objective + Currency + Controls hint)
-	var tl_panel := PanelContainer.new()
-	tl_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tl_panel.position = Vector2(16, 16)
-	tl_panel.add_theme_stylebox_override("panel", panel_style)
-	add_child(tl_panel)
+	# Top-left exploration HUD
+	_tl_panel = PanelContainer.new()
+	_tl_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tl_panel.position = Vector2(16, 16)
+	_tl_panel.add_theme_stylebox_override("panel", panel_style)
+	add_child(_tl_panel)
 
 	var tl_box := VBoxContainer.new()
 	tl_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tl_panel.add_child(tl_box)
+	_tl_panel.add_child(tl_box)
 
 	_objective_label = Label.new()
 	_objective_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -87,15 +98,26 @@ func _ready() -> void:
 	_objective_label.add_theme_color_override("font_color", Color(0.95, 0.96, 0.99))
 	tl_box.add_child(_objective_label)
 
+	var info_row := HBoxContainer.new()
+	info_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_row.add_theme_constant_override("separation", 14)
+	tl_box.add_child(info_row)
+
 	_credits_label = Label.new()
 	_credits_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_credits_label.add_theme_font_size_override("font_size", 13)
 	_credits_label.add_theme_color_override("font_color", Color(0.45, 0.92, 0.65))
-	tl_box.add_child(_credits_label)
+	info_row.add_child(_credits_label)
+
+	_waypoint_label = Label.new()
+	_waypoint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_waypoint_label.add_theme_font_size_override("font_size", 13)
+	_waypoint_label.add_theme_color_override("font_color", Color(0.98, 0.82, 0.42))
+	info_row.add_child(_waypoint_label)
 
 	var hint_lbl := Label.new()
 	hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint_lbl.text = "WASD Move | Shift Sprint | E Interact | M Map | Esc Pause"
+	hint_lbl.text = "WASD Move | Shift Sprint | E Interact | M Minimap | Tab Full Map | H Help | F1 Hide HUD | Esc Pause"
 	hint_lbl.add_theme_font_size_override("font_size", 11)
 	hint_lbl.add_theme_color_override("font_color", Color(0.74, 0.80, 0.88))
 	tl_box.add_child(hint_lbl)
@@ -107,8 +129,8 @@ func _ready() -> void:
 	_toast_label.anchor_right = 0.5
 	_toast_label.anchor_top = 0.14
 	_toast_label.anchor_bottom = 0.14
-	_toast_label.offset_left = -260
-	_toast_label.offset_right = 260
+	_toast_label.offset_left = -300
+	_toast_label.offset_right = 300
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.add_theme_font_size_override("font_size", 16)
 	_toast_label.add_theme_color_override("font_color", Color(0.55, 0.95, 0.72))
@@ -117,7 +139,7 @@ func _ready() -> void:
 	_toast_label.visible = false
 	add_child(_toast_label)
 
-	# Optional Minimap (top-right)
+	# Minimap (top-right)
 	_minimap_panel = PanelContainer.new()
 	_minimap_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_minimap_panel.anchor_left = 1.0
@@ -140,7 +162,7 @@ func _ready() -> void:
 	_thermo_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_thermo_panel.anchor_left = 1.0
 	_thermo_panel.anchor_right = 1.0
-	_thermo_panel.offset_left = -320
+	_thermo_panel.offset_left = -325
 	_thermo_panel.offset_right = -16
 	_thermo_panel.offset_top = 196
 	_thermo_panel.offset_bottom = 305
@@ -154,22 +176,45 @@ func _ready() -> void:
 	_thermo_label.add_theme_color_override("font_color", Color(0.80, 0.92, 1.0))
 	_thermo_panel.add_child(_thermo_label)
 
-	# Dialogue Panel
-	_dialogue_panel = PanelContainer.new()
-	_dialogue_panel.anchor_left = 0.5
-	_dialogue_panel.anchor_right = 0.5
-	_dialogue_panel.anchor_top = 1.0
-	_dialogue_panel.anchor_bottom = 1.0
-	_dialogue_panel.offset_left = -380
-	_dialogue_panel.offset_right = 380
-	_dialogue_panel.offset_top = -175
-	_dialogue_panel.offset_bottom = -22
-	var dstyle := _panel_style(Color(0.05, 0.08, 0.13, 0.92))
+	var dstyle := _panel_style(Color(0.05, 0.08, 0.13, 0.94))
 	dstyle.border_width_top = 2
 	dstyle.border_width_bottom = 2
 	dstyle.border_width_left = 2
 	dstyle.border_width_right = 2
 	dstyle.border_color = Color(0.32, 0.68, 0.95, 0.9)
+
+	_build_dialogue_panel(dstyle)
+	_build_inspect_panel(dstyle)
+	_build_full_map_panel(dstyle)
+	_build_help_panel(dstyle)
+
+	_tuner_ui = TunerStationUI.new()
+	_tuner_ui.visible = false
+	_tuner_ui.closed.connect(close_tuner)
+	_tuner_ui.lesson_completed.connect(func() -> void:
+		close_tuner()
+		tuner_completed.emit()
+	)
+	_tuner_ui.retune_requested.connect(func(i: int, dc: float) -> void:
+		tuner_retune_requested.emit(i, dc)
+	)
+	add_child(_tuner_ui)
+
+	GameState.state_changed.connect(refresh_objective)
+	GameState.notification_pushed.connect(show_notification)
+	refresh_objective()
+
+
+func _build_dialogue_panel(dstyle: StyleBoxFlat) -> void:
+	_dialogue_panel = PanelContainer.new()
+	_dialogue_panel.anchor_left = 0.5
+	_dialogue_panel.anchor_right = 0.5
+	_dialogue_panel.anchor_top = 1.0
+	_dialogue_panel.anchor_bottom = 1.0
+	_dialogue_panel.offset_left = -390
+	_dialogue_panel.offset_right = 390
+	_dialogue_panel.offset_top = -185
+	_dialogue_panel.offset_bottom = -20
 	_dialogue_panel.add_theme_stylebox_override("panel", dstyle)
 	_dialogue_panel.visible = false
 	add_child(_dialogue_panel)
@@ -195,16 +240,17 @@ func _ready() -> void:
 	dh.add_theme_color_override("font_color", Color(0.7, 0.78, 0.88))
 	dv.add_child(dh)
 
-	# Guitar Inspection & Purchase Modal
+
+func _build_inspect_panel(dstyle: StyleBoxFlat) -> void:
 	_inspect_panel = PanelContainer.new()
 	_inspect_panel.anchor_left = 0.5
 	_inspect_panel.anchor_right = 0.5
 	_inspect_panel.anchor_top = 0.5
 	_inspect_panel.anchor_bottom = 0.5
-	_inspect_panel.offset_left = -270
-	_inspect_panel.offset_right = 270
-	_inspect_panel.offset_top = -175
-	_inspect_panel.offset_bottom = 175
+	_inspect_panel.offset_left = -280
+	_inspect_panel.offset_right = 280
+	_inspect_panel.offset_top = -180
+	_inspect_panel.offset_bottom = 180
 	_inspect_panel.add_theme_stylebox_override("panel", dstyle)
 	_inspect_panel.visible = false
 	add_child(_inspect_panel)
@@ -230,7 +276,7 @@ func _ready() -> void:
 
 	_inspect_buy_btn = Button.new()
 	_inspect_buy_btn.text = "Purchase Guitar"
-	_inspect_buy_btn.custom_minimum_size = Vector2(180, 38)
+	_inspect_buy_btn.custom_minimum_size = Vector2(200, 38)
 	_inspect_buy_btn.pressed.connect(_on_buy_pressed)
 	btn_row.add_child(_inspect_buy_btn)
 
@@ -240,9 +286,80 @@ func _ready() -> void:
 	close_btn.pressed.connect(close_inspection)
 	btn_row.add_child(close_btn)
 
-	GameState.state_changed.connect(refresh_objective)
-	GameState.notification_pushed.connect(show_notification)
-	refresh_objective()
+
+func _build_full_map_panel(dstyle: StyleBoxFlat) -> void:
+	_full_map_panel = PanelContainer.new()
+	_full_map_panel.anchor_left = 0.5
+	_full_map_panel.anchor_right = 0.5
+	_full_map_panel.anchor_top = 0.5
+	_full_map_panel.anchor_bottom = 0.5
+	_full_map_panel.offset_left = -340
+	_full_map_panel.offset_right = 340
+	_full_map_panel.offset_top = -240
+	_full_map_panel.offset_bottom = 240
+	_full_map_panel.add_theme_stylebox_override("panel", dstyle)
+	_full_map_panel.visible = false
+	add_child(_full_map_panel)
+
+	var mv := VBoxContainer.new()
+	mv.add_theme_constant_override("separation", 8)
+	_full_map_panel.add_child(mv)
+
+	var title := Label.new()
+	title.text = "University District Map  [Tab / Esc to Close]"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", Color(0.96, 0.84, 0.44))
+	mv.add_child(title)
+
+	_full_map_canvas = Control.new()
+	_full_map_canvas.custom_minimum_size = Vector2(640, 380)
+	_full_map_canvas.draw.connect(_draw_full_map)
+	mv.add_child(_full_map_canvas)
+
+	var leg := Label.new()
+	leg.text = "Green: Apartment (Home) | Gold: Thermal Fret & Luthiery | Cyan: Teaching Studio (M2) | Gray: Upcoming Labs"
+	leg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	leg.add_theme_font_size_override("font_size", 12)
+	mv.add_child(leg)
+
+
+func _build_help_panel(dstyle: StyleBoxFlat) -> void:
+	_help_panel = PanelContainer.new()
+	_help_panel.anchor_left = 0.5
+	_help_panel.anchor_right = 0.5
+	_help_panel.anchor_top = 0.5
+	_help_panel.anchor_bottom = 0.5
+	_help_panel.offset_left = -280
+	_help_panel.offset_right = 280
+	_help_panel.offset_top = -185
+	_help_panel.offset_bottom = 185
+	_help_panel.add_theme_stylebox_override("panel", dstyle)
+	_help_panel.visible = false
+	add_child(_help_panel)
+
+	var hv := VBoxContainer.new()
+	hv.add_theme_constant_override("separation", 8)
+	_help_panel.add_child(hv)
+
+	var ht := Label.new()
+	ht.text = "Controls & Quick Guide  [H / Esc to Close]"
+	ht.add_theme_font_size_override("font_size", 18)
+	ht.add_theme_color_override("font_color", Color(0.96, 0.84, 0.44))
+	hv.add_child(ht)
+
+	var body := Label.new()
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.text = (
+		"Movement: W / A / S / D  (Hold Shift to Sprint, Space to Jump)\n"
+		+ "Camera: Move Mouse  (Left Click to capture, Esc for Pause Menu)\n"
+		+ "Interact: E  (Open doors, talk to NPCs, inspect guitars, use stations)\n"
+		+ "Navigation: M toggles Minimap, Tab opens Full Neighborhood Map\n"
+		+ "Display: F1 minimizes HUD overlays\n\n"
+		+ "Stuck? Open Pause [Esc] and click 'Return to Apartment'."
+	)
+	body.add_theme_font_size_override("font_size", 14)
+	hv.add_child(body)
 
 
 func setup_minimap(player: Node3D, markers: Array[Dictionary]) -> void:
@@ -252,13 +369,15 @@ func setup_minimap(player: Node3D, markers: Array[Dictionary]) -> void:
 
 func set_experiment_visible(vis: bool) -> void:
 	_show_thermo = vis
-	_thermo_panel.visible = vis
+	_thermo_panel.visible = vis and not GameState.hud_minimized
 
 
 func refresh_objective() -> void:
 	_objective_label.text = GameState.get_objective_text()
 	_credits_label.text = "%s  |  Budget: $%d" % [GameState.player_name, GameState.credits]
-	_minimap_panel.visible = GameState.show_minimap
+	_minimap_panel.visible = GameState.show_minimap and not GameState.hud_minimized
+	_tl_panel.visible = not GameState.hud_minimized
+	_thermo_panel.visible = _show_thermo and not GameState.hud_minimized
 
 
 func show_notification(text: String) -> void:
@@ -272,8 +391,17 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
 			_toast_label.visible = false
+	if _player_ref != null:
+		var wp := GameState.get_active_waypoint()
+		if not wp.is_empty():
+			var d := Vector2(wp["pos"].x - _player_ref.global_position.x, wp["pos"].z - _player_ref.global_position.z).length()
+			_waypoint_label.text = "Target: %s (%.0f m)" % [str(wp["label"]), d]
+		else:
+			_waypoint_label.text = ""
 	if GameState.show_minimap and _player_ref != null:
 		_minimap_canvas.queue_redraw()
+	if _full_map_panel.visible and _player_ref != null:
+		_full_map_canvas.queue_redraw()
 
 
 func _draw_minimap() -> void:
@@ -281,7 +409,7 @@ func _draw_minimap() -> void:
 	var sz := c.size
 	var center := sz * 0.5
 	c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.08, 0.11, 0.16, 0.85))
-	var scale := 2.4
+	var scale := 2.2
 	var ppos := _player_ref.global_position
 
 	for m in _markers:
@@ -299,8 +427,30 @@ func _draw_minimap() -> void:
 	c.draw_colored_polygon(tri, Color(1.0, 1.0, 1.0))
 
 
+func _draw_full_map() -> void:
+	var c := _full_map_canvas
+	var sz := c.size
+	c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.09, 0.12, 0.17))
+	# World x in [-30, 40], z in [-16, 32]
+	var to_px := func(wx: float, wz: float) -> Vector2:
+		return Vector2((wx + 30.0) / 70.0 * sz.x, (wz + 16.0) / 48.0 * sz.y)
+
+	# University Avenue & Cross street
+	var av_tl: Vector2 = to_px.call(-30.0, 3.0)
+	var av_br: Vector2 = to_px.call(40.0, 11.0)
+	c.draw_rect(Rect2(av_tl, av_br - av_tl), Color(0.22, 0.24, 0.28))
+
+	for m in _markers:
+		var p: Vector2 = to_px.call(m["pos"].x, m["pos"].z)
+		c.draw_circle(p, 9.0, m["color"])
+		c.draw_string(ThemeDB.fallback_font, p + Vector2(-38, 22), str(m.get("label", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.92, 0.94, 0.98))
+
+	var pp: Vector2 = to_px.call(_player_ref.global_position.x, _player_ref.global_position.z)
+	c.draw_circle(pp, 7.0, Color(1.0, 1.0, 1.0))
+
+
 func set_prompt(text: String) -> void:
-	_prompt_label.text = "" if (_dialogue_open or _inspect_open) else text
+	_prompt_label.text = "" if is_modal_open() else text
 
 
 func update_thermo(mode_name: String, data: Dictionary) -> void:
@@ -373,6 +523,27 @@ func close_inspection() -> void:
 	inspection_closed.emit()
 
 
+func open_tuner(glb_path: String) -> void:
+	_tuner_ui.load_purchased_guitar(glb_path)
+	_tuner_ui.visible = true
+	_prompt_label.text = ""
+
+
+func update_tuner_state(data: Dictionary) -> void:
+	_tuner_ui.apply_server_state(data)
+
+
+func set_tuner_offline(msg: String) -> void:
+	_tuner_ui.set_offline_message(msg)
+
+
+func close_tuner() -> void:
+	if not _tuner_ui.visible:
+		return
+	_tuner_ui.visible = false
+	tuner_closed.emit()
+
+
 func _on_buy_pressed() -> void:
 	if GameState.purchase_guitar(_inspect_spec):
 		AudioManager.play_purchase()
@@ -381,10 +552,27 @@ func _on_buy_pressed() -> void:
 
 
 func is_modal_open() -> bool:
-	return _dialogue_open or _inspect_open
+	return _dialogue_open or _inspect_open or _tuner_ui.visible or _full_map_panel.visible or _help_panel.visible
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _tuner_ui.visible:
+		return
+
+	if _full_map_panel.visible:
+		if event is InputEventKey and event.pressed and (event.keycode == KEY_TAB or event.keycode == KEY_ESCAPE):
+			_full_map_panel.visible = false
+			inspection_closed.emit()
+			get_viewport().set_input_as_handled()
+		return
+
+	if _help_panel.visible:
+		if event is InputEventKey and event.pressed and (event.keycode == KEY_H or event.keycode == KEY_ESCAPE):
+			_help_panel.visible = false
+			inspection_closed.emit()
+			get_viewport().set_input_as_handled()
+		return
+
 	if _inspect_open:
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 			close_inspection()
@@ -405,14 +593,27 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 
-	if event is InputEventKey and event.pressed and event.keycode == KEY_M:
-		GameState.show_minimap = not GameState.show_minimap
-		_minimap_panel.visible = GameState.show_minimap
-		GameState.save_game()
-		get_viewport().set_input_as_handled()
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		pause_requested.emit()
-		get_viewport().set_input_as_handled()
+	if event is InputEventKey and event.pressed:
+		if event.keycode == KEY_M:
+			GameState.show_minimap = not GameState.show_minimap
+			refresh_objective()
+			GameState.save_game()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_TAB:
+			_full_map_panel.visible = true
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_H:
+			_help_panel.visible = true
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_F1:
+			GameState.hud_minimized = not GameState.hud_minimized
+			refresh_objective()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_ESCAPE:
+			pause_requested.emit()
+			get_viewport().set_input_as_handled()
 
 
 func _panel_style(bg: Color) -> StyleBoxFlat:

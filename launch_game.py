@@ -26,15 +26,15 @@ GODOT_EXE_CANDIDATES = [
 HEALTH_URL = "http://127.0.0.1:8765/health"
 
 
-def is_server_ready() -> bool:
+def is_server_ready() -> tuple[bool, str]:
     try:
         with urllib.request.urlopen(HEALTH_URL, timeout=1.0) as resp:
             if resp.status != 200:
-                return False
+                return False, ""
             data = json.loads(resp.read().decode("utf-8"))
-            return bool(data.get("ok"))
+            return bool(data.get("ok")), str(data.get("engine", ""))
     except (urllib.error.URLError, TimeoutError, ValueError, OSError):
-        return False
+        return False, ""
 
 
 def find_godot() -> Path | None:
@@ -60,8 +60,12 @@ def main() -> int:
     server_proc: subprocess.Popen[bytes] | None = None
     started_server = False
 
-    if is_server_ready():
-        print("[Launcher] Python thermo server already running on http://127.0.0.1:8765.")
+    ready, engine_tag = is_server_ready()
+    if ready:
+        if engine_tag != "thermo_v18_py_m2":
+            print(f"[WARNING] Existing server on 127.0.0.1:8765 has older engine '{engine_tag}'. Restart it if Mission 2 endpoints fail.")
+        else:
+            print("[Launcher] Python thermo server already running on http://127.0.0.1:8765.")
     else:
         print("[Launcher] Starting Python thermo server...")
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -80,7 +84,8 @@ def main() -> int:
                 err = server_proc.stderr.read().decode("utf-8", errors="replace") if server_proc.stderr else ""
                 print(f"[ERROR] Python thermo server exited unexpectedly (code {server_proc.returncode}).\n{err}")
                 return 1
-            if is_server_ready():
+            ok, _ = is_server_ready()
+            if ok:
                 break
             time.sleep(0.25)
         else:

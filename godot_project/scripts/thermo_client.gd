@@ -2,6 +2,7 @@ class_name ThermoClient
 extends Node
 
 signal state_updated(data: Dictionary)
+signal mission2_updated(data: Dictionary)
 signal connection_changed(connected: bool, message: String)
 
 @export var server_url: String = "http://127.0.0.1:8765"
@@ -42,6 +43,19 @@ func reset_chamber(initial_temp: float = 20.0, env_temp: float = 45.0, h_conv: f
 	}, "reset")
 
 
+func mission2_start(gear: Dictionary) -> void:
+	_busy = false
+	_send_post("/mission2/start", {"gear": gear}, "mission2")
+
+
+func mission2_retune(string_index: int, delta_cents: float) -> void:
+	_busy = false
+	_send_post("/mission2/retune", {
+		"string_index": string_index,
+		"delta_cents": delta_cents,
+	}, "mission2")
+
+
 func _send_get(path: String, kind: String) -> void:
 	if _busy:
 		return
@@ -74,7 +88,7 @@ func _set_connected(ok: bool, msg: String) -> void:
 func _on_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	_busy = false
 	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
-		_set_connected(false, "Python engine offline (run start_python_server.ps1)")
+		_set_connected(false, "Python engine offline. Launch via Play_String_Theory.bat.")
 		return
 	var text := body.get_string_from_utf8()
 	var parsed: Variant = JSON.parse_string(text)
@@ -83,7 +97,9 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 		return
 	_set_connected(true, "Python engine connected")
 	var data: Dictionary = parsed
-	if _pending_kind == "health" and data.has("state"):
+	if _pending_kind == "mission2":
+		mission2_updated.emit(data)
+	elif _pending_kind == "health" and data.has("state"):
 		state_updated.emit(data["state"])
 	elif data.has("neck"):
 		state_updated.emit(data)

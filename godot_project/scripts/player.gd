@@ -7,6 +7,7 @@ signal interact_prompt_changed(prompt: String)
 @export var sprint_speed: float = 7.4
 @export var jump_velocity: float = 4.6
 @export var interact_distance: float = 3.2
+@export var max_step_height: float = 0.28
 
 var _camera: Camera3D
 var _ray: RayCast3D
@@ -14,6 +15,7 @@ var _pitch: float = 0.0
 var _gravity: float = 12.0
 var _bob_time: float = 0.0
 var _step_accum: float = 0.0
+var _cam_step_offset: float = 0.0
 var _base_cam_y: float = 1.62
 var _current_target: Node = null
 var _ui_locked: bool = false
@@ -22,6 +24,7 @@ var _ui_locked: bool = false
 func _ready() -> void:
 	_gravity = float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * 1.15
 	floor_max_angle = deg_to_rad(46.0)
+	floor_snap_length = 0.24
 
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
@@ -60,6 +63,13 @@ func set_ui_locked(locked: bool) -> void:
 		velocity.z = 0.0
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func unstuck_to(pos: Vector3, yaw_deg: float = 0.0) -> void:
+	global_position = pos
+	velocity = Vector3.ZERO
+	rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	_cam_step_offset = 0.0
 
 
 func _input(event: InputEvent) -> void:
@@ -109,9 +119,23 @@ func _physics_process(delta: float) -> void:
 	velocity.x = lerpf(velocity.x, move_dir.x * target_speed, clampf(accel * delta, 0.0, 1.0))
 	velocity.z = lerpf(velocity.z, move_dir.z * target_speed, clampf(accel * delta, 0.0, 1.0))
 
+	var was_on_floor := is_on_floor()
+	var pre_pos := global_position
+	var expected_horiz := Vector3(velocity.x, 0.0, velocity.z) * delta
+
 	move_and_slide()
 
+	# Smooth curb / stair step-up when horizontally blocked on floor
+	if was_on_floor and expected_horiz.length() > 0.002 and velocity.y <= 0.1:
+		var actual_horiz := Vector3(global_position.x - pre_pos.x, 0.0, global_position.z - pre_pos.z)
+		if actual_horiz.length() < expected_horiz.length() * 0.65:
+			_try_step_up(expected_horiz)
+
+	# Decay smooth step-up camera offset without jitter
+	_cam_step_offset = lerpf(_cam_step_offset, 0.0, clampf(16.0 * delta, 0.0, 1.0))
+
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()
+	var bob_y := 0.0
 	if is_on_floor() and horiz_speed > 0.35:
 		_step_accum += horiz_speed * delta
 		if _step_accum >= (1.65 if sprinting else 1.45):
@@ -119,13 +143,49 @@ func _physics_process(delta: float) -> void:
 			AudioManager.play_footstep()
 		if GameState.head_bob_enabled:
 			_bob_time += delta * (11.5 if sprinting else 8.2)
-			_camera.position.y = _base_cam_y + sin(_bob_time) * (0.040 if sprinting else 0.022)
-		else:
-			_camera.position.y = lerpf(_camera.position.y, _base_cam_y, clampf(10.0 * delta, 0.0, 1.0))
-	else:
-		_camera.position.y = lerpf(_camera.position.y, _base_cam_y, clampf(10.0 * delta, 0.0, 1.0))
+			bob_y = sin(_bob_time) * (0.040 if sprinting else 0.022)
 
+	_camera.position.y = lerpf(_camera.position.y, _base_cam_y + bob_y + _cam_step_offset, clampf(18.0 * delta, 0.0, 1.0))
 	_update_interaction_ray()
+
+
+func _try_step_up(horiz_motion: Vector3) -> void:
+	var params := PhysicsTestMotionParameters3D.new()
+	var result := PhysicsTestMotionResult3D.new()
+
+	# 1. Sweep up by max_step_height
+	params.from = global_transform
+	params.motion = Vector3(0.0, max_step_height, 0.0)
+	var up_dist := max_step_height
+	if PhysicsServer3D.body_test_motion(get_rid(), params, result):
+		up_dist = result.get_travel().y
+	if up_dist < 0.04:
+		return
+
+	# 2. Sweep horizontally at elevated height
+	var elevated_tf := global_transform.translated(Vector3(0.0, up_dist, 0.0))
+	params.from = elevated_tf
+	params.motion = horiz_motion
+	var fwd_travel := horiz_motion
+	if PhysicsServer3D.body_test_motion(get_rid(), params, result):
+		fwd_travel = result.get_travel()
+	if Vector3(fwd_travel.x, 0.0, fwd_travel.z).length() < 0.002:
+		return
+
+	# 3. Sweep back down to rest on the curb/step surface
+	var top_tf := elevated_tf.translated(fwd_travel)
+	params.from = top_tf
+	params.motion = Vector3(0.0, -up_dist - 0.02, 0.0)
+	if not PhysicsServer3D.body_test_motion(get_rid(), params, result):
+		return
+	var normal := result.get_collision_normal()
+	if normal.y < 0.72:
+		return
+	var final_pos := top_tf.origin + result.get_travel()
+	var dy := final_pos.y - global_position.y
+	if dy > 0.01 and dy <= max_step_height:
+		global_position = final_pos
+		_cam_step_offset -= dy
 
 
 func _update_interaction_ray() -> void:

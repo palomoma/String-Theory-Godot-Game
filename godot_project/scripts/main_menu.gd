@@ -3,10 +3,13 @@ extends Control
 var _continue_btn: Button
 var _status_lbl: Label
 var _settings_panel: PanelContainer
+var _confirm_dialog: ConfirmationDialog
 var _sens_slider: HSlider
 var _fov_slider: HSlider
 var _vol_slider: HSlider
 var _bob_check: CheckButton
+var _hints_check: CheckButton
+var _gfx_opt: OptionButton
 
 
 func _ready() -> void:
@@ -22,7 +25,7 @@ func _ready() -> void:
 	add_child(center)
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(460, 490)
+	card.custom_minimum_size = Vector2(460, 500)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.09, 0.13, 0.20, 0.96)
 	style.corner_radius_top_left = 12
@@ -60,16 +63,15 @@ func _ready() -> void:
 	vbox.add_child(sub)
 
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 8)
+	spacer.custom_minimum_size = Vector2(0, 6)
 	vbox.add_child(spacer)
 
-	var new_btn := _menu_btn("New Game", _on_new_game)
-	vbox.add_child(new_btn)
+	vbox.add_child(_menu_btn("New Game", _on_new_game))
 
 	_continue_btn = _menu_btn("Continue", _on_continue)
 	_continue_btn.disabled = not GameState.has_active_save
 	if GameState.has_active_save:
-		_continue_btn.text = "Continue (%s)" % GameState.player_name
+		_continue_btn.text = "Continue (%s — $%d)" % [GameState.player_name, GameState.credits]
 	vbox.add_child(_continue_btn)
 
 	vbox.add_child(_menu_btn("Virtual Laboratory (Python)", _on_virtual_lab))
@@ -82,6 +84,14 @@ func _ready() -> void:
 	_status_lbl.add_theme_font_size_override("font_size", 12)
 	_status_lbl.add_theme_color_override("font_color", Color(0.62, 0.78, 0.92))
 	vbox.add_child(_status_lbl)
+
+	_confirm_dialog = ConfirmationDialog.new()
+	_confirm_dialog.title = "Overwrite Existing Career?"
+	_confirm_dialog.dialog_text = "Starting a New Game will replace your saved progress for %s. Continue?" % GameState.player_name
+	_confirm_dialog.confirmed.connect(func() -> void:
+		get_tree().change_scene_to_file("res://scenes/character_creator.tscn")
+	)
+	add_child(_confirm_dialog)
 
 	_build_settings_panel(style)
 
@@ -104,16 +114,16 @@ func _build_settings_panel(style: StyleBoxFlat) -> void:
 	_settings_panel.anchor_right = 0.5
 	_settings_panel.anchor_top = 0.5
 	_settings_panel.anchor_bottom = 0.5
-	_settings_panel.offset_left = -220
-	_settings_panel.offset_right = 220
-	_settings_panel.offset_top = -190
-	_settings_panel.offset_bottom = 190
+	_settings_panel.offset_left = -230
+	_settings_panel.offset_right = 230
+	_settings_panel.offset_top = -235
+	_settings_panel.offset_bottom = 235
 	_settings_panel.add_theme_stylebox_override("panel", style)
 	_settings_panel.visible = false
 	add_child(_settings_panel)
 
 	var sv := VBoxContainer.new()
-	sv.add_theme_constant_override("separation", 10)
+	sv.add_theme_constant_override("separation", 9)
 	_settings_panel.add_child(sv)
 
 	var st := Label.new()
@@ -146,10 +156,23 @@ func _build_settings_panel(style: StyleBoxFlat) -> void:
 	_vol_slider.value = GameState.master_volume
 	sv.add_child(_vol_slider)
 
+	sv.add_child(_slider_label("Graphics Preset (Integrated GPU friendly)"))
+	_gfx_opt = OptionButton.new()
+	_gfx_opt.add_item("Low (Max Battery / FPS)", 0)
+	_gfx_opt.add_item("Medium (Balanced)", 1)
+	_gfx_opt.add_item("High (Sharp Shadows & MSAA)", 2)
+	_gfx_opt.selected = clampi(GameState.graphics_quality, 0, 2)
+	sv.add_child(_gfx_opt)
+
 	_bob_check = CheckButton.new()
 	_bob_check.text = "Head Bob"
 	_bob_check.button_pressed = GameState.head_bob_enabled
 	sv.add_child(_bob_check)
+
+	_hints_check = CheckButton.new()
+	_hints_check.text = "Show Educational Hints"
+	_hints_check.button_pressed = GameState.show_hints
+	sv.add_child(_hints_check)
 
 	sv.add_child(_menu_btn("Save & Close", _on_save_settings))
 
@@ -162,7 +185,10 @@ func _slider_label(text: String) -> Label:
 
 
 func _on_new_game() -> void:
-	get_tree().change_scene_to_file("res://scenes/character_creator.tscn")
+	if GameState.has_active_save:
+		_confirm_dialog.popup_centered()
+	else:
+		get_tree().change_scene_to_file("res://scenes/character_creator.tscn")
 
 
 func _on_continue() -> void:
@@ -191,7 +217,9 @@ func _on_save_settings() -> void:
 	GameState.mouse_sensitivity = float(_sens_slider.value)
 	GameState.fov = float(_fov_slider.value)
 	GameState.master_volume = float(_vol_slider.value)
+	GameState.graphics_quality = _gfx_opt.selected
 	GameState.head_bob_enabled = _bob_check.button_pressed
+	GameState.show_hints = _hints_check.button_pressed
 	GameState.save_game()
 	_settings_panel.visible = false
 

@@ -1,17 +1,30 @@
 # Asset Licensing Manifest
 
-All 3D models in `godot_project/assets/models/` are generated in-house using Blender 5.3.1 via `tools/generate_assets.py` for *String Theory: Thermal Frontiers* and carry **no external third-party restrictions** (Project-authored / CC0-equivalent original geometry).
+All 3D models in `godot_project/assets/models/` are generated in-house using Blender 5.3.1 via `tools/generate_assets.py` for *String Theory: Thermal Frontiers* and carry **no external third-party restrictions** (Project-authored / original geometry). Preview verification renders are stored in `docs/renders/`.
+
+## Coordinate & Pivot Standard
+- Blender Z-up (`+Z` up, `-Y` front, `+X` right) → Godot glTF Y-up (`+Y` up, `+Z` front, `+X` right).
+- Origin `(0, 0, 0)` at bottom-center floor contact (`z = 0.0` in Blender).
 
 | Asset File | Description | Source / Author | License |
 |---|---|---|---|
-| `guitar_lp.glb` | Single-cut Les Paul style electric guitar (24.75" scale, 22 frets, 3+3 headstock, 2 humbuckers) | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
-| `guitar_strat.glb` | Double-cut Stratocaster style electric guitar (25.5" scale, pickguard, 3 single-coils, 6-in-line) | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
-| `guitar_v.glb` | Angular Flying V electric guitar (24.75" scale, carbon-look neck, 2 humbuckers) | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
-| `tube_amp.glb` | Combo guitar amplifier with grille, brass faceplate, knobs, handle | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
-| `guitar_stand.glb` | A-frame padded tubular guitar stand | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
-| `study_desk.glb` | Student desk with drawers, monitor, keyboard | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
-| `bed_frame.glb` | Student bed with headboard, mattress, blanket, pillows | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
-| `sofa.glb` | 2-seat fabric apartment sofa | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
-| `palm_tree.glb` | Southern California palm tree | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `guitar_lp.glb` | Single-cut arched-top Les Paul style (24.75", 22 frets, 3+3 headstock, 2 humbuckers, stopbar) | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `guitar_strat.glb` | Double-cut Stratocaster style (25.5", pickguard, 3 single-coils, 6-in-line) | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `guitar_tele.glb` | Single-cut Telecaster style (25.5", black pickguard, bridge & control plates) | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `guitar_superstrat.glb` | Sculpted modern Superstrat (25.5", dual humbuckers, 6-in-line) | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `guitar_v.glb` | Angular Flying V (24.75", 3+3 headstock, 2 humbuckers) | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `guitar_acoustic.glb` | Spruce-top dreadnought acoustic guitar (645 mm scale) | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `guitar_stand.glb` | Upright A-frame folding stand with padded U-cradle & backrest | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `wall_mount.glb` | Wood & padded-fork wall guitar hanger | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `tube_amp.glb` | Combo guitar amplifier with grille, brass panel, 6 knobs, handle | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `pedalboard.glb` | Angled 5-stompbox guitar effects pedalboard | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `guitar_case.glb` | Hardshell guitar case with brass latches & handle | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `study_desk.glb` | Student desk with monitor, keyboard, notebook, engineering notes | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `bed_frame.glb` | Student bed with headboard, mattress, blanket, 2 pillows | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `sofa.glb` | 2-seat fabric apartment sofa with cushions | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `bookshelf.glb` | 4-tier wooden bookcase stocked with books | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `palm_tree.glb` | Southern California fan/feather palm tree | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `street_tree.glb` | Broadleaf urban shade tree | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `parked_car.glb` | Stylized compact sedan for street parking | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
 
-Audio effects and ambient music in `godot_project/scripts/audio_manager.gd` are synthesized procedurally at runtime via Godot's `AudioStreamGenerator` (no external audio files).
+Audio effects and ambient music in `godot_project/scripts/audio_manager.gd` are synthesized procedurally via `AudioStreamGenerator`.

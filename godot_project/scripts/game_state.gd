@@ -10,6 +10,10 @@ var mouse_sensitivity: float = 0.0024
 var fov: float = 74.0
 var head_bob_enabled: bool = true
 var master_volume: float = 0.75
+var graphics_quality: int = 1 # 0=Low, 1=Medium, 2=High
+var show_minimap: bool = true
+var show_hints: bool = true
+var hud_minimized: bool = false
 
 # Character Profile
 var player_name: String = "Alex"
@@ -18,20 +22,17 @@ var hair_color: Color = Color(0.16, 0.12, 0.09)
 var jacket_color: Color = Color(0.18, 0.34, 0.54)
 var shirt_color: Color = Color(0.86, 0.88, 0.90)
 
-# Economy & Mission 1 State
+# Economy & Mission Progression
 var credits: int = 500
 var has_active_save: bool = false
 var intro_seen: bool = false
 var mission1_stage: int = 0
-# 0 = Leave apartment & go to guitar store
-# 1 = Talk to Andrew inside guitar store
-# 2 = Inspect at least 3 guitars & purchase one
-# 3 = Return home to apartment to finish Mission 1
-# 4 = Mission 1 Complete!
+# 0=Leave apartment, 1=Enter store & talk to Andrew, 2=Inspect 3 & buy, 3=Return home to stand, 4=Done
+var mission2_stage: int = 0
+# 0=Locked until M1 done, 1=Go to University Teaching Studio & meet Dr. Penkova, 2=Tuning station active, 3=M2 Complete!
 var inspected_guitars: Array[String] = []
 var purchased_guitar_id: String = ""
 var purchased_guitar: Dictionary = {}
-var show_minimap: bool = true
 
 
 func _ready() -> void:
@@ -43,6 +44,7 @@ func reset_new_game() -> void:
 	has_active_save = true
 	intro_seen = false
 	mission1_stage = 0
+	mission2_stage = 0
 	inspected_guitars.clear()
 	purchased_guitar_id = ""
 	purchased_guitar = {}
@@ -51,20 +53,37 @@ func reset_new_game() -> void:
 
 
 func get_objective_text() -> String:
-	match mission1_stage:
-		0:
-			return "Mission 1: Leave your apartment and head to Thermal Fret & Luthiery."
-		1:
-			return "Mission 1: Enter the guitar store and speak with Andrew."
-		2:
-			var count := mini(inspected_guitars.size(), 3)
-			if count < 3:
-				return "Mission 1: Inspect at least 3 guitars (%d/3) and buy your first guitar." % count
-			return "Mission 1: Purchase a guitar from the display or counter ($%d)." % credits
-		3:
-			return "Mission 1: Return to your apartment and place your new %s on the stand." % purchased_guitar.get("name", "guitar")
-		_:
-			return "Mission 1 Complete! Free roam unlocked ($%d)." % credits
+	if mission1_stage < 4:
+		match mission1_stage:
+			0:
+				return "M1: Leave your apartment and head to Thermal Fret & Luthiery."
+			1:
+				return "M1: Enter Thermal Fret & Luthiery and speak with Andrew."
+			2:
+				var count := mini(inspected_guitars.size(), 3)
+				if count < 3:
+					return "M1: Inspect at least 3 guitars (%d/3) and buy one ($%d)." % [count, credits]
+				return "M1: Purchase a guitar from the display wall ($%d)." % credits
+			3:
+				return "M1: Return to your apartment and place your %s on the stand." % purchased_guitar.get("name", "guitar")
+
+	if mission2_stage == 1:
+		return "M2: Walk to the University Teaching Studio (South Side) and meet Dr. Penkova."
+	if mission2_stage == 2:
+		return "M2: Use the Teaching Studio Tuning Station [E] to tune all 6 strings."
+	if mission2_stage >= 3:
+		return "M2 Complete! Explore the district or open Virtual Lab (M3+ upcoming)."
+	return "Explore the University District ($%d)." % credits
+
+
+func get_active_waypoint() -> Dictionary:
+	if mission1_stage in [0, 1, 2]:
+		return {"label": "Guitar Store", "pos": Vector3(6.0, 0.0, -5.0)}
+	if mission1_stage == 3:
+		return {"label": "Apartment", "pos": Vector3(-11.0, 0.0, -5.0)}
+	if mission2_stage in [1, 2]:
+		return {"label": "Teaching Studio", "pos": Vector3(12.0, 0.0, 20.0)}
+	return {}
 
 
 func record_guitar_inspected(guitar_id: String) -> void:
@@ -93,7 +112,18 @@ func purchase_guitar(spec: Dictionary) -> bool:
 func complete_mission1() -> void:
 	if mission1_stage < 4:
 		mission1_stage = 4
-		notification_pushed.emit("Mission 1 Complete: Your First Guitar!")
+		if mission2_stage == 0:
+			mission2_stage = 1
+		notification_pushed.emit("Mission 1 Complete! Dr. Penkova invited you to the Teaching Studio.")
+		save_game()
+		state_changed.emit()
+
+
+func complete_mission2() -> void:
+	if mission2_stage < 3:
+		mission2_stage = 3
+		credits += 100
+		notification_pushed.emit("Mission 2 Complete: Getting in Tune! (+$100 Research Stipend)")
 		save_game()
 		state_changed.emit()
 
@@ -105,7 +135,9 @@ func save_game() -> void:
 			"fov": fov,
 			"head_bob_enabled": head_bob_enabled,
 			"master_volume": master_volume,
+			"graphics_quality": graphics_quality,
 			"show_minimap": show_minimap,
+			"show_hints": show_hints,
 		},
 		"character": {
 			"name": player_name,
@@ -119,6 +151,7 @@ func save_game() -> void:
 			"intro_seen": intro_seen,
 			"credits": credits,
 			"mission1_stage": mission1_stage,
+			"mission2_stage": mission2_stage,
 			"inspected_guitars": inspected_guitars,
 			"purchased_guitar_id": purchased_guitar_id,
 			"purchased_guitar": purchased_guitar,
@@ -147,7 +180,9 @@ func load_game() -> void:
 		fov = float(s.get("fov", fov))
 		head_bob_enabled = bool(s.get("head_bob_enabled", head_bob_enabled))
 		master_volume = float(s.get("master_volume", master_volume))
+		graphics_quality = int(s.get("graphics_quality", graphics_quality))
 		show_minimap = bool(s.get("show_minimap", show_minimap))
+		show_hints = bool(s.get("show_hints", show_hints))
 	if d.has("character") and typeof(d["character"]) == TYPE_DICTIONARY:
 		var c: Dictionary = d["character"]
 		player_name = str(c.get("name", player_name))
@@ -161,6 +196,9 @@ func load_game() -> void:
 		intro_seen = bool(p.get("intro_seen", false))
 		credits = int(p.get("credits", 500))
 		mission1_stage = int(p.get("mission1_stage", 0))
+		mission2_stage = int(p.get("mission2_stage", 0))
+		if mission1_stage >= 4 and mission2_stage == 0:
+			mission2_stage = 1
 		inspected_guitars.clear()
 		for item in p.get("inspected_guitars", []):
 			inspected_guitars.append(str(item))

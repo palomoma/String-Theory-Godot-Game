@@ -75,6 +75,12 @@ class TestThermoEngine(unittest.TestCase):
                 retune_rig(rig_trem, i, -rig_trem.strings[i].cents)
         self.assertLess(drift_now(rig_trem), 0.3)
 
+    def test_ideal_string_equation_consistency(self) -> None:
+        rig = create_rig({"body": "strat", "str_mat": "nickel_steel"}, initial=20.0, detune=False)
+        for s in rig.strings:
+            f_ideal = (1.0 / (2.0 * rig.L0)) * math.sqrt(s.tension / s.mu0)
+            self.assertAlmostEqual(s.freq, f_ideal, delta=0.05)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
