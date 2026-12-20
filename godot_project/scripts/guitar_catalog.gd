@@ -27,6 +27,13 @@ const FINISHES: Array[Dictionary] = [
 	{"id": "surf_green", "name": "SoCal Surf Green", "color": Color(0.48, 0.80, 0.70), "rough": 0.20, "metal": 0.08, "cost": 25},
 	{"id": "obsidian", "name": "Obsidian Mirror Satin", "color": Color(0.06, 0.07, 0.09), "rough": 0.12, "metal": 0.35, "cost": 45},
 	{"id": "natural_spruce", "name": "Natural Sitka Spruce", "color": Color(0.84, 0.66, 0.40), "rough": 0.28, "metal": 0.0, "cost": 0},
+	{"id": "cerulean_burl", "name": "Cerulean Black Burst (Poplar Burl)", "color": Color(0.11, 0.48, 0.66), "edge": Color(0.05, 0.07, 0.11), "tex": "burl", "rough": 0.14, "metal": 0.26, "cost": 55},
+	{"id": "charcoal_burl", "name": "Charcoal Black Burst (Poplar Burl)", "color": Color(0.46, 0.48, 0.52), "edge": Color(0.06, 0.07, 0.09), "tex": "burl", "rough": 0.15, "metal": 0.24, "cost": 50},
+	{"id": "tiger_eye", "name": "Amber Tiger Eye Flame", "color": Color(0.86, 0.54, 0.16), "edge": Color(0.20, 0.08, 0.04), "tex": "flame", "rough": 0.14, "metal": 0.22, "cost": 50},
+	{"id": "sapphire_fade", "name": "Sapphire Nebula Burst", "color": Color(0.16, 0.34, 0.84), "edge": Color(0.05, 0.07, 0.18), "tex": "burl", "rough": 0.14, "metal": 0.32, "cost": 55},
+	{"id": "dragon_emerald", "name": "Dragon Emerald Burl", "color": Color(0.10, 0.58, 0.42), "edge": Color(0.04, 0.10, 0.08), "tex": "burl", "rough": 0.15, "metal": 0.25, "cost": 55},
+	{"id": "sunset_rose", "name": "USC Cardinal Flame Burst", "color": Color(0.76, 0.18, 0.18), "edge": Color(0.22, 0.05, 0.06), "tex": "flame", "rough": 0.15, "metal": 0.20, "cost": 45},
+	{"id": "arctic_pearl", "name": "Arctic Frost Pearl", "color": Color(0.86, 0.92, 0.96), "edge": Color(0.56, 0.68, 0.78), "tex": "flame", "rough": 0.12, "metal": 0.42, "cost": 45},
 ]
 
 const PICKGUARDS: Array[Dictionary] = [
@@ -103,6 +110,49 @@ static func find_item(arr: Array[Dictionary], id: String) -> Dictionary:
 
 
 static var _finish_materials: Dictionary = {}
+static var _finish_textures: Dictionary = {}
+
+
+static func _get_finish_texture(fin: Dictionary) -> Texture2D:
+	var kind := str(fin.get("tex", ""))
+	if kind.is_empty():
+		return null
+	var fid := str(fin.get("id", "default"))
+	if _finish_textures.has(fid):
+		return _finish_textures[fid] as Texture2D
+
+	var sz := 128
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var c_mid: Color = fin["color"]
+	var c_edge: Color = fin.get("edge", c_mid.darkened(0.65))
+	var seed_off := float(fid.hash() & 255) * 0.13
+	for y in range(sz):
+		var v := float(y) / float(sz - 1)
+		for x in range(sz):
+			var u := float(x) / float(sz - 1)
+			# Soft teardrop radial burst mask (rich vivid center -> dark burst rim)
+			var dx := (u - 0.5) * 2.1
+			var dy := (v - 0.5) * 1.9
+			var burst := clampf(sqrt(dx * dx + dy * dy), 0.0, 1.0)
+			burst = smoothstep(0.20, 0.96, burst)
+			var grain := 0.0
+			if kind == "burl":
+				# Swirling exotic poplar burl figure (inspired by Ibanez RG1070PBZ)
+				var w1 := sin(u * 18.0 + sin(v * 11.0 + seed_off) * 2.2)
+				var w2 := cos(v * 23.0 + sin(u * 14.0 - seed_off) * 1.8)
+				var w3 := sin((u + v) * 28.0 + w1 * 1.4)
+				grain = 0.5 + 0.5 * ((w1 * 0.45 + w2 * 0.35 + w3 * 0.20))
+			else:
+				# Tight horizontal bookmatched flame maple stripes
+				var wave := sin(v * 46.0 + sin(u * 6.0 + seed_off) * 1.4)
+				var micro := sin(u * 19.0 + seed_off) * 0.18
+				grain = clampf(0.5 + 0.44 * wave + micro, 0.0, 1.0)
+			var fig_col := c_mid.darkened(0.28 * (1.0 - grain)).lightened(0.18 * grain)
+			var final_col := fig_col.lerp(c_edge, burst * 0.85)
+			img.set_pixel(x, y, final_col)
+	var tex := ImageTexture.create_from_image(img)
+	_finish_textures[fid] = tex
+	return tex
 
 
 static func apply_visual_spec(root: Node3D, spec: Dictionary) -> void:
@@ -195,10 +245,19 @@ static func _recurse_apply(
 				if color == base.albedo_color and roughness == base.roughness and metallic == base.metallic:
 					mi.set_surface_override_material(s, null)
 					continue
-				var key := [base.get_instance_id(), color, roughness, metallic]
+				var key := [base.get_instance_id(), color, roughness, metallic, str(fin.get("id", "")) if (mname.begins_with("BodyMat") or mname.begins_with("SpruceTop")) else ""]
 				if not _finish_materials.has(key):
 					var finish := base.duplicate() as StandardMaterial3D
-					finish.albedo_color = color
+					finish.albedo_color = Color.WHITE if ((mname.begins_with("BodyMat") or mname.begins_with("SpruceTop")) and fin.has("tex")) else color
+					if mname.begins_with("BodyMat") or mname.begins_with("SpruceTop"):
+						var ftex := _get_finish_texture(fin)
+						if ftex != null:
+							finish.albedo_texture = ftex
+							finish.uv1_triplanar = true
+							finish.uv1_scale = Vector3(2.2, 2.2, 2.2)
+							finish.clearcoat_enabled = true
+							finish.clearcoat = 0.65
+							finish.clearcoat_roughness = 0.14
 					finish.roughness = roughness
 					finish.metallic = metallic
 					_finish_materials[key] = finish
@@ -251,6 +310,17 @@ static func build_shop_catalog() -> Array[Dictionary]:
 		["ac_emerald", "Emerald Reserve Acoustic", "acoustic", "emerald_burst", "cream", "ebony", "gold", "sss", "roasted", "tom", "roller_nut", "locking_tuners", "titanium", "10-46", 455, 146.83],
 		["ac_blue", "Pacific Blue Stage Acoustic", "acoustic", "lake_placid", "pearl", "maple_fb", "chrome", "sss", "maple", "tom", "open_nut", "standard_tuners", "nickel_steel", "10-46", 290, 146.83],
 		["ac_carbon", "Cryo Carbon Acoustic", "acoustic", "black_quilt", "black_pg", "ebony", "black", "sss", "carbon", "hardtail", "roller_nut", "locking_tuners", "invar", "10-46", 560, 146.83],
+		# Row 5: Upstairs 2nd-Floor Boutique & Shred Gallery (10 exotic burl/flame models incl. RG1070PBZ!)
+		["rg_cerulean", "RG1070PBZ Cerulean Burl", "superstrat", "cerulean_burl", "black_pg", "ebony", "black", "hss", "roasted", "floyd", "locking_nut", "locking_tuners", "titanium", "9-42", 495, 293.66],
+		["rg_charcoal", "RG1070PBZ Charcoal Burst", "superstrat", "charcoal_burl", "black_pg", "ebony", "black", "hh_active", "roasted", "floyd", "locking_nut", "locking_tuners", "stainless", "9-42", 490, 293.66],
+		["rg_tiger", "RG Premium Tiger Eye", "superstrat", "tiger_eye", "black_pg", "rosewood", "gold", "hh_active", "roasted", "floyd", "locking_nut", "locking_tuners", "nickel_steel", "9-42", 485, 293.66],
+		["rg_sapphire", "Viterbi Sapphire Shredder", "superstrat", "sapphire_fade", "black_pg", "ebony", "chrome", "hh_active", "carbon", "floyd", "locking_nut", "locking_tuners", "invar", "9-42", 590, 293.66],
+		["rg_dragon", "Dragon Emerald Floyd Pro", "superstrat", "dragon_emerald", "black_pg", "ebony", "black", "hss", "carbon", "floyd", "locking_nut", "locking_tuners", "titanium", "10-46", 560, 293.66],
+		["lp_tiger", "Custom LP Tiger Eye Flame", "lp", "tiger_eye", "cream", "rosewood", "gold", "hh_covered", "mahogany", "tom", "roller_nut", "locking_tuners", "nickel_steel", "10-46", 465, 196.00],
+		["lp_sapphire", "Blue Nebula LP Custom", "lp", "sapphire_fade", "black_pg", "ebony", "chrome", "hh_active", "roasted", "tom", "roller_nut", "locking_tuners", "titanium", "10-46", 525, 196.00],
+		["strat_frost", "Arctic Frost Pro Strat", "strat", "arctic_pearl", "pearl", "maple_fb", "chrome", "hss", "roasted", "trem", "roller_nut", "locking_tuners", "stainless", "9-42", 470, 246.94],
+		["tele_sunset", "USC Cardinal Flame Tele", "tele", "sunset_rose", "black_pg", "ebony", "gold", "hss", "roasted", "hardtail", "roller_nut", "locking_tuners", "titanium", "10-46", 480, 220.00],
+		["v_burl", "Cerulean Burl Aerospace V", "flyingv", "cerulean_burl", "black_pg", "ebony", "black", "hh_active", "carbon", "floyd", "locking_nut", "locking_tuners", "invar", "10-46", 610, 329.63],
 	]
 
 	var out: Array[Dictionary] = []

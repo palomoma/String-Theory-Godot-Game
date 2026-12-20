@@ -35,6 +35,9 @@ var _shop_catalog: Array[Dictionary] = []
 var _thermal_anchors: Dictionary = {}
 var _mounted_lab := 0
 var _campus_lab_bounds: Dictionary = {}
+var _mat_cache: Dictionary = {}
+var _glass_mat_cached: StandardMaterial3D = null
+var _fountain_jet: MeshInstance3D = null
 
 func _stand_pose() -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(-12.0), 0.0, 0.0)), Vector3(0.0, 0.076, 0.090))
@@ -86,8 +89,9 @@ func _ready() -> void:
 	_hud.setup_minimap(_player, [
 		{"label": "Apartment", "pos": Vector3(-11.0, 0.0, -5.5), "color": Color(0.35, 0.85, 0.55)},
 		{"label": "Guitar Store", "pos": Vector3(10.5, 0.0, -9.0), "color": Color(0.98, 0.72, 0.25)},
-		{"label": "Teaching Studio", "pos": Vector3(11.0, 0.0, 21.5), "color": Color(0.32, 0.82, 0.98)},
-		{"label": "Thermal & Cryo", "pos": Vector3(-5.5, 0.0, 21.5), "color": Color(0.60, 0.64, 0.70)},
+		{"label": "Epstein Plaza", "pos": Vector3(2.8, 0.0, 14.2), "color": Color(0.86, 0.28, 0.26)},
+		{"label": "Vivian Hall (M2)", "pos": Vector3(11.0, 0.0, 21.5), "color": Color(0.32, 0.82, 0.98)},
+		{"label": "Olin Cryo Lab", "pos": Vector3(-5.5, 0.0, 21.5), "color": Color(0.60, 0.64, 0.70)},
 		{"label": "Materials", "pos": Vector3(-19.5, 0.0, 21.5), "color": Color(0.60, 0.64, 0.70)},
 		{"label": "Venue", "pos": Vector3(24.5, 0.0, 18.0), "color": Color(0.80, 0.69, 0.52)},
 		{"label": "Aerospace", "pos": Vector3(35.5, 0.0, 6.5), "color": Color(0.61, 0.75, 0.95)},
@@ -209,6 +213,10 @@ func _play_intro() -> void:
 
 func _process(delta: float) -> void:
 	_update_world_guidance(delta)
+	if _fountain_jet != null:
+		var t := Time.get_ticks_msec() * 0.004
+		var sc := 0.92 + 0.14 * sin(t)
+		_fountain_jet.scale = Vector3(1.0 + 0.06 * cos(t * 1.4), sc, 1.0 + 0.06 * sin(t * 1.4))
 	if not _experiment_active:
 		return
 	_poll_timer += delta
@@ -1446,9 +1454,33 @@ func _build_guitar_store() -> void:
 				_hud.show_notification("Active amp set to %s!" % aname)
 		)
 
-	# Upstairs Audition Lounge rug & benches
-	_deco_box(Vector3(4.2, 0.02, 2.4), origin + Vector3(-4.2, mez_y + 0.01, -4.0), _mat(Color(0.24, 0.18, 0.22), 0.95, 0.0))
-	_deco_box(Vector3(1.6, 0.44, 0.65), origin + Vector3(-4.2, mez_y + 0.22, -4.0), counter_mat)
+	# Upstairs Audition Lounge rug & viewing bench (positioned cleanly along balcony, clear of stands!)
+	_deco_box(Vector3(4.6, 0.02, 2.8), origin + Vector3(-4.2, mez_y + 0.01, -4.2), _mat(Color(0.24, 0.18, 0.22), 0.95, 0.0))
+	_deco_box(Vector3(2.2, 0.44, 0.62), origin + Vector3(-4.2, mez_y + 0.22, -2.65), counter_mat)
+	# Upstairs Boutique & Shred Guitar Gallery (10 exotic burl/flame models on floor stands incl. Ibanez RG1070PBZ!)
+	var bq_lbl := _add_sign(origin + Vector3(-4.5, mez_y + 2.38, -7.12), "BOUTIQUE & BURL COLLECTION (RG1070PBZ)", Color(0.45, 0.90, 1.0))
+	bq_lbl.pixel_size = 0.0026
+	var up_x := [-8.6, -7.2, -5.8, -4.4, -3.0, -1.6, -0.2, 4.4, 5.8, 7.2]
+	for ui in range(mini(10, _shop_catalog.size() - 36)):
+		var uspec: Dictionary = _shop_catalog[36 + ui]
+		var ux: float = up_x[ui]
+		var uz := -4.85 if ui >= 7 else -3.85
+		var ustand := _spawn_glb("res://assets/models/guitar_stand.glb", origin + Vector3(ux, mez_y, uz), Vector3.ZERO)
+		if ustand != null:
+			add_child(ustand)
+			var ug := _spawn_glb(str(uspec["glb"]), Vector3(0.0, 0.076, 0.090), Vector3(-12.0, 0.0, 0.0))
+			if ug != null:
+				GuitarCatalog.apply_visual_spec(ug, uspec)
+				ustand.add_child(ug)
+		_add_guitar_tag(origin + Vector3(ux, mez_y + 0.30, uz + 0.42), Vector3(-24.0, 0.0, 0.0), uspec)
+		_make_interact_box(
+			"InspectUp_" + str(uspec["id"]),
+			Vector3(0.95, 1.40, 0.85),
+			origin + Vector3(ux, mez_y + 0.72, uz + 0.25),
+			"[E] Inspect %s ($%d)" % [str(uspec["name"]), int(uspec["price"])],
+			func(_actor: Node) -> void:
+				_open_guitar_inspect(uspec)
+		)
 	for cz in [1.2, 1.8, 2.4]:
 		var gc := _spawn_glb("res://assets/models/guitar_case.glb", origin + Vector3(8.5, 0.12, cz), Vector3(0, -90, 0))
 		if gc != null:
@@ -1629,7 +1661,7 @@ func _build_teaching_studio() -> void:
 	add_child(_studio_door)
 	_studio_door.setup(1.36, 2.28, 0.07, Color(0.24, 0.20, 0.18), "Teaching Studio Door", -1.0)
 
-	var sign := _add_sign(origin + Vector3(0, 3.25, -4.60), "UNIVERSITY TEACHING STUDIO (M2)", Color(0.98, 0.86, 0.44))
+	var sign := _add_sign(origin + Vector3(0, 3.25, -4.60), "VIVIAN HALL · TEACHING STUDIO (M2)", Color(0.98, 0.86, 0.44))
 	sign.rotation_degrees = Vector3(0, 180, 0)
 
 	# Concrete patio walkway connecting SouthSidewalk (z=14.2) to Studio door (z=16.12)
@@ -1807,7 +1839,7 @@ func _build_upcoming_campus_buildings() -> void:
 	var slate := _mat(Color(0.32, 0.38, 0.46), 0.84, 0.0)
 
 	# Thermal Engineering & Cryo Lab (South-Center, expanded!) + Katrina (Cryo Specialist, female)
-	_build_lab_shell("thermal", Vector3(-5.5, 0, 22.0), Vector2(13.2, 11.5), slate, "THERMAL & CRYO LAB", Color("#b6e9f2"))
+	_build_lab_shell("thermal", Vector3(-5.5, 0, 22.0), Vector2(13.2, 11.5), slate, "OLIN HALL · THERMAL & CRYO LAB", Color("#b6e9f2"))
 
 	_katrina_char = StylizedCharacter.new()
 	_katrina_char.name = "KatrinaNPC"
@@ -1839,10 +1871,10 @@ func _build_upcoming_campus_buildings() -> void:
 	)
 
 	# Materials Science & Luthiery Forge (South-West, expanded!)
-	_build_lab_shell("materials", Vector3(-20.0, 0, 22.0), Vector2(12.4, 11.5), _mat(Color(.33, .38, .36), .86, 0.0), "MATERIALS SCIENCE LAB", Color("#d9e8b4"))
+	_build_lab_shell("materials", Vector3(-20.0, 0, 22.0), Vector2(12.4, 11.5), _mat(Color(.33, .38, .36), .86, 0.0), "RONALD TUTOR · MATERIALS LAB", Color("#d9e8b4"))
 
 	# Acoustics & Performance Venue (South-East, expanded!) + Stephanie (Thermal & Orbital Engineer, female)
-	_build_lab_shell("venue", Vector3(25.0, 0, 22.0), Vector2(13.0, 11.5), _mat(Color(.30, .28, .36), .86, 0.0), "ACOUSTIC PERFORMANCE HALL", Color("#f4ce91"))
+	_build_lab_shell("venue", Vector3(25.0, 0, 22.0), Vector2(13.0, 11.5), _mat(Color(.30, .28, .36), .86, 0.0), "VITERBI ACOUSTIC STAGE", Color("#f4ce91"))
 
 	_stephanie_char = StylizedCharacter.new()
 	_stephanie_char.name = "StephanieNPC"
@@ -1889,8 +1921,9 @@ func _build_upcoming_campus_buildings() -> void:
 	_static_box("CampusArch", Vector3(0.9, 0.9, 6.8), gate + Vector3(0, 4.75, 0), stone)
 	_deco_box(Vector3(1.22, 0.20, 7.25), gate + Vector3(0, 5.26, 0), brick)
 	_deco_box(Vector3(1.32, 0.14, 7.40), gate + Vector3(0, 4.26, 0), brick)
-	_add_sign(gate + Vector3(-0.55, 4.75, 0), "USC ENGINEERING CAMPUS", Color(0.98, 0.84, 0.38)).rotation_degrees = Vector3(0, -90, 0)
-	_build_lab_shell("aero", Vector3(37.5, 0, 6.5), Vector2(9.5, 14.4), slate, "AEROSPACE & ORBITAL WING", Color("#bfd5f2"), true)
+	_add_sign(gate + Vector3(-0.55, 4.75, 0), "USC VITERBI ENGINEERING", Color(0.98, 0.84, 0.38)).rotation_degrees = Vector3(0, -90, 0)
+	_build_epstein_family_plaza()
+	_build_lab_shell("aero", Vector3(37.5, 0, 6.5), Vector2(9.5, 14.4), slate, "VITERBI AEROSPACE WING", Color("#bfd5f2"), true)
 	for entry: Dictionary in GameState.THERMAL_STATIONS.values():
 		_build_lab_cradle(entry)
 
@@ -2325,6 +2358,8 @@ func _add_guitar_tag(pos: Vector3, rot_deg: Vector3, spec: Dictionary) -> void:
 	lbl.pixel_size = 0.0022
 	lbl.outline_size = 6
 	lbl.outline_modulate = Color(0.05, 0.06, 0.08, 0.92)
+	lbl.visibility_range_end = 14.0
+	lbl.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	add_child(lbl)
 
 
@@ -2502,11 +2537,135 @@ func _update_world_guidance(delta: float) -> void:
 		glbl.text = final_lbl
 
 
+func _build_epstein_family_plaza() -> void:
+	# USC Viterbi School of Engineering — Epstein Family Engineering Plaza!
+	var center := Vector3(2.8, 0.0, 13.8)
+	var red_brick := _mat(Color(0.54, 0.23, 0.19), 0.88, 0.0)
+	var light_brick := _mat(Color(0.68, 0.38, 0.30), 0.86, 0.0)
+	var stone := _mat(Color(0.79, 0.75, 0.68), 0.80, 0.0)
+	var cardinal := _mat(Color(0.60, 0.11, 0.13), 0.72, 0.0)
+	var usc_gold := _mat(Color(0.92, 0.72, 0.22), 0.40, 0.35)
+	var bronze := _mat(Color(0.42, 0.32, 0.20), 0.38, 0.72)
+	var water_m := StandardMaterial3D.new()
+	water_m.albedo_color = Color(0.18, 0.62, 0.84, 0.86)
+	water_m.roughness = 0.08
+	water_m.metallic = 0.25
+	water_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	# Classic red-brick paved quad connecting Olin Hall, Vivian Hall & Ronald Tutor walkways
+	_deco_box(Vector3(16.0, 0.06, 6.2), center + Vector3(0, 0.09, 0), red_brick)
+	_deco_box(Vector3(16.5, 0.05, 0.36), center + Vector3(0, 0.10, -3.15), stone)
+	_deco_box(Vector3(16.5, 0.05, 0.36), center + Vector3(0, 0.10, 3.15), stone)
+	_deco_box(Vector3(5.6, 0.065, 5.6), center + Vector3(0, 0.095, 0), light_brick)
+
+	# "The Graduates" / Pascal Fountain centerpiece (with safe cylinder base collision)
+	var basin := MeshInstance3D.new()
+	var bm := CylinderMesh.new()
+	bm.top_radius = 2.05
+	bm.bottom_radius = 2.15
+	bm.height = 0.56
+	bm.radial_segments = 16
+	basin.mesh = bm
+	basin.material_override = stone
+	basin.position = center + Vector3(0, 0.34, 0)
+	add_child(basin)
+	var fcol_body := StaticBody3D.new()
+	fcol_body.position = center + Vector3(0, 0.34, 0)
+	var fcol := CollisionShape3D.new()
+	var fsh := CylinderShape3D.new()
+	fsh.radius = 2.10
+	fsh.height = 0.65
+	fcol.shape = fsh
+	fcol_body.add_child(fcol)
+	add_child(fcol_body)
+
+	var water := MeshInstance3D.new()
+	var wm := CylinderMesh.new()
+	wm.top_radius = 1.78
+	wm.bottom_radius = 1.78
+	wm.height = 0.12
+	wm.radial_segments = 16
+	water.mesh = wm
+	water.material_override = water_m
+	water.position = center + Vector3(0, 0.58, 0)
+	add_child(water)
+
+	var ped := MeshInstance3D.new()
+	var pm := CylinderMesh.new()
+	pm.top_radius = 0.42
+	pm.bottom_radius = 0.58
+	pm.height = 1.05
+	pm.radial_segments = 12
+	ped.mesh = pm
+	ped.material_override = bronze
+	ped.position = center + Vector3(0, 0.88, 0)
+	add_child(ped)
+
+	_fountain_jet = MeshInstance3D.new()
+	var jm := CylinderMesh.new()
+	jm.top_radius = 0.10
+	jm.bottom_radius = 0.24
+	jm.height = 0.92
+	jm.radial_segments = 10
+	_fountain_jet.mesh = jm
+	_fountain_jet.material_override = water_m
+	_fountain_jet.position = center + Vector3(0, 1.72, 0)
+	add_child(_fountain_jet)
+
+	# Curved-feeling corner brick seating walls & USC Cardinal/Gold umbrella tables!
+	for sx in [-1.0, 1.0]:
+		_deco_box(Vector3(2.8, 0.50, 0.55), center + Vector3(sx * 4.8, 0.34, -2.0), red_brick)
+		_deco_box(Vector3(2.9, 0.08, 0.65), center + Vector3(sx * 4.8, 0.62, -2.0), stone)
+		# Patio table + Cardinal/Gold umbrella
+		var tx: float = center.x + float(sx) * 5.2
+		var tz: float = center.z + 1.05
+		_deco_box(Vector3(0.08, 2.35, 0.08), Vector3(tx, 1.25, tz), bronze)
+		var table_m := MeshInstance3D.new()
+		var tm := CylinderMesh.new()
+		tm.top_radius = 0.72
+		tm.bottom_radius = 0.72
+		tm.height = 0.08
+		table_m.mesh = tm
+		table_m.material_override = stone
+		table_m.position = Vector3(tx, 0.84, tz)
+		add_child(table_m)
+		var umb := MeshInstance3D.new()
+		var um := CylinderMesh.new()
+		um.top_radius = 0.08
+		um.bottom_radius = 1.45
+		um.height = 0.52
+		um.radial_segments = 8
+		umb.mesh = um
+		umb.material_override = cardinal if sx < 0 else usc_gold
+		umb.position = Vector3(tx, 2.48, tz)
+		add_child(umb)
+
+	# Astronaut / Engineering Pioneer Tribute Pedestal facing Aerospace Wing
+	var stat_pos := Vector3(28.0, 0.0, 10.6)
+	_deco_box(Vector3(1.15, 1.15, 1.15), stat_pos + Vector3(0, 0.62, 0), stone)
+	_deco_box(Vector3(1.28, 0.14, 1.28), stat_pos + Vector3(0, 1.22, 0), bronze)
+	_deco_box(Vector3(0.42, 1.25, 0.28), stat_pos + Vector3(0, 1.92, 0), bronze) # stylized figure silhouette
+	var head_m := MeshInstance3D.new()
+	var hm := SphereMesh.new()
+	hm.radius = 0.16
+	head_m.mesh = hm
+	head_m.material_override = bronze
+	head_m.position = stat_pos + Vector3(0, 2.72, 0)
+	add_child(head_m)
+	var ep_sign := _add_sign(center + Vector3(0, 2.45, -2.95), "EPSTEIN FAMILY ENGINEERING PLAZA", Color(0.98, 0.86, 0.44))
+	ep_sign.rotation_degrees = Vector3(0, 180, 0)
+	ep_sign.pixel_size = 0.0034
+
+
 func _mat(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:
+	var key := "%.3f|%.3f|%.3f|%.2f|%.2f" % [color.r, color.g, color.b, roughness, metallic]
+	if _mat_cache.has(key):
+		return _mat_cache[key] as StandardMaterial3D
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.roughness = roughness
 	m.metallic = metallic
+	_mat_cache[key] = m
 	return m
 
 
@@ -2515,9 +2674,12 @@ func _invisible_mat() -> Material:
 
 
 func _glass_mat() -> StandardMaterial3D:
+	if _glass_mat_cached != null:
+		return _glass_mat_cached
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(0.68, 0.84, 0.94, 0.30)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.roughness = 0.08
 	m.metallic = 0.1
+	_glass_mat_cached = m
 	return m
