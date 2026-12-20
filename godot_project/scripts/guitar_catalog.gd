@@ -1,0 +1,284 @@
+class_name GuitarCatalog
+extends RefCounted
+
+## Unified guitar visual customization catalog & 36-instrument store inventory.
+## Distinguishes cosmetic components (visual finish, pickguard, fretboard wood,
+## hardware plating, pickup covers) from engineering parameters passed to Python
+## (body/scale, neck CTE, bridge type, nut friction, tuners, string alloy, gauge).
+
+const BODIES: Array[Dictionary] = [
+	{"id": "lp", "name": "Les Paul Single-Cut (24.75\")", "glb": "res://assets/models/guitar_lp.glb", "scale": "24.75\" (0.629 m)", "style": "lp", "cost": 0, "freq": 196.00},
+	{"id": "strat", "name": "Strat Double-Cut (25.50\")", "glb": "res://assets/models/guitar_strat.glb", "scale": "25.50\" (0.648 m)", "style": "strat", "cost": 0, "freq": 246.94},
+	{"id": "tele", "name": "Telecaster Single-Cut (25.50\")", "glb": "res://assets/models/guitar_tele.glb", "scale": "25.50\" (0.648 m)", "style": "tele", "cost": 0, "freq": 220.00},
+	{"id": "superstrat", "name": "Modern Superstrat (25.50\")", "glb": "res://assets/models/guitar_superstrat.glb", "scale": "25.50\" (0.648 m)", "style": "superstrat", "cost": 40, "freq": 293.66},
+	{"id": "flyingv", "name": "Arrowhead Flying V (24.75\")", "glb": "res://assets/models/guitar_v.glb", "scale": "24.75\" (0.629 m)", "style": "flyingv", "cost": 60, "freq": 329.63},
+]
+
+const FINISHES: Array[Dictionary] = [
+	{"id": "cherry_sunburst", "name": "Heritage Cherry Sunburst", "color": Color(0.62, 0.14, 0.11), "rough": 0.18, "metal": 0.12, "cost": 0},
+	{"id": "lake_placid", "name": "Lake Placid Blue Metallic", "color": Color(0.16, 0.42, 0.72), "rough": 0.16, "metal": 0.48, "cost": 0},
+	{"id": "butterscotch", "name": "Butterscotch Blonde", "color": Color(0.86, 0.66, 0.24), "rough": 0.22, "metal": 0.06, "cost": 0},
+	{"id": "olympic_white", "name": "Olympic White", "color": Color(0.92, 0.90, 0.84), "rough": 0.20, "metal": 0.05, "cost": 0},
+	{"id": "black_quilt", "name": "Black Quilted Burst", "color": Color(0.13, 0.15, 0.19), "rough": 0.16, "metal": 0.18, "cost": 0},
+	{"id": "emerald_burst", "name": "Emerald Flame Burst", "color": Color(0.11, 0.50, 0.39), "rough": 0.18, "metal": 0.22, "cost": 0},
+	{"id": "nebula_violet", "name": "Cosmic Violet Quilt", "color": Color(0.42, 0.22, 0.64), "rough": 0.17, "metal": 0.28, "cost": 40},
+	{"id": "goldtop", "name": "Vintage Goldtop", "color": Color(0.80, 0.64, 0.28), "rough": 0.20, "metal": 0.65, "cost": 40},
+	{"id": "crimson_velvet", "name": "Crimson Metallic", "color": Color(0.56, 0.08, 0.16), "rough": 0.15, "metal": 0.52, "cost": 35},
+	{"id": "surf_green", "name": "SoCal Surf Green", "color": Color(0.48, 0.80, 0.70), "rough": 0.20, "metal": 0.08, "cost": 25},
+	{"id": "obsidian", "name": "Obsidian Mirror Satin", "color": Color(0.06, 0.07, 0.09), "rough": 0.12, "metal": 0.35, "cost": 45},
+	{"id": "natural_spruce", "name": "Natural Sitka Spruce", "color": Color(0.84, 0.66, 0.40), "rough": 0.28, "metal": 0.0, "cost": 0},
+]
+
+const PICKGUARDS: Array[Dictionary] = [
+	{"id": "cream", "name": "Vintage Cream", "color": Color(0.94, 0.92, 0.86), "visible": true, "cost": 0},
+	{"id": "black_pg", "name": "Matte Black 3-Ply", "color": Color(0.09, 0.09, 0.11), "visible": true, "cost": 0},
+	{"id": "tortoise", "name": "Red Tortoiseshell", "color": Color(0.42, 0.14, 0.10), "visible": true, "cost": 15},
+	{"id": "mint", "name": "Mint Green Aged", "color": Color(0.80, 0.90, 0.83), "visible": true, "cost": 15},
+	{"id": "pearl", "name": "White Pearloid", "color": Color(0.96, 0.96, 0.98), "visible": true, "cost": 25},
+]
+
+const FRETBOARDS: Array[Dictionary] = [
+	{"id": "ebony", "name": "Jet Black Ebony", "color": Color(0.10, 0.10, 0.12), "cost": 0},
+	{"id": "rosewood", "name": "Indian Rosewood", "color": Color(0.28, 0.16, 0.11), "cost": 0},
+	{"id": "maple_fb", "name": "Satin Hard Maple", "color": Color(0.84, 0.71, 0.49), "cost": 0},
+]
+
+const HARDWARE: Array[Dictionary] = [
+	{"id": "chrome", "name": "Polished Chrome", "color": Color(0.86, 0.88, 0.91), "rough": 0.16, "metal": 0.95, "cost": 0},
+	{"id": "gold", "name": "Brushed Gold", "color": Color(0.89, 0.72, 0.34), "rough": 0.22, "metal": 0.92, "cost": 35},
+	{"id": "black", "name": "Cosmo Black", "color": Color(0.20, 0.22, 0.26), "rough": 0.28, "metal": 0.80, "cost": 25},
+]
+
+const PICKUPS: Array[Dictionary] = [
+	{"id": "hh_covered", "name": "Covered PAF Humbuckers (HH)", "cost": 0},
+	{"id": "hh_active", "name": "Open-Coil Active Humbuckers (HH)", "cost": 25},
+	{"id": "sss", "name": "Triple Alnico Single-Coil (SSS)", "cost": 0},
+	{"id": "hss", "name": "Bridge Humbucker + 2 Singles (HSS)", "cost": 20},
+]
+
+const NECKS: Array[Dictionary] = [
+	{"id": "mahogany", "name": "Mahogany (5.0 ppm/K)", "color": Color(0.36, 0.21, 0.14), "alpha": 5.0, "cost": 0},
+	{"id": "maple", "name": "Hard Rock Maple (4.2 ppm/K)", "color": Color(0.84, 0.71, 0.50), "alpha": 4.2, "cost": 0},
+	{"id": "roasted", "name": "Roasted Maple (3.1 ppm/K)", "color": Color(0.58, 0.40, 0.22), "alpha": 3.1, "cost": 45},
+	{"id": "carbon", "name": "Carbon Composite (1.4 ppm/K)", "color": Color(0.16, 0.18, 0.22), "alpha": 1.4, "cost": 90},
+]
+
+const BRIDGES: Array[Dictionary] = [
+	{"id": "tom", "name": "Fixed Tune-O-Matic + Stopbar", "floating": false, "cost": 0},
+	{"id": "hardtail", "name": "Fixed String-Through Hardtail", "floating": false, "cost": 20},
+	{"id": "trem", "name": "Floating 2-Point Tremolo", "floating": true, "cost": 0},
+	{"id": "floyd", "name": "Floating Floyd Rose + Fine Tuners", "floating": true, "cost": 65},
+]
+
+const NUTS: Array[Dictionary] = [
+	{"id": "open_nut", "name": "Open Slotted Nut", "cost": 0},
+	{"id": "roller_nut", "name": "LSR Roller Nut (-75% friction)", "cost": 30},
+	{"id": "locking_nut", "name": "Floyd Locking Nut Clamp", "cost": 55},
+]
+
+const TUNERS: Array[Dictionary] = [
+	{"id": "standard_tuners", "name": "Standard 14:1 Die-Cast", "cost": 0},
+	{"id": "locking_tuners", "name": "Precision 18:1 Locking", "cost": 40},
+]
+
+const STRINGS: Array[Dictionary] = [
+	{"id": "nickel_steel", "name": "Nickel-Plated Steel (11.5 ppm/K)", "color": Color(0.84, 0.87, 0.90), "cost": 0},
+	{"id": "stainless", "name": "Stainless Steel (14.5 ppm/K)", "color": Color(0.92, 0.94, 0.96), "cost": 0},
+	{"id": "titanium", "name": "Titanium-Core Alloy (8.6 ppm/K)", "color": Color(0.70, 0.74, 0.78), "cost": 50},
+	{"id": "invar", "name": "Invar-36 Aerospace (2.0 ppm/K)", "color": Color(0.56, 0.60, 0.66), "cost": 95},
+]
+
+const GAUGES: Array[Dictionary] = [
+	{"id": "9-42", "name": "Super Light (.009 - .042)", "cost": 0},
+	{"id": "10-46", "name": "Regular Light (.010 - .046)", "cost": 0},
+	{"id": "11-52", "name": "Heavy Bottom (.011 - .052)", "cost": 0},
+]
+
+
+static func find_item(arr: Array[Dictionary], id: String) -> Dictionary:
+	for row in arr:
+		if str(row.get("id", "")) == id:
+			return row
+	return arr[0] if not arr.is_empty() else {}
+
+
+static func apply_visual_spec(root: Node3D, spec: Dictionary) -> void:
+	if root == null:
+		return
+	var visual: Dictionary = spec.get("visual", {})
+	var gear: Dictionary = spec.get("gear", {})
+	var fin := find_item(FINISHES, str(visual.get("finish", "cherry_sunburst")))
+	var pg := find_item(PICKGUARDS, str(visual.get("pickguard", "cream")))
+	var fb := find_item(FRETBOARDS, str(visual.get("fretboard", "rosewood")))
+	var hw := find_item(HARDWARE, str(visual.get("hardware", "chrome")))
+	var pk_id := str(visual.get("pickups", "hh_covered"))
+	var neck := find_item(NECKS, str(gear.get("neck", "mahogany")))
+	var str_mat := find_item(STRINGS, str(gear.get("str_mat", "nickel_steel")))
+	_recurse_apply(root, fin, pg, fb, hw, pk_id, neck, str_mat)
+
+
+static func _recurse_apply(
+	node: Node,
+	fin: Dictionary,
+	pg: Dictionary,
+	fb: Dictionary,
+	hw: Dictionary,
+	pk_id: String,
+	neck: Dictionary,
+	str_item: Dictionary
+) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			for s in range(mi.mesh.get_surface_count()):
+				var base := mi.get_active_material(s)
+				if base == null:
+					continue
+				var mname := base.resource_name
+				var dup := base.duplicate() as StandardMaterial3D
+				if dup == null:
+					continue
+				if mname.begins_with("BodyMat") or mname.begins_with("SpruceTop"):
+					dup.albedo_color = fin["color"]
+					dup.roughness = float(fin["rough"])
+					dup.metallic = float(fin["metal"])
+				elif mname.begins_with("NeckMat"):
+					dup.albedo_color = neck["color"]
+				elif mname.begins_with("FretboardMat") or mname.begins_with("Ebony"):
+					dup.albedo_color = fb["color"]
+				elif mname.begins_with("Pickguard"):
+					mi.visible = bool(pg.get("visible", true))
+					dup.albedo_color = pg["color"]
+				elif mname.begins_with("HardwareMat") or mname.begins_with("Chrome"):
+					if mi.name.begins_with("Pickup"):
+						if pk_id == "hh_active":
+							dup.albedo_color = Color(0.08, 0.09, 0.11)
+							dup.metallic = 0.25
+							dup.roughness = 0.40
+						elif pk_id in ["sss", "hss"] and not mi.name.ends_with("_0"):
+							dup.albedo_color = Color(0.93, 0.91, 0.85)
+							dup.metallic = 0.05
+							dup.roughness = 0.32
+						else:
+							dup.albedo_color = hw["color"]
+							dup.roughness = float(hw["rough"])
+							dup.metallic = float(hw["metal"])
+					else:
+						dup.albedo_color = hw["color"]
+						dup.roughness = float(hw["rough"])
+						dup.metallic = float(hw["metal"])
+				elif mname.begins_with("Cream") and mi.name.begins_with("Pickup"):
+					if pk_id == "hh_active":
+						dup.albedo_color = Color(0.08, 0.09, 0.11)
+					elif pk_id == "hh_covered":
+						dup.albedo_color = hw["color"]
+						dup.metallic = float(hw["metal"])
+						dup.roughness = float(hw["rough"])
+					else:
+						dup.albedo_color = Color(0.94, 0.92, 0.86)
+				elif mname.begins_with("StringMat") or mname.begins_with("BronzeStr"):
+					dup.albedo_color = str_item["color"]
+				mi.set_surface_override_material(s, dup)
+	for c in node.get_children():
+		_recurse_apply(c, fin, pg, fb, hw, pk_id, neck, str_item)
+
+
+static func build_shop_catalog() -> Array[Dictionary]:
+	## 36 distinct guitars across 6 base GLBs with finish, pickguard, hardware,
+	## pickup, fretboard, bridge, neck, string alloy, gauge, and price variations.
+	var configs: Array = [
+		# Row 1: North Electric Hero Wall (12 guitars)
+		["lp_sunburst", "Les Paul Prophecy Burst", "lp", "cherry_sunburst", "cream", "rosewood", "chrome", "hh_covered", "mahogany", "tom", "open_nut", "standard_tuners", "nickel_steel", "10-46", 380, 196.00],
+		["lp_goldtop", "Les Paul '57 Goldtop", "lp", "goldtop", "cream", "rosewood", "gold", "hh_covered", "mahogany", "tom", "open_nut", "standard_tuners", "nickel_steel", "10-46", 410, 196.00],
+		["lp_quilt", "Les Paul Black Quilt", "lp", "black_quilt", "black_pg", "ebony", "black", "hh_active", "mahogany", "tom", "locking_nut", "locking_tuners", "stainless", "10-46", 440, 196.00],
+		["lp_crimson", "Les Paul Crimson Studio", "lp", "crimson_velvet", "black_pg", "ebony", "gold", "hh_covered", "mahogany", "hardtail", "open_nut", "standard_tuners", "nickel_steel", "10-46", 355, 196.00],
+		["strat_classic", "SoCal Classic Strat", "strat", "lake_placid", "cream", "rosewood", "chrome", "sss", "maple", "trem", "open_nut", "standard_tuners", "nickel_steel", "9-42", 340, 246.94],
+		["strat_olympic", "Olympic White '62 Strat", "strat", "olympic_white", "tortoise", "rosewood", "chrome", "sss", "maple", "trem", "open_nut", "standard_tuners", "nickel_steel", "10-46", 365, 246.94],
+		["strat_surf", "Venice Surf Green Strat", "strat", "surf_green", "mint", "maple_fb", "chrome", "sss", "maple", "trem", "roller_nut", "standard_tuners", "nickel_steel", "9-42", 385, 246.94],
+		["strat_hss", "Pacifica HSS Pro Strat", "strat", "obsidian", "pearl", "ebony", "black", "hss", "roasted", "floyd", "locking_nut", "locking_tuners", "stainless", "9-42", 465, 246.94],
+		["tele_butterscotch", "Butterscotch '52 Tele", "tele", "butterscotch", "black_pg", "maple_fb", "chrome", "sss", "maple", "hardtail", "open_nut", "standard_tuners", "nickel_steel", "10-46", 360, 220.00],
+		["tele_crimson", "Trojan Crimson Telecaster", "tele", "crimson_velvet", "pearl", "rosewood", "gold", "hss", "roasted", "hardtail", "roller_nut", "locking_tuners", "nickel_steel", "10-46", 420, 220.00],
+		["tele_white", "Arctic Studio Tele", "tele", "olympic_white", "black_pg", "ebony", "black", "sss", "maple", "hardtail", "open_nut", "standard_tuners", "stainless", "10-46", 330, 220.00],
+		["tele_gold", "Del Mar Goldtop Tele", "tele", "goldtop", "tortoise", "rosewood", "gold", "hh_covered", "mahogany", "hardtail", "open_nut", "locking_tuners", "nickel_steel", "11-52", 450, 220.00],
+		# Row 2: West Metal, Superstrat & Offset Gallery (8 guitars)
+		["ss_emerald", "Emerald Studio Superstrat", "superstrat", "emerald_burst", "black_pg", "ebony", "black", "hh_active", "roasted", "hardtail", "roller_nut", "locking_tuners", "stainless", "9-42", 430, 293.66],
+		["ss_violet", "Cosmic Violet Shredder", "superstrat", "nebula_violet", "black_pg", "ebony", "chrome", "hh_active", "carbon", "floyd", "locking_nut", "locking_tuners", "titanium", "9-42", 495, 293.66],
+		["ss_obsidian", "Midnight Floyd Superstrat", "superstrat", "obsidian", "black_pg", "maple_fb", "black", "hss", "roasted", "floyd", "locking_nut", "locking_tuners", "stainless", "9-42", 470, 293.66],
+		["ss_blue", "Laguna Metallic Superstrat", "superstrat", "lake_placid", "pearl", "ebony", "chrome", "hss", "maple", "trem", "roller_nut", "locking_tuners", "nickel_steel", "10-46", 405, 293.66],
+		["v_carbon", "Aero Carbon Flying V", "flyingv", "obsidian", "black_pg", "ebony", "black", "hh_active", "carbon", "hardtail", "roller_nut", "locking_tuners", "titanium", "10-46", 480, 329.63],
+		["v_cherry", "Heritage Cherry Flying V", "flyingv", "cherry_sunburst", "cream", "rosewood", "gold", "hh_covered", "mahogany", "tom", "open_nut", "standard_tuners", "nickel_steel", "10-46", 425, 329.63],
+		["v_white", "Arena Olympic White V", "flyingv", "olympic_white", "black_pg", "ebony", "gold", "hh_active", "mahogany", "tom", "open_nut", "locking_tuners", "stainless", "10-46", 445, 329.63],
+		["v_violet", "Nebula Aerospace V", "flyingv", "nebula_violet", "black_pg", "ebony", "chrome", "hh_active", "carbon", "hardtail", "locking_nut", "locking_tuners", "invar", "10-46", 540, 329.63],
+		# Row 3: Center Double-Sided Showroom Floor Racks (8 guitars)
+		["rack_strat_s", "Campus Student Strat", "strat", "cherry_sunburst", "cream", "maple_fb", "chrome", "sss", "maple", "trem", "open_nut", "standard_tuners", "nickel_steel", "9-42", 260, 246.94],
+		["rack_tele_s", "Figueroa Street Tele", "tele", "surf_green", "cream", "maple_fb", "chrome", "sss", "maple", "hardtail", "open_nut", "standard_tuners", "nickel_steel", "10-46", 275, 220.00],
+		["rack_lp_s", "Trojan Standard LP", "lp", "emerald_burst", "cream", "rosewood", "chrome", "hh_covered", "mahogany", "tom", "open_nut", "standard_tuners", "nickel_steel", "10-46", 315, 196.00],
+		["rack_ss_s", "SoCal Lab Superstrat", "superstrat", "cherry_sunburst", "black_pg", "ebony", "chrome", "hh_covered", "maple", "hardtail", "open_nut", "standard_tuners", "nickel_steel", "9-42", 295, 293.66],
+		["rack_lp_gold", "Exposition Goldtop", "lp", "goldtop", "black_pg", "ebony", "black", "hh_active", "roasted", "tom", "roller_nut", "locking_tuners", "titanium", "10-46", 485, 196.00],
+		["rack_strat_t", "Newport Titanium Strat", "strat", "black_quilt", "tortoise", "rosewood", "gold", "hss", "roasted", "trem", "roller_nut", "locking_tuners", "titanium", "10-46", 490, 246.94],
+		["rack_tele_i", "AME-310 Invar Tele", "tele", "lake_placid", "pearl", "ebony", "chrome", "sss", "carbon", "hardtail", "locking_nut", "locking_tuners", "invar", "10-46", 520, 220.00],
+		["rack_v_e", "Emerald Stage V", "flyingv", "emerald_burst", "black_pg", "ebony", "gold", "hh_covered", "mahogany", "tom", "open_nut", "standard_tuners", "stainless", "11-52", 395, 329.63],
+		# Row 4: East Acoustic Gallery (8 acoustics)
+		["ac_spruce", "Trojan Sitka Dreadnought", "acoustic", "natural_spruce", "tortoise", "rosewood", "chrome", "sss", "mahogany", "tom", "open_nut", "standard_tuners", "nickel_steel", "11-52", 250, 146.83],
+		["ac_sunburst", "Vintage Sunburst Dreadnought", "acoustic", "cherry_sunburst", "tortoise", "ebony", "gold", "sss", "mahogany", "tom", "open_nut", "standard_tuners", "nickel_steel", "11-52", 320, 146.83],
+		["ac_black", "Stage Black Dreadnought", "acoustic", "obsidian", "black_pg", "ebony", "chrome", "sss", "mahogany", "tom", "roller_nut", "locking_tuners", "stainless", "10-46", 345, 146.83],
+		["ac_white", "Coastal Olympic Acoustic", "acoustic", "olympic_white", "tortoise", "rosewood", "gold", "sss", "maple", "tom", "open_nut", "standard_tuners", "nickel_steel", "10-46", 310, 146.83],
+		["ac_crimson", "USC Cardinal Acoustic", "acoustic", "crimson_velvet", "cream", "ebony", "gold", "sss", "mahogany", "tom", "open_nut", "locking_tuners", "nickel_steel", "11-52", 375, 146.83],
+		["ac_emerald", "Emerald Reserve Acoustic", "acoustic", "emerald_burst", "cream", "ebony", "gold", "sss", "roasted", "tom", "roller_nut", "locking_tuners", "titanium", "10-46", 455, 146.83],
+		["ac_blue", "Pacific Blue Stage Acoustic", "acoustic", "lake_placid", "pearl", "maple_fb", "chrome", "sss", "maple", "tom", "open_nut", "standard_tuners", "nickel_steel", "10-46", 290, 146.83],
+		["ac_carbon", "Cryo Carbon Acoustic", "acoustic", "black_quilt", "black_pg", "ebony", "black", "sss", "carbon", "hardtail", "roller_nut", "locking_tuners", "invar", "10-46", 560, 146.83],
+	]
+
+	var out: Array[Dictionary] = []
+	for c in configs:
+		var style_id := str(c[2])
+		var is_ac := (style_id == "acoustic")
+		var py_body := "lp" if is_ac else ("flyingv" if style_id == "flyingv" else style_id)
+		var glb := "res://assets/models/guitar_acoustic.glb" if is_ac else (
+			"res://assets/models/guitar_v.glb" if style_id == "flyingv" else "res://assets/models/guitar_%s.glb" % style_id
+		)
+		var fin := find_item(FINISHES, str(c[3]))
+		var pg := find_item(PICKGUARDS, str(c[4]))
+		var fb := find_item(FRETBOARDS, str(c[5]))
+		var hw := find_item(HARDWARE, str(c[6]))
+		var pk := find_item(PICKUPS, str(c[7]))
+		var nk := find_item(NECKS, str(c[8]))
+		var br := find_item(BRIDGES, str(c[9]))
+		var nt := find_item(NUTS, str(c[10]))
+		var tn := find_item(TUNERS, str(c[11]))
+		var st := find_item(STRINGS, str(c[12]))
+		var gg := find_item(GAUGES, str(c[13]))
+		var scale_txt := "25.40\" (0.645 m)" if is_ac else ("24.75\" (0.629 m)" if style_id in ["lp", "flyingv"] else "25.50\" (0.648 m)")
+
+		out.append({
+			"id": str(c[0]),
+			"name": str(c[1]),
+			"style": style_id,
+			"glb": glb,
+			"price": int(c[14]),
+			"freq": float(c[15]),
+			"scale": scale_txt,
+			"neck": str(nk["name"]),
+			"bridge": str(br["name"]),
+			"strings": "%s · %s" % [str(st["name"]), str(gg["id"])],
+			"notes": "Finish: %s | Fretboard: %s | Pickguard: %s | Hardware: %s | Pickups: %s" % [
+				str(fin["name"]), str(fb["name"]), str(pg["name"]), str(hw["name"]), str(pk["name"])
+			],
+			"visual": {
+				"finish": str(c[3]),
+				"pickguard": str(c[4]),
+				"fretboard": str(c[5]),
+				"hardware": str(c[6]),
+				"pickups": str(c[7]),
+			},
+			"gear": {
+				"body": py_body,
+				"neck": str(c[8]),
+				"bridge": str(c[9]),
+				"nut": str(c[10]),
+				"tuners": str(c[11]),
+				"str_mat": str(c[12]),
+				"gauge": str(c[13]),
+			},
+		})
+	return out

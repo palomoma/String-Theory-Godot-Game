@@ -4,6 +4,7 @@ extends CanvasLayer
 signal dialogue_closed
 signal pause_requested
 signal guitar_purchased(spec: Dictionary)
+signal custom_setup_applied(spec: Dictionary)
 signal inspection_closed
 signal tuner_closed
 signal tuner_completed
@@ -36,11 +37,13 @@ var _inspect_cam: Camera3D
 var _inspect_title: Label
 var _inspect_specs: Label
 var _inspect_buy_btn: Button
+var _inspect_custom_btn: Button
 var _inspect_spec: Dictionary = {}
 var _inspect_open: bool = false
 var _inspect_dragging: bool = false
 
 var _tuner_ui: TunerStationUI
+var _customizer_ui: GuitarCustomizerUI
 var _notebook_panel: PanelContainer
 var _notebook_body: Label
 var _notebook_eq: EquationCard
@@ -204,6 +207,22 @@ func _ready() -> void:
 	)
 	add_child(_tuner_ui)
 
+	_customizer_ui = GuitarCustomizerUI.new()
+	_customizer_ui.visible = false
+	_customizer_ui.closed.connect(close_customizer)
+	_customizer_ui.build_purchased.connect(func(spec: Dictionary) -> void:
+		if GameState.purchase_guitar(spec):
+			AudioManager.play_purchase()
+			close_customizer()
+			guitar_purchased.emit(spec)
+	)
+	_customizer_ui.build_applied.connect(func(spec: Dictionary) -> void:
+		GameState.update_purchased_guitar_specs(spec)
+		close_customizer()
+		custom_setup_applied.emit(spec)
+	)
+	add_child(_customizer_ui)
+
 	GameState.state_changed.connect(refresh_objective)
 	GameState.notification_pushed.connect(show_notification)
 	refresh_objective()
@@ -337,13 +356,27 @@ func _build_inspect_panel(dstyle: StyleBoxFlat) -> void:
 
 	_inspect_buy_btn = Button.new()
 	_inspect_buy_btn.text = "Purchase Guitar"
-	_inspect_buy_btn.custom_minimum_size = Vector2(180, 38)
+	_inspect_buy_btn.custom_minimum_size = Vector2(165, 38)
 	_inspect_buy_btn.pressed.connect(_on_buy_pressed)
 	btn_row.add_child(_inspect_buy_btn)
 
+	_inspect_custom_btn = Button.new()
+	_inspect_custom_btn.text = "Customize..."
+	_inspect_custom_btn.custom_minimum_size = Vector2(115, 38)
+	_inspect_custom_btn.pressed.connect(func() -> void:
+		var spec_copy := _inspect_spec.duplicate(true)
+		_inspect_open = false
+		_inspect_panel.visible = false
+		var mode := "buy_custom" if GameState.purchased_guitar_id.is_empty() else "modify_owned"
+		if mode == "modify_owned" and not GameState.purchased_guitar.is_empty():
+			spec_copy = GameState.purchased_guitar.duplicate(true)
+		open_customizer(mode, spec_copy)
+	)
+	btn_row.add_child(_inspect_custom_btn)
+
 	var close_btn := Button.new()
 	close_btn.text = "Close [Esc]"
-	close_btn.custom_minimum_size = Vector2(110, 38)
+	close_btn.custom_minimum_size = Vector2(105, 38)
 	close_btn.pressed.connect(close_inspection)
 	btn_row.add_child(close_btn)
 
@@ -621,6 +654,7 @@ func open_guitar_inspection(spec: Dictionary) -> void:
 	if packed != null:
 		var inst := packed.instantiate() as Node3D
 		if inst != null:
+			GuitarCatalog.apply_visual_spec(inst, spec)
 			_inspect_root.rotation_degrees = Vector3(0.0, 18.0, 0.0)
 			_inspect_root.add_child(inst)
 
@@ -635,12 +669,26 @@ func open_guitar_inspection(spec: Dictionary) -> void:
 	var can_buy := GameState.mission1_stage >= 2 and GameState.purchased_guitar_id.is_empty() and GameState.credits >= int(spec.get("price", 0))
 	_inspect_buy_btn.visible = GameState.mission1_stage >= 2 and GameState.purchased_guitar_id.is_empty()
 	_inspect_buy_btn.disabled = not can_buy
+	_inspect_custom_btn.visible = (str(spec.get("style", "")) != "acoustic") and GameState.mission1_stage >= 2
+	_inspect_custom_btn.text = "Customize & Buy..." if GameState.purchased_guitar_id.is_empty() else "Customize Owned..."
 	if GameState.mission1_stage < 2:
 		_inspect_buy_btn.text = "Speak to Andrew First"
 	elif not GameState.purchased_guitar_id.is_empty():
 		_inspect_buy_btn.text = "Already Purchased"
 	else:
 		_inspect_buy_btn.text = "Buy for $%d" % int(spec.get("price", 0))
+
+
+func open_customizer(mode: String, spec: Dictionary) -> void:
+	_prompt_label.text = ""
+	_customizer_ui.open_for_spec(mode, spec)
+
+
+func close_customizer() -> void:
+	if not _customizer_ui.visible:
+		return
+	_customizer_ui.visible = false
+	inspection_closed.emit()
 
 
 func close_inspection() -> void:
@@ -651,8 +699,8 @@ func close_inspection() -> void:
 	inspection_closed.emit()
 
 
-func open_tuner(glb_path: String) -> void:
-	_tuner_ui.load_purchased_guitar(glb_path)
+func open_tuner(spec_or_path: Variant) -> void:
+	_tuner_ui.load_purchased_guitar(spec_or_path)
 	_tuner_ui.visible = true
 	_prompt_label.text = ""
 
@@ -680,11 +728,11 @@ func _on_buy_pressed() -> void:
 
 
 func is_modal_open() -> bool:
-	return _dialogue_open or _inspect_open or _tuner_ui.visible or _full_map_panel.visible or _help_panel.visible or _notebook_panel.visible
+	return _dialogue_open or _inspect_open or _tuner_ui.visible or _customizer_ui.visible or _full_map_panel.visible or _help_panel.visible or _notebook_panel.visible
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _tuner_ui.visible:
+	if _tuner_ui.visible or _customizer_ui.visible:
 		return
 
 	if _notebook_panel.visible:

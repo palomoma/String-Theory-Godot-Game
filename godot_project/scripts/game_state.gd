@@ -17,6 +17,7 @@ var hud_minimized: bool = false
 
 # Character Profile
 var player_name: String = "Alex"
+var player_model_style: String = "character_male_casual"
 var skin_color: Color = Color(0.87, 0.70, 0.57)
 var hair_color: Color = Color(0.16, 0.12, 0.09)
 var jacket_color: Color = Color(0.18, 0.34, 0.54)
@@ -27,7 +28,9 @@ var credits: int = 500
 var has_active_save: bool = false
 var intro_seen: bool = false
 var mission1_stage: int = 0
-# 0=Leave apartment, 1=Enter store & talk to Andrew, 2=Inspect 3 & buy, 3=Return home to stand, 4=Done
+# 0=Leave apartment, 1=Enter store & talk to Andrew, 2=Inspect 3 & buy, 3=Physical return home sequence, 4=Done
+var ownership_phase: int = 0
+# 0=None, 1=Carrying case, 2=Case set at home (closed), 3=Case open at home, 4=Carrying guitar in hands, 5=Placed on stand
 var mission2_stage: int = 0
 # 0=Locked until M1 done, 1=Go to University Teaching Studio & meet Dr. Penkova, 2=Tuning station active, 3=M2 Complete!
 var inspected_guitars: Array[String] = []
@@ -44,6 +47,7 @@ func reset_new_game() -> void:
 	has_active_save = true
 	intro_seen = false
 	mission1_stage = 0
+	ownership_phase = 0
 	mission2_stage = 0
 	inspected_guitars.clear()
 	purchased_guitar_id = ""
@@ -65,7 +69,18 @@ func get_objective_text() -> String:
 					return "M1: Inspect at least 3 guitars (%d/3) and buy one ($%d)." % [count, credits]
 				return "M1: Purchase a guitar from the display wall ($%d)." % credits
 			3:
-				return "M1: Return to your apartment and place your %s on the stand." % purchased_guitar.get("name", "guitar")
+				var gname := str(purchased_guitar.get("name", "guitar"))
+				match ownership_phase:
+					1:
+						return "M1: Carry your %s case home to your apartment and set it near the stand [E]." % gname
+					2:
+						return "M1: Open your guitar case [E] in the apartment."
+					3:
+						return "M1: Lift your %s out of the open case [E]." % gname
+					4:
+						return "M1: Place your %s onto its apartment stand [E]." % gname
+					_:
+						return "M1: Return to your apartment and place your %s on the stand." % gname
 
 	if mission2_stage == 1:
 		return "M2: Walk to the University Teaching Studio (South Side) and meet Dr. Penkova."
@@ -103,15 +118,24 @@ func purchase_guitar(spec: Dictionary) -> bool:
 	purchased_guitar_id = str(spec.get("id", ""))
 	purchased_guitar = spec.duplicate(true)
 	mission1_stage = 3
-	notification_pushed.emit("Purchased %s! Head back to your apartment." % str(spec.get("name", "Guitar")))
+	ownership_phase = 1
+	notification_pushed.emit("Purchased %s! Carrying hardshell case—head back to your apartment." % str(spec.get("name", "Guitar")))
 	save_game()
 	state_changed.emit()
 	return true
 
 
+func update_purchased_guitar_specs(spec: Dictionary) -> void:
+	purchased_guitar_id = str(spec.get("id", purchased_guitar_id))
+	purchased_guitar = spec.duplicate(true)
+	save_game()
+	state_changed.emit()
+
+
 func complete_mission1() -> void:
 	if mission1_stage < 4:
 		mission1_stage = 4
+		ownership_phase = 5
 		if mission2_stage == 0:
 			mission2_stage = 1
 		notification_pushed.emit("Mission 1 Complete! Dr. Penkova invited you to the Teaching Studio.")
@@ -141,6 +165,7 @@ func save_game() -> void:
 		},
 		"character": {
 			"name": player_name,
+			"model_style": player_model_style,
 			"skin": skin_color.to_html(false),
 			"hair": hair_color.to_html(false),
 			"jacket": jacket_color.to_html(false),
@@ -151,6 +176,7 @@ func save_game() -> void:
 			"intro_seen": intro_seen,
 			"credits": credits,
 			"mission1_stage": mission1_stage,
+			"ownership_phase": ownership_phase,
 			"mission2_stage": mission2_stage,
 			"inspected_guitars": inspected_guitars,
 			"purchased_guitar_id": purchased_guitar_id,
@@ -186,6 +212,7 @@ func load_game() -> void:
 	if d.has("character") and typeof(d["character"]) == TYPE_DICTIONARY:
 		var c: Dictionary = d["character"]
 		player_name = str(c.get("name", player_name))
+		player_model_style = str(c.get("model_style", player_model_style))
 		skin_color = Color.html(str(c.get("skin", skin_color.to_html(false))))
 		hair_color = Color.html(str(c.get("hair", hair_color.to_html(false))))
 		jacket_color = Color.html(str(c.get("jacket", jacket_color.to_html(false))))
@@ -196,6 +223,7 @@ func load_game() -> void:
 		intro_seen = bool(p.get("intro_seen", false))
 		credits = int(p.get("credits", 500))
 		mission1_stage = int(p.get("mission1_stage", 0))
+		ownership_phase = int(p.get("ownership_phase", 5 if mission1_stage >= 4 else (1 if mission1_stage == 3 else 0)))
 		mission2_stage = int(p.get("mission2_stage", 0))
 		if mission1_stage >= 4 and mission2_stage == 0:
 			mission2_stage = 1

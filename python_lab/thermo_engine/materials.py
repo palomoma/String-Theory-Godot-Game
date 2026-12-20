@@ -8,6 +8,7 @@ STRING_FREQS: tuple[float, ...] = (329.6276, 246.9417, 195.9977, 146.8324, 110.0
 BODIES: dict[str, dict] = {
     "lp": {"id": "lp", "name": "Les Paul Prophecy", "scale_in": 24.75, "style": "lp"},
     "strat": {"id": "strat", "name": "Stratocaster", "scale_in": 25.5, "style": "strat"},
+    "tele": {"id": "tele", "name": "Telecaster", "scale_in": 25.5, "style": "tele"},
     "ec1000": {"id": "ec1000", "name": "ESP LTD EC-1000", "scale_in": 24.75, "style": "ec1000"},
     "superstrat": {"id": "superstrat", "name": "Modern Superstrat", "scale_in": 25.5, "style": "superstrat"},
     "flyingv": {"id": "flyingv", "name": "Gibson Flying V", "scale_in": 24.75, "style": "flyingv"},

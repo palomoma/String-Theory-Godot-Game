@@ -182,7 +182,7 @@ def export_glb(filename: str) -> None:
         filepath=str(out_path),
         export_format="GLB",
         use_selection=True,
-        export_apply=True,
+        export_apply=False,
         export_materials="EXPORT",
     )
     print(f"Exported {out_path}")
@@ -204,7 +204,8 @@ def build_electric_guitar(
     body_mat = make_mat("BodyMat", body_rgba, roughness=0.20, metallic=0.10)
     neck_mat = make_mat("NeckMat", neck_rgba, roughness=0.45, metallic=0.0)
     fb_mat = make_mat("FretboardMat", fb_rgba, roughness=0.52, metallic=0.0)
-    chrome = make_mat("Chrome", (0.86, 0.88, 0.91, 1.0), roughness=0.16, metallic=0.95)
+    hw_mat = make_mat("HardwareMat", (0.86, 0.88, 0.91, 1.0), roughness=0.16, metallic=0.95)
+    str_mat = make_mat("StringMat", (0.84, 0.87, 0.90, 1.0), roughness=0.18, metallic=0.92)
     black = make_mat("BlackHW", (0.07, 0.08, 0.09, 1.0), roughness=0.42, metallic=0.20)
     cream = make_mat("Cream", (0.94, 0.91, 0.84, 1.0), roughness=0.36, metallic=0.0)
 
@@ -281,40 +282,46 @@ def build_electric_guitar(
         for i in range(3):
             add_cyl(f"Knob_{i}", 0.011, 0.013, (0.076 + i * 0.013, y_surf - 0.007, bridge_z - 0.028 - i * 0.034), cream, rot=(math.radians(90.0), 0.0, 0.0))
     elif style == "tele":
-        add_box("ControlPlate", (0.030, 0.003, 0.145), (0.105, y_surf - 0.001, bridge_z + 0.035), chrome, bevel=0.001)
-        add_box("BridgePlate", (0.078, 0.004, 0.085), (0.0, y_surf - 0.002, bridge_z + 0.012), chrome, bevel=0.001)
+        add_box("ControlPlate", (0.030, 0.003, 0.145), (0.105, y_surf - 0.001, bridge_z + 0.035), hw_mat, bevel=0.001)
+        add_box("BridgePlate", (0.078, 0.004, 0.085), (0.0, y_surf - 0.002, bridge_z + 0.012), hw_mat, bevel=0.001)
         add_box("Pickup_Bridge", (0.068, 0.009, 0.018), (0.0, y_surf - 0.005, bridge_z + 0.032), black, rot=(0.0, math.radians(-10.0), 0.0))
-        add_box("Pickup_Neck", (0.064, 0.009, 0.018), (0.0, y_surf - 0.005, bridge_z + 0.175), chrome, bevel=0.002)
+        add_box("Pickup_Neck", (0.064, 0.009, 0.018), (0.0, y_surf - 0.005, bridge_z + 0.175), hw_mat, bevel=0.002)
         for i in range(2):
-            add_cyl(f"Knob_{i}", 0.010, 0.014, (0.105, y_surf - 0.007, bridge_z - 0.010 + i * 0.045), chrome, rot=(math.radians(90.0), 0.0, 0.0))
+            add_cyl(f"Knob_{i}", 0.010, 0.014, (0.105, y_surf - 0.007, bridge_z - 0.010 + i * 0.045), hw_mat, rot=(math.radians(90.0), 0.0, 0.0))
     else:
         for i, dz in enumerate([0.055, 0.158]):
             add_box(f"PickupRing_{i}", (0.086, 0.005, 0.044), (0.0, y_surf - 0.002, bridge_z + dz), black, bevel=0.001)
-            add_box(f"Pickup_{i}", (0.070, 0.011, 0.036), (0.0, y_surf - 0.006, bridge_z + dz), chrome, bevel=0.002)
+            add_box(f"Pickup_{i}", (0.070, 0.011, 0.036), (0.0, y_surf - 0.006, bridge_z + dz), hw_mat, bevel=0.002)
         for i in range(4):
             kx = 0.078 + (i % 2) * 0.038
             kz = bridge_z - 0.035 - (i // 2) * 0.042
             add_cyl(f"Knob_{i}", 0.012, 0.013, (kx, y_surf - 0.006, kz), black, rot=(math.radians(90.0), 0.0, 0.0))
-        # Pickup selector toggle switch (skip floating position on Flying V)
         if style not in ("v", "flyingv"):
             add_cyl("SwitchPlate", 0.013, 0.003, (-0.088, y_surf - 0.002, bridge_z + 0.175), cream, rot=(math.radians(90.0), 0.0, 0.0))
             add_cyl("SwitchTip", 0.005, 0.016, (-0.088, y_surf - 0.010, bridge_z + 0.175), cream, rot=(math.radians(75.0), 0.0, 0.0))
         else:
             add_cyl("SwitchTip", 0.005, 0.016, (0.068, y_surf - 0.010, bridge_z - 0.032), cream, rot=(math.radians(75.0), 0.0, 0.0))
 
-    # Pickup pole pieces (6 chrome dots per pickup)
+    # Pickup pole pieces (6 dots per pickup)
     for dz in ([0.052, 0.118, 0.184] if style == "strat" else [0.055, 0.158] if style != "tele" else []):
         for p in range(6):
             px_p = -0.024 + p * 0.0096
-            add_cyl(f"Pole_{dz}_{p}", 0.0022, 0.004, (px_p, y_surf - 0.011, bridge_z + dz), chrome, rot=(math.radians(90.0), 0.0, 0.0), segs=8)
+            add_cyl(f"Pole_{dz}_{p}", 0.0022, 0.004, (px_p, y_surf - 0.011, bridge_z + dz), hw_mat, rot=(math.radians(90.0), 0.0, 0.0), segs=8)
 
-    # Bridge, 6 Individual Saddles & Stopbar
-    add_box("Bridge", (0.086, 0.010, 0.020), (0.0, y_surf - 0.005, bridge_z), chrome, bevel=0.002)
+    # BridgePivot (pivots around local X on floating tremolo) + 6 Individual Saddles + Stopbar
+    bpy.ops.object.empty_add(type="PLAIN_AXES", location=(0.0, y_surf - 0.005, bridge_z))
+    bridge_pivot = bpy.context.active_object
+    bridge_pivot.name = "BridgePivot"
+    br_plate = add_box("Bridge", (0.086, 0.010, 0.020), (0.0, 0.0, 0.0), hw_mat, bevel=0.002)
+    br_plate.parent = bridge_pivot
+    br_plate.matrix_parent_inverse.identity()
     for i in range(6):
         sx = -0.026 + (i / 5.0) * 0.052
-        add_box(f"Saddle_{i}", (0.007, 0.006, 0.010), (sx, y_surf - 0.009, bridge_z + (i % 2) * 0.0015), chrome, bevel=0.001)
+        sad = add_box(f"Saddle_{i}", (0.007, 0.006, 0.010), (sx, -0.004, (i % 2) * 0.0015), hw_mat, bevel=0.001)
+        sad.parent = bridge_pivot
+        sad.matrix_parent_inverse.identity()
     if style in ("lp", "flyingv"):
-        add_box("Stopbar", (0.088, 0.010, 0.012), (0.0, y_surf - 0.005, bridge_z - 0.038), chrome, bevel=0.002)
+        add_box("Stopbar", (0.088, 0.010, 0.012), (0.0, y_surf - 0.005, bridge_z - 0.038), hw_mat, bevel=0.002)
 
     # Neck & Fretboard (nut at bridge_z + scale_len)
     nut_z = bridge_z + scale_len
@@ -329,7 +336,7 @@ def build_electric_guitar(
 
     for n in range(1, 23):
         fz = bridge_z + scale_len * (1.0 - 2.0 ** (-n / 12.0))
-        add_box(f"Fret_{n}", (0.049, 0.0022, 0.0018), (0.0, y_surf - 0.0088, fz), chrome)
+        add_box(f"Fret_{n}", (0.049, 0.0022, 0.0018), (0.0, y_surf - 0.0088, fz), hw_mat)
     # Fretboard inlay dots (3, 5, 7, 9, 12, 15, 17, 19, 21)
     for fret_dot in (3, 5, 7, 9, 15, 17, 19, 21):
         f_prev = bridge_z + scale_len * (1.0 - 2.0 ** (-(fret_dot - 1) / 12.0))
@@ -365,23 +372,44 @@ def build_electric_guitar(
         v.co.y = head_y_base + dy * math.cos(tilt) + dz * math.sin(tilt)
         v.co.z = nut_z - dy * math.sin(tilt) + dz * math.cos(tilt)
 
-    # 6 Tuning Machines (PegBtn_0..5 rotate cleanly on their shafts)
+    # 6 Tuning Machines: fixed GearHousing/Bushing + PegBtn_i pivot right on the shaft axis!
     peg_posts: list[tuple[float, float, float]] = []
     for i in range(6):
         if style in ("strat", "tele", "superstrat"):
-            px = -0.040
+            side = -1.0
             pz = nut_z + 0.024 + i * 0.023
             post_x = -0.016 + i * 0.001
+            edge_x = -0.029
         else:
-            px = -0.048 if i < 3 else 0.048
+            side = -1.0 if i < 3 else 1.0
             pz = nut_z + 0.034 + (i % 3) * 0.038
             post_x = -0.022 if i < 3 else 0.022
-        py = head_y_base + math.sin(tilt) * (pz - nut_z)
-        add_cyl(f"PegBush_{i}", 0.0065, 0.004, (post_x, py - 0.007, pz), chrome, rot=(math.radians(90.0) + tilt, 0.0, 0.0), segs=12)
-        add_cyl(f"PegPost_{i}", 0.0042, 0.022, (post_x, py - 0.011, pz), chrome, rot=(math.radians(90.0) + tilt, 0.0, 0.0), segs=12)
-        add_cyl(f"PegShaft_{i}", 0.0032, abs(px - post_x), (0.5 * (px + post_x), py + 0.002, pz), chrome, rot=(0.0, math.radians(90.0), 0.0), segs=8)
-        add_box(f"PegBtn_{i}", (0.016, 0.006, 0.012), (px, py + 0.002, pz), chrome, rot=(tilt, 0.0, 0.0), bevel=0.0015)
-        peg_posts.append((post_x, py - 0.013, pz))
+            edge_x = -0.036 if i < 3 else 0.036
+        # Correct Z/Y along the tilted headstock plane
+        dz_nut = pz - nut_z
+        py_plane = head_y_base + math.sin(tilt) * dz_nut
+        pz_plane = nut_z + math.cos(tilt) * dz_nut
+
+        add_cyl(f"PegBush_{i}", 0.0062, 0.004, (post_x, py_plane - 0.007, pz_plane), hw_mat, rot=(math.radians(90.0) + tilt, 0.0, 0.0), segs=12)
+        add_cyl(f"PegPost_{i}", 0.0040, 0.022, (post_x, py_plane - 0.011, pz_plane), hw_mat, rot=(math.radians(90.0) + tilt, 0.0, 0.0), segs=12)
+        add_box(f"PegGearbox_{i}", (0.014, 0.010, 0.015), (post_x, py_plane + 0.007, pz_plane), hw_mat, rot=(tilt, 0.0, 0.0), bevel=0.0015)
+
+        # Pivot Empty at the exact gear-shaft exit on the side of the gearbox: spinning X rotates strictly in place!
+        bpy.ops.object.empty_add(type="PLAIN_AXES", location=(edge_x, py_plane + 0.005, pz_plane))
+        peg_pivot = bpy.context.active_object
+        peg_pivot.name = f"PegBtn_{i}"
+        peg_pivot.rotation_euler = (-tilt, 0.0, 0.0)
+
+        shaft_span = abs(edge_x - post_x) + 0.012
+        shaft_local_x = side * (0.012 - shaft_span * 0.5)
+        shaft = add_cyl(f"PegShaft_{i}", 0.0028, shaft_span, (shaft_local_x, 0.0, 0.0), hw_mat, rot=(0.0, math.radians(90.0), 0.0), segs=10)
+        shaft.parent = peg_pivot
+        shaft.matrix_parent_inverse.identity()
+        paddle = add_box(f"PegPaddle_{i}", (0.014, 0.0055, 0.012), (side * 0.013, 0.0, 0.0), hw_mat, bevel=0.0016)
+        paddle.parent = peg_pivot
+        paddle.matrix_parent_inverse.identity()
+
+        peg_posts.append((post_x, py_plane - 0.013, pz_plane))
 
     # 6 Strings (bridge saddle -> nut AND nut -> tuning post)
     radii = [0.00140, 0.00120, 0.00100, 0.00084, 0.00072, 0.00060]
@@ -396,7 +424,7 @@ def build_electric_guitar(
             radii[i],
             scale_len,
             ((xb + xn) * 0.5, y_str, bridge_z + scale_len * 0.5),
-            chrome,
+            str_mat,
             rot=(0.0, ang, 0.0),
             segs=8,
         )
@@ -407,7 +435,7 @@ def build_electric_guitar(
         seg = v1 - v0
         mid = (v0 + v1) * 0.5
         quat = Vector((0, 0, 1)).rotation_difference(seg.normalized())
-        add_cyl(f"HeadString_{i}", radii[i] * 0.9, seg.length, (mid.x, mid.y, mid.z), chrome, rot=quat.to_euler(), segs=6)
+        add_cyl(f"HeadString_{i}", radii[i] * 0.9, seg.length, (mid.x, mid.y, mid.z), str_mat, rot=quat.to_euler(), segs=6)
 
     export_glb(filename)
 
@@ -528,13 +556,34 @@ def build_pedalboard() -> None:
 
 
 def build_guitar_case() -> None:
+    """Hardshell guitar case standing upright/tabletop with openable hinged CaseLidPivot."""
     clear_scene()
     shell = make_mat("CaseShell", (0.14, 0.11, 0.09, 1.0), roughness=0.65)
+    velvet = make_mat("CasePlush", (0.36, 0.09, 0.12, 1.0), roughness=0.92)
     latch = make_mat("Latch", (0.82, 0.72, 0.38, 1.0), roughness=0.25, metallic=0.88)
-    add_box("CaseBody", (0.42, 0.14, 1.04), (0.0, 0.0, 0.52), shell, bevel=0.018)
-    for lz in (0.20, 0.52, 0.84):
-        add_box(f"Latch_{lz}", (0.02, 0.03, 0.045), (-0.21, -0.02, lz), latch)
-    add_box("Handle", (0.03, 0.04, 0.14), (0.22, 0.0, 0.52), shell, bevel=0.006)
+
+    # Bottom tray resting on floor (length along Y in Blender -> Z horizontal when laid flat,
+    # keeping standing upright option AND flat tabletop orientation cleanly supported).
+    # Build upright case body + openable hinged lid on -Y front:
+    add_box("CaseBack", (0.42, 0.075, 1.06), (0.0, 0.0375, 0.53), shell, bevel=0.012)
+    add_box("CasePlushLiner", (0.37, 0.015, 1.00), (0.0, -0.002, 0.53), velvet)
+    for sx in (-0.195, 0.195):
+        add_box(f"CaseSide_{sx}", (0.03, 0.08, 1.06), (sx, 0.0, 0.53), shell, bevel=0.006)
+    add_box("CaseBottomWall", (0.42, 0.08, 0.03), (0.0, 0.0, 0.015), shell, bevel=0.006)
+    add_box("CaseTopWall", (0.42, 0.08, 0.03), (0.0, 0.0, 1.045), shell, bevel=0.006)
+    add_box("Handle", (0.03, 0.04, 0.15), (0.225, 0.0, 0.53), shell, bevel=0.006)
+
+    # Hinged front lid pivoting along X=-0.21, Y=-0.045 (hinge at left spine, Z up)
+    bpy.ops.object.empty_add(type="PLAIN_AXES", location=(-0.21, -0.045, 0.53))
+    lid_pivot = bpy.context.active_object
+    lid_pivot.name = "CaseLidPivot"
+    lid = add_box("CaseLid", (0.42, 0.05, 1.06), (0.21, -0.025, 0.0), shell, bevel=0.012)
+    lid.parent = lid_pivot
+    lid.matrix_parent_inverse.identity()
+    for lz in (-0.32, 0.0, 0.32):
+        lt = add_box(f"Latch_{lz}", (0.018, 0.028, 0.044), (0.415, -0.01, lz), latch)
+        lt.parent = lid_pivot
+        lt.matrix_parent_inverse.identity()
     export_glb("guitar_case.glb")
 
 

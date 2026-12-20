@@ -2,7 +2,15 @@ extends Control
 
 var _name_edit: LineEdit
 var _preview_char: StylizedCharacter
+var _preview_vp: SubViewport
 var _anim_mode: String = "Idle"
+
+const MODEL_STYLES: Array[Dictionary] = [
+	{"id": "character_male_casual", "label": "Casual (M)"},
+	{"id": "character_female_casual", "label": "Casual (F)"},
+	{"id": "character_female_suit", "label": "Blazer (F)"},
+	{"id": "character_male_suit", "label": "Blazer (M)"},
+]
 
 const SKIN_OPTIONS: Array[Color] = [
 	Color(0.95, 0.80, 0.69),
@@ -69,6 +77,23 @@ func _ready() -> void:
 	_name_edit.max_length = 22
 	_name_edit.custom_minimum_size = Vector2(280, 36)
 	vbox.add_child(_name_edit)
+
+	var style_lbl := Label.new()
+	style_lbl.text = "Character Silhouette / Outfit"
+	vbox.add_child(style_lbl)
+	var style_row := HBoxContainer.new()
+	style_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(style_row)
+	for st_info in MODEL_STYLES:
+		var sb := Button.new()
+		sb.text = str(st_info["label"])
+		var mid := str(st_info["id"])
+		sb.pressed.connect(func() -> void:
+			AudioManager.play_click()
+			GameState.player_model_style = mid
+			_rebuild_preview_char()
+		)
+		style_row.add_child(sb)
 
 	_add_swatch_row(vbox, "Skin Tone", SKIN_OPTIONS, func(c: Color) -> void:
 		GameState.skin_color = c
@@ -169,6 +194,7 @@ func _add_swatch_row(parent: VBoxContainer, label: String, colors: Array[Color],
 
 
 func _build_preview_scene(vp: SubViewport) -> void:
+	_preview_vp = vp
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
@@ -188,14 +214,31 @@ func _build_preview_scene(vp: SubViewport) -> void:
 	vp.add_child(cam)
 	cam.look_at(Vector3(0.0, 0.92, 0.0))
 
+	_rebuild_preview_char()
+
+
+func _rebuild_preview_char() -> void:
+	if _preview_vp == null:
+		return
+	var yaw := 0.0
+	if _preview_char != null:
+		yaw = _preview_char.rotation.y
+		_preview_char.queue_free()
 	_preview_char = StylizedCharacter.new()
-	vp.add_child(_preview_char)
+	_preview_char.rotation.y = yaw
+	_preview_vp.add_child(_preview_char)
 	_preview_char.setup(
 		GameState.skin_color,
 		GameState.hair_color,
 		GameState.jacket_color,
-		GameState.shirt_color
+		GameState.shirt_color,
+		Color(0.16, 0.19, 0.25),
+		Color(0.10, 0.10, 0.12),
+		null,
+		"res://assets/models/%s.glb" % GameState.player_model_style,
+		false
 	)
+	_preview_char.play_anim(_anim_mode)
 
 
 func _process(delta: float) -> void:

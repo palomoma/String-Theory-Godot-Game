@@ -23,6 +23,9 @@ var _guitar_cam: Camera3D
 var _guitar_root: Node3D
 var _guitar_inst: Node3D
 var _peg_nodes: Array[Node3D] = []
+var _peg_posts: Array[Node3D] = []
+var _bridge_pivot: Node3D = null
+var _target_bridge_tilt: float = 0.0
 var _string_nodes: Array[Node3D] = []
 var _string_base_x: Array[float] = []
 var _vibrate_timers: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
@@ -346,10 +349,13 @@ func _set_camera_view(mode: String) -> void:
 		_zoom_dist = 0.44
 
 
-func load_purchased_guitar(glb_path: String) -> void:
+func load_purchased_guitar(spec_or_path: Variant) -> void:
 	for c in _guitar_root.get_children():
 		c.queue_free()
 	_peg_nodes.clear()
+	_peg_posts.clear()
+	_bridge_pivot = null
+	_target_bridge_tilt = 0.0
 	_string_nodes.clear()
 	_string_base_x.clear()
 	_lesson_step = 0
@@ -361,20 +367,27 @@ func load_purchased_guitar(glb_path: String) -> void:
 	_set_camera_view("full")
 	_update_coach_text()
 
+	var glb_path := str(spec_or_path) if typeof(spec_or_path) == TYPE_STRING else str((spec_or_path as Dictionary).get("glb", "res://assets/models/guitar_lp.glb"))
 	var packed := load(glb_path) as PackedScene
 	if packed == null:
 		return
 	_guitar_inst = packed.instantiate() as Node3D
 	if _guitar_inst == null:
 		return
+	if typeof(spec_or_path) == TYPE_DICTIONARY:
+		GuitarCatalog.apply_visual_spec(_guitar_inst, spec_or_path as Dictionary)
 	_guitar_root.add_child(_guitar_inst)
+
+	_bridge_pivot = _guitar_inst.find_child("BridgePivot", true, false) as Node3D
 
 	# Attach lightweight collision hitboxes directly onto each PegBtn_i and String_i!
 	for i in range(6):
 		var peg := _guitar_inst.find_child("PegBtn_%d" % i, true, false) as Node3D
 		_peg_nodes.append(peg)
 		if peg != null:
-			_attach_hitbox(peg, Vector3(0.036, 0.032, 0.032), "peg", i)
+			var side_sign := 1.0 if peg.position.x > 0.0 else -1.0
+			_attach_hitbox(peg, Vector3(0.036, 0.030, 0.030), "peg", i, Vector3(side_sign * 0.010, 0.0, 0.0))
+		_peg_posts.append(_guitar_inst.find_child("PegPost_%d" % i, true, false) as Node3D)
 
 		var s_node := _guitar_inst.find_child("String_%d" % i, true, false) as Node3D
 		_string_nodes.append(s_node)
@@ -383,8 +396,9 @@ func load_purchased_guitar(glb_path: String) -> void:
 			_attach_hitbox(s_node, Vector3(0.011, 0.66, 0.020), "string", i)
 
 
-func _attach_hitbox(parent_node: Node3D, box_size: Vector3, kind: String, idx: int) -> void:
+func _attach_hitbox(parent_node: Node3D, box_size: Vector3, kind: String, idx: int, local_offset: Vector3 = Vector3.ZERO) -> void:
 	var sb := StaticBody3D.new()
+	sb.position = local_offset
 	sb.set_meta("tuner_kind", kind)
 	sb.set_meta("tuner_idx", idx)
 	var col := CollisionShape3D.new()
@@ -407,6 +421,8 @@ func _process(delta: float) -> void:
 		var target_pos := _cam_target_look + Vector3(0.0, 0.02, _zoom_dist)
 		_guitar_cam.position = _guitar_cam.position.lerp(target_pos, clampf(10.0 * delta, 0.0, 1.0))
 		_guitar_cam.look_at(_cam_target_look)
+	if _bridge_pivot != null:
+		_bridge_pivot.rotation.x = lerpf(_bridge_pivot.rotation.x, _target_bridge_tilt, clampf(8.0 * delta, 0.0, 1.0))
 
 	# Visible 3D string vibration!
 	for i in range(mini(_string_nodes.size(), 6)):
@@ -521,6 +537,14 @@ func apply_server_state(data: Dictionary) -> void:
 		_strings_data = data["strings"]
 	_all_in_tune = bool(data.get("all_in_tune", false))
 	_floating_bridge = bool(data.get("floating_bridge", false))
+	if _floating_bridge and not _strings_data.is_empty():
+		var sum_c := 0.0
+		for row in _strings_data:
+			sum_c += float((row as Dictionary).get("cents", 0.0))
+		var avg_c := sum_c / float(_strings_data.size())
+		_target_bridge_tilt = clampf(avg_c * 0.0012, -0.14, 0.14)
+	else:
+		_target_bridge_tilt = 0.0
 	_safeguard_lbl.text = str(data.get("safeguard_note", ""))
 	_refresh_view()
 
@@ -570,9 +594,12 @@ func _pluck_reference() -> void:
 
 func _turn_peg(idx: int, delta_cents: float) -> void:
 	_selected_idx = clampi(idx, 0, 5)
-	_peg_angles[_selected_idx] += delta_cents * 0.05
+	var step_rad := delta_cents * 0.05
+	_peg_angles[_selected_idx] += step_rad
 	if _selected_idx < _peg_nodes.size() and _peg_nodes[_selected_idx] != null:
-		_peg_nodes[_selected_idx].rotation.x = _peg_angles[_selected_idx]
+		_peg_nodes[_selected_idx].rotate_object_local(Vector3.RIGHT, step_rad)
+	if _selected_idx < _peg_posts.size() and _peg_posts[_selected_idx] != null:
+		_peg_posts[_selected_idx].rotate_object_local(Vector3.UP, step_rad * 0.12)
 	_tuned_any_peg = true
 	_active_highlight_timer = 1.2
 	if not _equation_card.visible and _prediction_answered:

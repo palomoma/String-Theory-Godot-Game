@@ -18,7 +18,7 @@ All 3D models in `godot_project/assets/models/` are generated in-house using Ble
 | `wall_mount.glb` | Wood & padded-fork wall guitar hanger | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
 | `tube_amp.glb` | Combo guitar amplifier with grille, brass panel, 6 knobs, handle | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
 | `pedalboard.glb` | Angled 5-stompbox guitar effects pedalboard | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
-| `guitar_case.glb` | Hardshell guitar case with brass latches & handle | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
+| `guitar_case.glb` | Hinged hardshell guitar case with plush interior & openable `CaseLidPivot` | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
 | `study_desk.glb` | Student desk with monitor, keyboard, notebook, engineering notes | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
 | `bed_frame.glb` | Student bed with headboard, mattress, blanket, 2 pillows | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
 | `sofa.glb` | 2-seat fabric apartment sofa with cushions | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
@@ -27,7 +27,11 @@ All 3D models in `godot_project/assets/models/` are generated in-house using Ble
 | `street_tree.glb` | Branched trunk with layered organic foliage canopy | `tools/generate_characters_and_foliage.py` (Blender 5.3.1) | Original / Project-authored |
 | `planter_shrub.glb` | Beveled stone street planter with leafy shrub | `tools/generate_characters_and_foliage.py` (Blender 5.3.1) | Original / Project-authored |
 | `streetlamp.glb` | Fluted lamppost with curved gooseneck arm & lantern | `tools/generate_characters_and_foliage.py` (Blender 5.3.1) | Original / Project-authored |
-| `character_human.glb` | Rigged stylized human (14-bone Armature, Idle/Walk/Talk NLA strips, hands/face/hair/jacket) | `tools/generate_characters_and_foliage.py` (Blender 5.3.1) | Original / Project-authored |
+| `character_female_suit.glb` | Rigged female academic professor/student (51 bones, blazer, slacks, optional glasses, Idle/Walk/Talk) | Quaternius Universal Modular Women + UAL (`tools/vendor/quaternius_cc0/LICENSE_CC0.txt`), customized via `tools/build_characters.py` | CC0 1.0 Public Domain |
+| `character_female_casual.glb` | Rigged female casual student/engineer (51 bones, Idle/Walk/Talk) | Quaternius Universal Modular Women + UAL (`tools/vendor/quaternius_cc0/LICENSE_CC0.txt`), customized via `tools/build_characters.py` | CC0 1.0 Public Domain |
+| `character_male_casual.glb` | Rigged male luthier/student (49 bones, Idle/Walk/Talk) | Quaternius Universal Modular Men + UAL (`tools/vendor/quaternius_cc0/LICENSE_CC0.txt`), customized via `tools/build_characters.py` | CC0 1.0 Public Domain |
+| `character_male_suit.glb` | Rigged male formal blazer character (49 bones, Idle/Walk/Talk) | Quaternius Universal Modular Men + UAL (`tools/vendor/quaternius_cc0/LICENSE_CC0.txt`), customized via `tools/build_characters.py` | CC0 1.0 Public Domain |
+| `character_human.glb` | Compatibility alias matching `character_male_casual.glb` | Quaternius CC0 via `tools/build_characters.py` | CC0 1.0 Public Domain |
 | `oscilloscope_cart.glb` | Rolling laboratory oscilloscope & analyzer cart | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
 | `lab_stool.glb` | Adjustable 5-caster laboratory stool | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |
 | `parked_car.glb` | Stylized compact sedan for street parking | `tools/generate_assets.py` (Blender 5.3.1) | Original / Project-authored |

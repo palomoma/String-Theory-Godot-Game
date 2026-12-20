@@ -24,16 +24,24 @@ func setup(
 	shirt: Color,
 	pants: Color = Color(0.16, 0.19, 0.25),
 	shoes: Color = Color(0.10, 0.10, 0.12),
-	track_target: Node3D = null
+	track_target: Node3D = null,
+	model_path: String = "res://assets/models/character_male_casual.glb",
+	show_glasses: bool = false
 ) -> void:
 	_track_target = track_target
-	var packed := load("res://assets/models/character_human.glb") as PackedScene
+	var packed := load(model_path) as PackedScene
+	if packed == null:
+		packed = load("res://assets/models/character_human.glb") as PackedScene
 	if packed == null:
 		return
 	_rig_instance = packed.instantiate() as Node3D
 	if _rig_instance == null:
 		return
 	add_child(_rig_instance)
+
+	var glasses_node := _rig_instance.find_child("Glasses", true, false) as Node3D
+	if glasses_node != null:
+		glasses_node.visible = show_glasses
 
 	_anim = _rig_instance.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_skeleton = _find_skeleton(_rig_instance)
@@ -53,8 +61,10 @@ func apply_colors(
 	pants: Color = Color(0.16, 0.19, 0.25),
 	shoes: Color = Color(0.10, 0.10, 0.12)
 ) -> void:
+	_set_mat_color("Mat_SkinDark", skin.darkened(0.16))
 	_set_mat_color("Mat_Skin", skin)
 	_set_mat_color("Mat_Hair", hair)
+	_set_mat_color("Mat_Brows", hair.darkened(0.22))
 	_set_mat_color("Mat_Jacket", jacket)
 	_set_mat_color("Mat_Shirt", shirt)
 	_set_mat_color("Mat_Pants", pants)

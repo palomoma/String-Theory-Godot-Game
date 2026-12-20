@@ -19,6 +19,9 @@ var _cam_step_offset: float = 0.0
 var _base_cam_y: float = 1.62
 var _current_target: Node = null
 var _ui_locked: bool = false
+var _hand_anchor: Node3D
+var _carried_node: Node3D = null
+var _carried_kind: String = "none"
 
 
 func _ready() -> void:
@@ -47,7 +50,39 @@ func _ready() -> void:
 	_ray.collide_with_bodies = true
 	_camera.add_child(_ray)
 
+	_hand_anchor = Node3D.new()
+	_hand_anchor.position = Vector3(0.30, -0.32, -0.56)
+	_camera.add_child(_hand_anchor)
+
 	call_deferred("_capture_mouse")
+
+
+func set_carried_item(kind: String, spec: Dictionary = {}) -> void:
+	if kind == _carried_kind and _carried_node != null and kind != "guitar":
+		return
+	_carried_kind = kind
+	if _carried_node != null:
+		_carried_node.queue_free()
+		_carried_node = null
+	if kind == "case":
+		var packed := load("res://assets/models/guitar_case.glb") as PackedScene
+		if packed != null:
+			_carried_node = packed.instantiate() as Node3D
+			if _carried_node != null:
+				_carried_node.scale = Vector3.ONE * 0.42
+				_carried_node.rotation_degrees = Vector3(-18.0, -72.0, 12.0)
+				_carried_node.position = Vector3(0.0, -0.22, 0.0)
+				_hand_anchor.add_child(_carried_node)
+	elif kind == "guitar":
+		var packed := load(str(spec.get("glb", "res://assets/models/guitar_lp.glb"))) as PackedScene
+		if packed != null:
+			_carried_node = packed.instantiate() as Node3D
+			if _carried_node != null:
+				GuitarCatalog.apply_visual_spec(_carried_node, spec)
+				_carried_node.scale = Vector3.ONE * 0.46
+				_carried_node.rotation_degrees = Vector3(14.0, -35.0, 26.0)
+				_carried_node.position = Vector3(-0.04, -0.24, 0.0)
+				_hand_anchor.add_child(_carried_node)
 
 
 func _capture_mouse() -> void:
@@ -146,6 +181,8 @@ func _physics_process(delta: float) -> void:
 			bob_y = sin(_bob_time) * (0.040 if sprinting else 0.022)
 
 	_camera.position.y = lerpf(_camera.position.y, _base_cam_y + bob_y + _cam_step_offset, clampf(18.0 * delta, 0.0, 1.0))
+	if _hand_anchor != null:
+		_hand_anchor.position.y = -0.32 + bob_y * 0.45
 	_update_interaction_ray()
 
 
