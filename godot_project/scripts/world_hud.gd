@@ -11,11 +11,15 @@ signal tuner_completed
 signal thermal_completed(mission_id: int, record: Dictionary)
 signal tuner_retune_requested(string_index: int, delta_cents: float)
 
+var _prompt_pill: PanelContainer
+var _prompt_key_chip: PanelContainer
+var _prompt_key_label: Label
 var _prompt_label: Label
 var _tl_panel: PanelContainer
 var _objective_label: Label
 var _credits_label: Label
 var _waypoint_label: Label
+var _toast_panel: PanelContainer
 var _toast_label: Label
 var _toast_timer: float = 0.0
 
@@ -66,56 +70,125 @@ var _markers: Array[Dictionary] = []
 
 
 func _ready() -> void:
-	var cross := ColorRect.new()
-	cross.color = Color(1.0, 1.0, 1.0, 0.88)
+	# Sleek precision reticle (tiny center dot with subtle dark halo ring)
+	var cross := Control.new()
 	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cross.size = Vector2(5, 5)
 	cross.anchor_left = 0.5
 	cross.anchor_top = 0.5
 	cross.anchor_right = 0.5
 	cross.anchor_bottom = 0.5
-	cross.offset_left = -2.5
-	cross.offset_top = -2.5
-	cross.offset_right = 2.5
-	cross.offset_bottom = 2.5
+	cross.offset_left = -10
+	cross.offset_top = -10
+	cross.offset_right = 10
+	cross.offset_bottom = 10
+	cross.draw.connect(func() -> void:
+		var c := cross.size * 0.5
+		cross.draw_arc(c, 5.5, 0.0, TAU, 24, Color(0.0, 0.0, 0.0, 0.35), 2.5, true)
+		cross.draw_arc(c, 5.5, 0.0, TAU, 24, Color(0.92, 0.97, 1.0, 0.55), 1.0, true)
+		cross.draw_circle(c, 2.0, Color(0.31, 0.85, 1.0, 0.95))
+	)
 	add_child(cross)
+
+	# Floating AAA Interaction Prompt Pill ([E] + action label)
+	var pill_style := AcademyTheme.glass_panel(
+		Color(0.035, 0.056, 0.098, 0.92),
+		Color(0.31, 0.85, 1.0, 0.62),
+		1, 20, 14, 7, 0.55, 18
+	)
+	_prompt_pill = PanelContainer.new()
+	_prompt_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prompt_pill.anchor_left = 0.5
+	_prompt_pill.anchor_right = 0.5
+	_prompt_pill.anchor_top = 0.62
+	_prompt_pill.anchor_bottom = 0.62
+	_prompt_pill.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_prompt_pill.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_prompt_pill.add_theme_stylebox_override("panel", pill_style)
+	_prompt_pill.visible = false
+	_prompt_pill.modulate.a = 0.0
+	add_child(_prompt_pill)
+
+	var pill_row := HBoxContainer.new()
+	pill_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	pill_row.add_theme_constant_override("separation", 10)
+	_prompt_pill.add_child(pill_row)
+
+	_prompt_key_chip = PanelContainer.new()
+	_prompt_key_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var key_sb := AcademyTheme.chip_style(Color(0.12, 0.28, 0.42, 0.98), AcademyTheme.CYAN, 7, 8, 2)
+	_prompt_key_chip.add_theme_stylebox_override("panel", key_sb)
+	pill_row.add_child(_prompt_key_chip)
+
+	_prompt_key_label = Label.new()
+	_prompt_key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prompt_key_label.text = "E"
+	_prompt_key_label.add_theme_font_size_override("font_size", 14)
+	_prompt_key_label.add_theme_color_override("font_color", AcademyTheme.CYAN)
+	_prompt_key_chip.add_child(_prompt_key_label)
 
 	_prompt_label = Label.new()
 	_prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_prompt_label.anchor_left = 0.5
-	_prompt_label.anchor_right = 0.5
-	_prompt_label.anchor_top = 0.60
-	_prompt_label.anchor_bottom = 0.60
-	_prompt_label.offset_left = -300
-	_prompt_label.offset_right = 300
-	_prompt_label.offset_top = -20
-	_prompt_label.offset_bottom = 20
-	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt_label.add_theme_font_size_override("font_size", 18)
-	_prompt_label.add_theme_color_override("font_color", Color(1.0, 0.96, 0.82))
-	_prompt_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.92))
-	_prompt_label.add_theme_constant_override("outline_size", 4)
-	add_child(_prompt_label)
+	_prompt_label.add_theme_font_size_override("font_size", 15)
+	_prompt_label.add_theme_color_override("font_color", AcademyTheme.TEXT)
+	pill_row.add_child(_prompt_label)
 
-	var panel_style := AcademyTheme.panel(Color(0.05, 0.08, 0.13, 0.88), Color("#304c6d"), 1, 12, 14, 10)
-	panel_style.border_width_left = 3
-	panel_style.border_color = AcademyTheme.CYAN
+	# Sleek Top-Left Objective Card
+	var panel_style := AcademyTheme.glass_panel(
+		Color(0.038, 0.058, 0.098, 0.88),
+		Color(0.26, 0.42, 0.60, 0.46),
+		3, 14, 16, 12, 0.45, 16
+	)
+	panel_style.border_color = Color(0.26, 0.44, 0.64, 0.48)
+
+	var obj_style := panel_style.duplicate() as StyleBoxFlat
+	obj_style.border_color = AcademyTheme.CYAN
+	obj_style.border_width_top = 1
+	obj_style.border_width_right = 1
+	obj_style.border_width_bottom = 1
+	obj_style.border_width_left = 3
 
 	_tl_panel = PanelContainer.new()
 	_tl_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tl_panel.position = Vector2(18, 18)
-	_tl_panel.add_theme_stylebox_override("panel", panel_style)
+	_tl_panel.position = Vector2(20, 20)
+	_tl_panel.add_theme_stylebox_override("panel", obj_style)
 	add_child(_tl_panel)
 
 	var tl_box := VBoxContainer.new()
 	tl_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tl_box.add_theme_constant_override("separation", 6)
 	_tl_panel.add_child(tl_box)
+
+	var eyebrow_row := HBoxContainer.new()
+	eyebrow_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	eyebrow_row.add_theme_constant_override("separation", 8)
+	tl_box.add_child(eyebrow_row)
+
+	var dot := ColorRect.new()
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dot.custom_minimum_size = Vector2(7, 7)
+	dot.color = AcademyTheme.CYAN
+	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	eyebrow_row.add_child(dot)
+
+	var eyebrow := Label.new()
+	eyebrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	eyebrow.text = "ACTIVE OBJECTIVE"
+	eyebrow.add_theme_font_size_override("font_size", 10)
+	eyebrow.add_theme_color_override("font_color", AcademyTheme.CYAN)
+	eyebrow_row.add_child(eyebrow)
 
 	_objective_label = Label.new()
 	_objective_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_objective_label.add_theme_font_size_override("font_size", 14)
-	_objective_label.add_theme_color_override("font_color", Color(0.95, 0.96, 0.99))
+	_objective_label.add_theme_font_size_override("font_size", 15)
+	_objective_label.add_theme_color_override("font_color", AcademyTheme.TEXT)
 	tl_box.add_child(_objective_label)
+
+	var div_line := ColorRect.new()
+	div_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	div_line.custom_minimum_size = Vector2(0, 1)
+	div_line.color = Color(0.32, 0.50, 0.70, 0.32)
+	tl_box.add_child(div_line)
 
 	var info_row := HBoxContainer.new()
 	info_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -124,54 +197,83 @@ func _ready() -> void:
 
 	_credits_label = Label.new()
 	_credits_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_credits_label.add_theme_font_size_override("font_size", 13)
-	_credits_label.add_theme_color_override("font_color", Color(0.45, 0.92, 0.65))
+	_credits_label.add_theme_font_size_override("font_size", 12)
+	_credits_label.add_theme_color_override("font_color", AcademyTheme.EMERALD)
 	info_row.add_child(_credits_label)
 
 	_waypoint_label = Label.new()
 	_waypoint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_waypoint_label.add_theme_font_size_override("font_size", 13)
-	_waypoint_label.add_theme_color_override("font_color", Color(0.98, 0.82, 0.42))
+	_waypoint_label.add_theme_font_size_override("font_size", 12)
+	_waypoint_label.add_theme_color_override("font_color", AcademyTheme.GOLD)
 	info_row.add_child(_waypoint_label)
 
-	var hint_lbl := Label.new()
-	hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint_lbl.text = "WASD Move | Shift Sprint | E Interact | N Notes | G Guidance | M Minimap | Tab Map | H Help | Esc Pause"
-	hint_lbl.add_theme_font_size_override("font_size", 11)
-	hint_lbl.add_theme_color_override("font_color", Color(0.74, 0.80, 0.88))
-	tl_box.add_child(hint_lbl)
+	var hint_row := HBoxContainer.new()
+	hint_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_row.add_theme_constant_override("separation", 6)
+	tl_box.add_child(hint_row)
+	for pair in [["WASD", "Move"], ["E", "Use"], ["N", "Notes"], ["G", "Guide"], ["Tab", "Map"], ["H", "Help"], ["Esc", "Pause"]]:
+		var chip := PanelContainer.new()
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.add_theme_stylebox_override("panel", AcademyTheme.chip_style(Color(0.09, 0.14, 0.22, 0.90), Color(0.30, 0.48, 0.68, 0.42), 5, 5, 1))
+		hint_row.add_child(chip)
+		var kl := Label.new()
+		kl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		kl.text = pair[0]
+		kl.add_theme_font_size_override("font_size", 10)
+		kl.add_theme_color_override("font_color", AcademyTheme.TEXT)
+		chip.add_child(kl)
+		var act := Label.new()
+		act.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		act.text = pair[1]
+		act.add_theme_font_size_override("font_size", 10)
+		act.add_theme_color_override("font_color", AcademyTheme.MUTED)
+		hint_row.add_child(act)
+
+	# Sleek Notification Toast Card (positioned cleanly clear of objective card & minimap)
+	var toast_style := AcademyTheme.glass_panel(
+		Color(0.036, 0.068, 0.088, 0.94),
+		AcademyTheme.EMERALD,
+		4, 14, 18, 8, 0.52, 18
+	)
+	_toast_panel = PanelContainer.new()
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.anchor_left = 0.5
+	_toast_panel.anchor_right = 0.5
+	_toast_panel.anchor_top = 0.21
+	_toast_panel.anchor_bottom = 0.21
+	_toast_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_toast_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_toast_panel.add_theme_stylebox_override("panel", toast_style)
+	_toast_panel.visible = false
+	_toast_panel.modulate.a = 0.0
+	add_child(_toast_panel)
 
 	_toast_label = Label.new()
 	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast_label.anchor_left = 0.5
-	_toast_label.anchor_right = 0.5
-	_toast_label.anchor_top = 0.14
-	_toast_label.anchor_bottom = 0.14
-	_toast_label.offset_left = -320
-	_toast_label.offset_right = 320
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_label.add_theme_font_size_override("font_size", 16)
-	_toast_label.add_theme_color_override("font_color", Color(0.55, 0.95, 0.72))
-	_toast_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	_toast_label.add_theme_constant_override("outline_size", 4)
-	_toast_label.visible = false
-	add_child(_toast_label)
+	_toast_label.add_theme_font_size_override("font_size", 14)
+	_toast_label.add_theme_color_override("font_color", AcademyTheme.EMERALD)
+	_toast_panel.add_child(_toast_label)
 
-	var map_style := AcademyTheme.panel(Color(0.04, 0.07, 0.12, 0.88), Color("#314f72"), 1, 12, 8, 8)
+	var map_style := AcademyTheme.glass_panel(
+		Color(0.032, 0.052, 0.092, 0.90),
+		Color(0.31, 0.72, 0.92, 0.50),
+		1, 16, 9, 9, 0.45, 16
+	)
 	_minimap_panel = PanelContainer.new()
 	_minimap_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_minimap_panel.anchor_left = 1.0
 	_minimap_panel.anchor_right = 1.0
-	_minimap_panel.offset_left = -190
-	_minimap_panel.offset_right = -18
-	_minimap_panel.offset_top = 18
-	_minimap_panel.offset_bottom = 190
+	_minimap_panel.offset_left = -194
+	_minimap_panel.offset_right = -20
+	_minimap_panel.offset_top = 20
+	_minimap_panel.offset_bottom = 194
 	_minimap_panel.add_theme_stylebox_override("panel", map_style)
 	add_child(_minimap_panel)
 
 	_minimap_canvas = Control.new()
 	_minimap_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_minimap_canvas.custom_minimum_size = Vector2(150, 150)
+	_minimap_canvas.custom_minimum_size = Vector2(154, 154)
 	_minimap_canvas.draw.connect(_draw_minimap)
 	_minimap_panel.add_child(_minimap_canvas)
 
@@ -180,24 +282,28 @@ func _ready() -> void:
 	_thermo_panel.anchor_left = 1.0
 	_thermo_panel.anchor_right = 1.0
 	_thermo_panel.offset_left = -325
-	_thermo_panel.offset_right = -16
-	_thermo_panel.offset_top = 196
-	_thermo_panel.offset_bottom = 305
-	_thermo_panel.add_theme_stylebox_override("panel", panel_style)
+	_thermo_panel.offset_right = -20
+	_thermo_panel.offset_top = 204
+	_thermo_panel.offset_bottom = 312
+	_thermo_panel.add_theme_stylebox_override("panel", obj_style)
 	_thermo_panel.visible = false
 	add_child(_thermo_panel)
 
 	_thermo_label = Label.new()
 	_thermo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_thermo_label.add_theme_font_size_override("font_size", 12)
-	_thermo_label.add_theme_color_override("font_color", Color(0.80, 0.92, 1.0))
+	_thermo_label.add_theme_color_override("font_color", Color(0.84, 0.94, 1.0))
 	_thermo_panel.add_child(_thermo_label)
 
-	var dstyle := _panel_style(Color(0.05, 0.08, 0.13, 0.95))
+	var dstyle := AcademyTheme.glass_panel(
+		Color(0.036, 0.056, 0.096, 0.95),
+		AcademyTheme.GOLD,
+		1, 16, 22, 16, 0.62, 24
+	)
 	dstyle.border_width_top = 2
-	dstyle.border_width_bottom = 2
-	dstyle.border_width_left = 2
-	dstyle.border_width_right = 2
+	dstyle.border_width_bottom = 1
+	dstyle.border_width_left = 1
+	dstyle.border_width_right = 1
 	dstyle.border_color = AcademyTheme.GOLD
 
 	_build_dialogue_panel(dstyle)
@@ -250,34 +356,61 @@ func _build_dialogue_panel(dstyle: StyleBoxFlat) -> void:
 	_dialogue_panel.anchor_right = 0.5
 	_dialogue_panel.anchor_top = 1.0
 	_dialogue_panel.anchor_bottom = 1.0
-	_dialogue_panel.offset_left = -400
-	_dialogue_panel.offset_right = 400
-	_dialogue_panel.offset_top = -195
-	_dialogue_panel.offset_bottom = -20
+	_dialogue_panel.offset_left = -430
+	_dialogue_panel.offset_right = 430
+	_dialogue_panel.offset_top = -196
+	_dialogue_panel.offset_bottom = -22
 	_dialogue_panel.add_theme_stylebox_override("panel", dstyle)
 	_dialogue_panel.visible = false
 	add_child(_dialogue_panel)
 
 	var dv := VBoxContainer.new()
+	dv.add_theme_constant_override("separation", 10)
 	_dialogue_panel.add_child(dv)
 
+	var speaker_row := HBoxContainer.new()
+	speaker_row.add_theme_constant_override("separation", 10)
+	dv.add_child(speaker_row)
+
+	var badge := PanelContainer.new()
+	badge.add_theme_stylebox_override("panel", AcademyTheme.chip_style(Color(0.11, 0.22, 0.34, 0.95), AcademyTheme.CYAN, 8, 12, 4))
+	speaker_row.add_child(badge)
+
 	_dialogue_speaker = Label.new()
-	_dialogue_speaker.add_theme_font_size_override("font_size", 16)
-	_dialogue_speaker.add_theme_color_override("font_color", Color(0.45, 0.82, 1.0))
-	dv.add_child(_dialogue_speaker)
+	_dialogue_speaker.add_theme_font_size_override("font_size", 14)
+	_dialogue_speaker.add_theme_color_override("font_color", AcademyTheme.CYAN)
+	badge.add_child(_dialogue_speaker)
+
+	var sep := ColorRect.new()
+	sep.custom_minimum_size = Vector2(0, 1)
+	sep.color = Color(0.96, 0.80, 0.43, 0.32)
+	dv.add_child(sep)
 
 	_dialogue_body = Label.new()
 	_dialogue_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dialogue_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_dialogue_body.add_theme_font_size_override("font_size", 15)
-	_dialogue_body.add_theme_color_override("font_color", Color(0.95, 0.96, 0.98))
+	_dialogue_body.add_theme_color_override("font_color", AcademyTheme.TEXT)
 	dv.add_child(_dialogue_body)
 
-	var dh := Label.new()
-	dh.text = "[E / Space / Click] Continue  |  [Esc] Close"
-	dh.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	dh.add_theme_font_size_override("font_size", 12)
-	dh.add_theme_color_override("font_color", Color(0.7, 0.78, 0.88))
-	dv.add_child(dh)
+	var dh_row := HBoxContainer.new()
+	dh_row.alignment = BoxContainer.ALIGNMENT_END
+	dh_row.add_theme_constant_override("separation", 8)
+	dv.add_child(dh_row)
+	for pair in [["E / Click", "Continue"], ["Esc", "Close"]]:
+		var chip := PanelContainer.new()
+		chip.add_theme_stylebox_override("panel", AcademyTheme.chip_style(Color(0.09, 0.14, 0.22, 0.90), Color(0.32, 0.50, 0.70, 0.48), 5, 7, 2))
+		dh_row.add_child(chip)
+		var kl := Label.new()
+		kl.text = pair[0]
+		kl.add_theme_font_size_override("font_size", 11)
+		kl.add_theme_color_override("font_color", AcademyTheme.GOLD)
+		chip.add_child(kl)
+		var act := Label.new()
+		act.text = pair[1]
+		act.add_theme_font_size_override("font_size", 11)
+		act.add_theme_color_override("font_color", AcademyTheme.MUTED)
+		dh_row.add_child(act)
 
 
 func _build_inspect_panel(dstyle: StyleBoxFlat) -> void:
@@ -591,15 +724,27 @@ func refresh_objective() -> void:
 
 func show_notification(text: String) -> void:
 	_toast_label.text = text
-	_toast_label.visible = true
+	_toast_panel.visible = true
+	_toast_panel.modulate.a = 1.0
 	_toast_timer = 3.5
 
 
 func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
+		if _toast_timer < 0.65:
+			_toast_panel.modulate.a = clampf(_toast_timer / 0.65, 0.0, 1.0)
 		if _toast_timer <= 0.0:
-			_toast_label.visible = false
+			_toast_panel.modulate.a = 0.0
+	_toast_panel.visible = _toast_timer > 0.0 and not is_modal_open()
+	var want_prompt := not _prompt_label.text.is_empty() and not is_modal_open()
+	if want_prompt:
+		_prompt_pill.visible = true
+		_prompt_pill.modulate.a = minf(1.0, _prompt_pill.modulate.a + delta * 9.0)
+	else:
+		_prompt_pill.modulate.a = maxf(0.0, _prompt_pill.modulate.a - delta * 12.0)
+		if _prompt_pill.modulate.a <= 0.01:
+			_prompt_pill.visible = false
 	if _player_ref != null:
 		var wp := GameState.get_active_waypoint()
 		if not wp.is_empty():
@@ -617,7 +762,12 @@ func _draw_minimap() -> void:
 	var c := _minimap_canvas
 	var sz := c.size
 	var center := sz * 0.5
-	c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.08, 0.11, 0.16, 0.85))
+	c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.05, 0.08, 0.13, 0.92))
+	# Concentric radar rings & crosshairs
+	c.draw_arc(center, sz.x * 0.24, 0.0, TAU, 36, Color(0.31, 0.72, 0.92, 0.14), 1.0, true)
+	c.draw_arc(center, sz.x * 0.44, 0.0, TAU, 48, Color(0.31, 0.72, 0.92, 0.22), 1.0, true)
+	c.draw_line(Vector2(center.x, 8), Vector2(center.x, sz.y - 8), Color(0.31, 0.72, 0.92, 0.10), 1.0)
+	c.draw_line(Vector2(8, center.y), Vector2(sz.x - 8, center.y), Color(0.31, 0.72, 0.92, 0.10), 1.0)
 	var scale := 2.2
 	var ppos := _player_ref.global_position
 
@@ -625,15 +775,21 @@ func _draw_minimap() -> void:
 		var mpos: Vector3 = m["pos"]
 		var rel := Vector2(mpos.x - ppos.x, mpos.z - ppos.z) * scale
 		var pt := center + rel
-		pt.x = clampf(pt.x, 8.0, sz.x - 8.0)
-		pt.y = clampf(pt.y, 8.0, sz.y - 8.0)
-		c.draw_circle(pt, 5.0, m["color"])
+		pt.x = clampf(pt.x, 9.0, sz.x - 9.0)
+		pt.y = clampf(pt.y, 9.0, sz.y - 9.0)
+		var mc: Color = m["color"]
+		c.draw_circle(pt, 7.5, Color(mc.r, mc.g, mc.b, 0.24))
+		c.draw_circle(pt, 4.5, mc)
 
 	var yaw := _player_ref.rotation.y
 	var fwd := Vector2(-sin(yaw), -cos(yaw))
 	var right := Vector2(fwd.y, -fwd.x)
+	# Subtle player FOV cone
+	var cone := PackedVector2Array([center, center + (fwd + right * 0.55) * 28.0, center + (fwd - right * 0.55) * 28.0])
+	c.draw_colored_polygon(cone, Color(0.31, 0.85, 1.0, 0.14))
 	var tri := PackedVector2Array([center + fwd * 8.0, center - fwd * 5.0 + right * 5.0, center - fwd * 5.0 - right * 5.0])
-	c.draw_colored_polygon(tri, Color(1.0, 1.0, 1.0))
+	c.draw_colored_polygon(tri, Color(0.96, 0.98, 1.0))
+	c.draw_string(ThemeDB.fallback_font, Vector2(center.x - 4, 15), "N", HORIZONTAL_ALIGNMENT_CENTER, -1, 10, Color(0.31, 0.85, 1.0, 0.78))
 
 
 func _draw_full_map() -> void:
@@ -657,7 +813,20 @@ func _draw_full_map() -> void:
 
 
 func set_prompt(text: String) -> void:
-	_prompt_label.text = "" if is_modal_open() else text
+	var clean := "" if is_modal_open() else text.strip_edges()
+	if clean.is_empty():
+		_prompt_label.text = ""
+		_prompt_key_chip.visible = false
+		return
+	if clean.begins_with("["):
+		var close_idx := clean.find("]")
+		if close_idx > 1 and close_idx <= 8:
+			_prompt_key_label.text = clean.substr(1, close_idx - 1)
+			_prompt_key_chip.visible = true
+			_prompt_label.text = clean.substr(close_idx + 1).strip_edges()
+			return
+	_prompt_key_chip.visible = false
+	_prompt_label.text = clean
 
 
 func update_thermo(mode_name: String, data: Dictionary) -> void:
@@ -681,12 +850,13 @@ func update_thermo(mode_name: String, data: Dictionary) -> void:
 
 
 func open_dialogue(speaker: String, lines: Array[String]) -> void:
-	_dialogue_speaker.text = speaker
+	_dialogue_speaker.text = speaker.to_upper()
 	_dialogue_lines = lines
 	_dialogue_index = 0
 	_dialogue_open = true
 	_dialogue_panel.visible = true
 	_prompt_label.text = ""
+	_prompt_pill.visible = false
 	_dialogue_body.text = _dialogue_lines[0] if _dialogue_lines.size() > 0 else ""
 
 
@@ -916,14 +1086,4 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _panel_style(bg: Color) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.corner_radius_top_left = 8
-	s.corner_radius_top_right = 8
-	s.corner_radius_bottom_left = 8
-	s.corner_radius_bottom_right = 8
-	s.content_margin_left = 12
-	s.content_margin_right = 12
-	s.content_margin_top = 8
-	s.content_margin_bottom = 8
-	return s
+	return AcademyTheme.glass_panel(bg, AcademyTheme.EDGE, 1, 14, 14, 10, 0.50, 16)
