@@ -349,117 +349,181 @@ def export_rooted_glb(filename: str) -> None:
 
 def build_palm_tree() -> None:
     clear_scene()
-    bark = make_mat("PalmBark", (0.44, 0.34, 0.25, 1.0), 0.90)
-    bark_dark = make_mat("PalmBarkRing", (0.34, 0.26, 0.19, 1.0), 0.94)
-    frond_mat = make_mat("PalmFrond", (0.19, 0.46, 0.20, 1.0), 0.68)
-    frond_light = make_mat("PalmFrondTip", (0.26, 0.54, 0.24, 1.0), 0.66)
+    bark = make_mat("PalmBark", (0.42, 0.31, 0.22, 1.0), 0.90)
+    bark_dark = make_mat("PalmBarkRing", (0.30, 0.22, 0.16, 1.0), 0.94)
+    frond_dark = make_mat("PalmFrondDark", (0.14, 0.36, 0.15, 1.0), 0.68)
+    frond_mid = make_mat("PalmFrond", (0.20, 0.45, 0.18, 1.0), 0.64)
+    frond_tip = make_mat("PalmFrondTip", (0.28, 0.54, 0.22, 1.0), 0.62)
+    nut_mat = make_mat("Coconut", (0.26, 0.17, 0.09, 1.0), 0.85)
 
-    segs = 14
-    h_step = 0.42
+    segs = 15
+    h_step = 0.40
     prev_pt = Vector((0.0, 0.0, 0.0))
     for i in range(segs):
         t = i / (segs - 1)
-        next_pt = Vector((math.sin(t * 1.4) * 0.38, math.cos(t * 1.1) * 0.10 - 0.10, (i + 1) * h_step))
-        r_bot = 0.25 * (1.0 - 0.48 * t)
-        r_top = 0.21 * (1.0 - 0.48 * t)
+        next_pt = Vector((math.sin(t * 1.35) * 0.42, math.cos(t * 1.05) * 0.12 - 0.12, (i + 1) * h_step))
+        r_bot = 0.29 * (1.0 - 0.50 * t)
+        r_top = 0.24 * (1.0 - 0.50 * t)
         seg_obj = add_limb_capsule(f"TrunkRing_{i}", prev_pt, next_pt, r_bot, r_top, bark if i % 2 == 0 else bark_dark, 10)
         seg_obj.name = f"Trunk_{i}"
         prev_pt = next_pt
 
     crown = prev_pt
-    # 14 curved multi-segment arched palm fronds with angled leaf ribs
-    for f in range(14):
-        az = f * (math.tau / 14.0) + (0.15 if f % 2 else 0.0)
-        pitch_ring = 0.22 + (f % 3) * 0.18
-        reach = 2.1 + (f % 2) * 0.35
-        dir_xy = Vector((math.cos(az), math.sin(az), 0.0))
-        pts = [crown]
-        for k in range(1, 6):
-            u = k / 5.0
-            z_arc = crown.z + math.sin(u * math.pi * 0.72) * (0.58 - pitch_ring * 0.45) - (u * u) * (0.72 + pitch_ring * 0.4)
-            pts.append(crown + dir_xy * (u * reach) + Vector((0, 0, z_arc - crown.z)))
-        for k in range(len(pts) - 1):
-            p0, p1 = pts[k], pts[k + 1]
-            # Central frond spine + angled leaflet pairs
-            add_limb_capsule(f"Spine_{f}_{k}", p0, p1, 0.032 * (1.0 - k * 0.15), 0.022 * (1.0 - k * 0.15), frond_mat, 6)
-            mid = (p0 + p1) * 0.5
-            side = Vector((-dir_xy.y, dir_xy.x, 0.0))
-            span = (0.42 if k in (1, 2) else 0.28) * (1.0 - k * 0.12)
-            for sgn in (-1.0, 1.0):
-                tip = mid + side * (sgn * span) + Vector((0, 0, -0.14)) + dir_xy * 0.12
-                add_limb_capsule(f"Leaf_{f}_{k}_{sgn}", mid, tip, 0.045, 0.008, frond_light if k >= 3 else frond_mat, 5)
+    # Fibrous crownshaft & coconut cluster
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.22, location=crown + Vector((0, 0, 0.04)))
+    shaft = bpy.context.active_object
+    shaft.scale = (1.0, 1.0, 1.3)
+    bpy.ops.object.transform_apply(scale=True)
+    assign_mat(shaft, bark_dark)
+    for ci in range(4):
+        ca = ci * (math.tau / 4.0) + 0.4
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.09, location=crown + Vector((math.cos(ca) * 0.18, math.sin(ca) * 0.18, -0.06)))
+        assign_mat(bpy.context.active_object, nut_mat)
 
+    # 18 broad arched V-folded palm fronds with flat leaf blades
+    mesh = bpy.data.meshes.new("PalmFronds")
+    frond_obj = bpy.data.objects.new("PalmFronds", mesh)
+    bpy.context.collection.objects.link(frond_obj)
+    frond_obj.data.materials.append(frond_dark)
+    frond_obj.data.materials.append(frond_mid)
+    frond_obj.data.materials.append(frond_tip)
+    bm = bmesh.new()
+
+    rings = [(7, 0.55, 1.95, 0.35), (6, 0.18, 2.35, 0.72), (5, -0.18, 2.05, 1.05)]
+    for ring_idx, (count, lift_mul, reach_base, droop_mul) in enumerate(rings):
+        for f in range(count):
+            az = f * (math.tau / count) + ring_idx * 0.42
+            reach = reach_base + ((f + ring_idx) % 2) * 0.25
+            dir_xy = Vector((math.cos(az), math.sin(az), 0.0))
+            side = Vector((-dir_xy.y, dir_xy.x, 0.0))
+            mat_idx = 2 if ring_idx == 0 else (1 if ring_idx == 1 else 0)
+
+            steps = 7
+            spine_pts = []
+            for k in range(steps + 1):
+                u = k / steps
+                z_off = math.sin(u * math.pi * 0.78) * (0.65 * lift_mul + 0.38) - (u * u) * droop_mul
+                spine_pts.append(crown + dir_xy * (u * reach) + Vector((0, 0, z_off)))
+
+            # Build flat arched central stem + angled paired leaf blades
+            for k in range(steps):
+                u = (k + 0.5) / steps
+                p0, p1 = spine_pts[k], spine_pts[k + 1]
+                width_factor = math.sin(max(0.08, u) * math.pi * 0.92)
+                blade_w = 0.58 * width_factor
+                droop_z = -0.22 * width_factor
+                for sgn in (-1.0, 1.0):
+                    v0 = bm.verts.new(p0)
+                    v1 = bm.verts.new(p1)
+                    tip = p0.lerp(p1, 0.85) + side * (sgn * blade_w) + dir_xy * (0.14 * u) + Vector((0, 0, droop_z))
+                    vt = bm.verts.new(tip)
+                    face = bm.faces.new([v0, v1, vt] if sgn > 0 else [v1, v0, vt])
+                    face.material_index = mat_idx
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
     export_rooted_glb("palm_tree.glb")
 
 
 def build_street_tree() -> None:
     clear_scene()
-    bark = make_mat("TreeBark", (0.36, 0.26, 0.18, 1.0), 0.92)
-    leaf_a = make_mat("LeafDark", (0.18, 0.42, 0.18, 1.0), 0.78)
-    leaf_b = make_mat("LeafBright", (0.26, 0.52, 0.22, 1.0), 0.76)
+    bark = make_mat("TreeBark", (0.33, 0.23, 0.16, 1.0), 0.92)
+    leaf_dark = make_mat("LeafDark", (0.14, 0.34, 0.14, 1.0), 0.80)
+    leaf_mid = make_mat("LeafMid", (0.21, 0.44, 0.17, 1.0), 0.76)
+    leaf_sun = make_mat("LeafSun", (0.30, 0.54, 0.22, 1.0), 0.74)
 
-    # Tapered trunk splitting into 4 angled branches
-    add_limb_capsule("TrunkBase", (0, 0, 0.0), (0, 0, 1.95), 0.24, 0.15, bark, 10)
-    branches = [
-        ((0, 0, 1.75), (-0.85, 0.45, 2.85), 0.11, 0.05),
-        ((0, 0, 1.80), (0.85, -0.35, 2.95), 0.11, 0.05),
-        ((0, 0, 1.85), (0.20, 0.85, 3.05), 0.10, 0.05),
-        ((0, 0, 1.90), (-0.15, -0.75, 2.85), 0.10, 0.05),
+    # Flared root base + tapered organic trunk splitting into 5 major limbs & sub-branches
+    add_limb_capsule("RootFlare", (0, 0, 0.0), (0, 0, 0.45), 0.32, 0.22, bark, 10)
+    add_limb_capsule("TrunkMid", (0, 0, 0.40), (0.06, -0.04, 1.95), 0.22, 0.14, bark, 10)
+    limbs = [
+        ((0.04, -0.02, 1.72), (-0.98, 0.48, 2.95), 0.10, 0.045),
+        ((0.04, -0.02, 1.78), (0.96, -0.42, 3.05), 0.10, 0.045),
+        ((0.05, -0.02, 1.85), (0.24, 0.95, 3.12), 0.095, 0.042),
+        ((0.03, -0.03, 1.82), (-0.28, -0.92, 2.98), 0.095, 0.042),
+        ((0.06, -0.04, 1.92), (0.02, 0.08, 3.35), 0.09, 0.040),
     ]
-    for i, (p0, p1, r0, r1) in enumerate(branches):
-        add_limb_capsule(f"Branch_{i}", p0, p1, r0, r1, bark, 8)
-        for j in range(4):
-            ang = j * math.tau / 4.0 + i * 0.6
-            cpos = Vector(p1) + Vector((math.cos(ang) * 0.42, math.sin(ang) * 0.42, 0.25 + (j % 2) * 0.28))
-            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.62 + (j % 2) * 0.14, location=cpos)
-            leaf = bpy.context.active_object
-            leaf.scale = (1.1, 1.0, 0.78)
-            bpy.ops.object.transform_apply(scale=True)
-            smooth_obj(leaf)
-            assign_mat(leaf, leaf_a if (i + j) % 2 == 0 else leaf_b)
 
-    # Crown cap cluster
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.88, location=(0.0, 0.0, 3.45))
-    top_leaf = bpy.context.active_object
-    top_leaf.scale = (1.2, 1.15, 0.80)
-    bpy.ops.object.transform_apply(scale=True)
-    smooth_obj(top_leaf)
-    assign_mat(top_leaf, leaf_b)
+    leaf_mats = [leaf_dark, leaf_mid, leaf_sun]
+
+    def add_leaf_tuft(center: Vector, radius: float, mat_idx: int, seed: int) -> None:
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=radius, location=center)
+        obj = bpy.context.active_object
+        # Slightly varied organic flat-ish foliage silhouette (crisp stylized look, NOT smooth green balls!)
+        sx = 1.15 + ((seed * 17) % 10) * 0.03
+        sy = 1.08 + ((seed * 23) % 10) * 0.03
+        sz = 0.62 + ((seed * 13) % 8) * 0.03
+        obj.scale = (sx, sy, sz)
+        obj.rotation_euler = (
+            ((seed * 7) % 5 - 2) * 0.08,
+            ((seed * 11) % 5 - 2) * 0.08,
+            seed * 0.72,
+        )
+        bpy.ops.object.transform_apply(rotation=True, scale=True)
+        for p in obj.data.polygons:
+            p.use_smooth = False
+        assign_mat(obj, leaf_mats[mat_idx])
+
+    for i, (p0, p1, r0, r1) in enumerate(limbs):
+        add_limb_capsule(f"Branch_{i}", p0, p1, r0, r1, bark, 7)
+        vp1 = Vector(p1)
+        # 2 secondary twigs per major limb
+        for t_i in (-1, 1):
+            ang = i * 1.25 + t_i * 0.85
+            twig_end = vp1 + Vector((math.cos(ang) * 0.55, math.sin(ang) * 0.55, 0.42))
+            add_limb_capsule(f"Twig_{i}_{t_i}", vp1, twig_end, 0.042, 0.020, bark, 5)
+            add_leaf_tuft(twig_end + Vector((0, 0, 0.14)), 0.52, 1 if t_i < 0 else 2, i * 10 + t_i + 5)
+            add_leaf_tuft(twig_end + Vector((math.cos(ang) * 0.25, math.sin(ang) * 0.25, -0.08)), 0.42, 0, i * 12 + t_i + 9)
+        add_leaf_tuft(vp1 + Vector((0, 0, 0.22)), 0.58, 1 if i % 2 else 0, i * 7 + 3)
+
+    # Multi-layered sunlit crown tufts
+    add_leaf_tuft(Vector((0.0, 0.0, 3.72)), 0.72, 2, 91)
+    add_leaf_tuft(Vector((0.42, -0.25, 3.55)), 0.54, 2, 92)
+    add_leaf_tuft(Vector((-0.45, 0.28, 3.52)), 0.56, 1, 93)
     export_rooted_glb("street_tree.glb")
 
 
 def build_planter_shrub() -> None:
     clear_scene()
-    stone = make_mat("PlanterStone", (0.72, 0.69, 0.64, 1.0), 0.86)
-    soil = make_mat("Soil", (0.22, 0.16, 0.11, 1.0), 0.95)
-    bush = make_mat("ShrubLeaf", (0.20, 0.48, 0.22, 1.0), 0.76)
+    stone = make_mat("PlanterStone", (0.72, 0.68, 0.62, 1.0), 0.86)
+    rim_mat = make_mat("PlanterRim", (0.58, 0.30, 0.20, 1.0), 0.82)
+    soil = make_mat("Soil", (0.20, 0.14, 0.10, 1.0), 0.95)
+    bush_dark = make_mat("ShrubDark", (0.15, 0.36, 0.15, 1.0), 0.80)
+    bush_light = make_mat("ShrubLight", (0.24, 0.48, 0.20, 1.0), 0.76)
 
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0, 0, 0.24))
     box = bpy.context.active_object
     box.scale = (1.15, 1.15, 0.48)
     bpy.ops.object.transform_apply(scale=True)
     mod = box.modifiers.new("Bevel", "BEVEL")
-    mod.width = 0.02
+    mod.width = 0.025
     bpy.ops.object.modifier_apply(modifier=mod.name)
     assign_mat(box, stone)
 
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0, 0, 0.46))
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0, 0, 0.50))
+    rim = bpy.context.active_object
+    rim.scale = (1.24, 1.24, 0.08)
+    bpy.ops.object.transform_apply(scale=True)
+    assign_mat(rim, rim_mat)
+
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0, 0, 0.51))
     s_obj = bpy.context.active_object
-    s_obj.scale = (0.98, 0.98, 0.05)
+    s_obj.scale = (1.02, 1.02, 0.04)
     bpy.ops.object.transform_apply(scale=True)
     assign_mat(s_obj, soil)
 
-    for i in range(6):
-        ang = i * math.tau / 6.0
-        pos = (math.cos(ang) * 0.24, math.sin(ang) * 0.24, 0.66 + (i % 2) * 0.08)
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.26, location=pos)
+    for i in range(7):
+        ang = i * math.tau / 7.0
+        rad = 0.28 if i < 6 else 0.0
+        pos = (math.cos(ang) * rad, math.sin(ang) * rad, 0.68 + (i % 2) * 0.10 + (0.14 if i == 6 else 0.0))
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.25 if i < 6 else 0.30, location=pos)
         sh = bpy.context.active_object
-        smooth_obj(sh)
-        assign_mat(sh, bush)
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.32, location=(0, 0, 0.78))
-    c_sh = bpy.context.active_object
-    smooth_obj(c_sh)
-    assign_mat(c_sh, bush)
+        sh.scale = (1.1, 1.05, 0.78)
+        sh.rotation_euler = (0.15, -0.12, ang)
+        bpy.ops.object.transform_apply(rotation=True, scale=True)
+        for p in sh.data.polygons:
+            p.use_smooth = False
+        assign_mat(sh, bush_dark if i % 2 == 0 else bush_light)
     export_rooted_glb("planter_shrub.glb")
 
 

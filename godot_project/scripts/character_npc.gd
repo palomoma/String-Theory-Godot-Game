@@ -45,7 +45,8 @@ func setup(
 	shoes: Color = Color(0.10, 0.10, 0.12),
 	track_target: Node3D = null,
 	model_path: String = "res://assets/models/character_male_casual.glb",
-	show_glasses: bool = false
+	show_glasses: bool = false,
+	outfit_accessory: String = "none"
 ) -> void:
 	_track_target = track_target
 	var packed := load(model_path) as PackedScene
@@ -124,17 +125,7 @@ func set_track_target(target: Node3D) -> void:
 func _process(delta: float) -> void:
 	if _gaze == null:
 		return
-	if _track_target != null and not _is_talking:
-		var cutoff := 20.0 if _animation_in_range else 17.0
-		var nearby := global_position.distance_squared_to(_track_target.global_position) < cutoff * cutoff
-		if nearby != _animation_in_range:
-			_animation_in_range = nearby
-			_gaze.active = nearby
-			if _anim != null:
-				_anim.active = nearby
-		if not nearby:
-			return
-	elif not _animation_in_range:
+	if not _animation_in_range:
 		_animation_in_range = true
 		_gaze.active = true
 		if _anim != null:
@@ -188,6 +179,92 @@ func _prepare_unique_materials(node: Node) -> void:
 						_materials[mat.resource_name] = dup
 	for c in node.get_children():
 		_prepare_unique_materials(c)
+
+
+func _attach_outfit(kind: String, jacket_col: Color, accent_col: Color) -> void:
+	if _skeleton == null:
+		return
+	var spine_name := ""
+	for cand in ["Chest", "UpperChest", "Torso", "Spine2", "Spine1", "Spine", "Hips"]:
+		if _skeleton.find_bone(cand) >= 0:
+			spine_name = cand
+			break
+	var hip_name := ""
+	for cand in ["Hips", "Pelvis", "Root", "Spine"]:
+		if _skeleton.find_bone(cand) >= 0:
+			hip_name = cand
+			break
+
+	var add_box := func(parent: Node3D, sz: Vector3, pos: Vector3, rot_deg: Vector3, col: Color, rough: float = 0.72, metal: float = 0.05) -> void:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = sz
+		mi.mesh = bm
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = col
+		mat.roughness = rough
+		mat.metallic = metal
+		mi.material_override = mat
+		mi.position = pos
+		mi.rotation_degrees = rot_deg
+		parent.add_child(mi)
+
+	if kind == "lab_coat":
+		var coat_col := Color(0.93, 0.94, 0.97)
+		var trim_col := Color(0.80, 0.84, 0.90)
+		var badge_col := Color(0.92, 0.74, 0.28)
+		var pocket_pen := Color(0.20, 0.42, 0.72)
+
+		# Chest ID badge + pocket + lapels anchored cleanly to chest/spine bone
+		if not spine_name.is_empty():
+			var att := BoneAttachment3D.new()
+			att.bone_name = spine_name
+			_skeleton.add_child(att)
+			# Subtle tailored coat front panels (open slightly to show blouse/tie underneath)
+			add_box.call(att, Vector3(0.11, 0.34, 0.03), Vector3(-0.095, 0.02, 0.115), Vector3(0, 8, 0), coat_col)
+			add_box.call(att, Vector3(0.11, 0.34, 0.03), Vector3(0.095, 0.02, 0.115), Vector3(0, -8, 0), coat_col)
+			# Back coat panel
+			add_box.call(att, Vector3(0.30, 0.36, 0.035), Vector3(0.0, 0.02, -0.105), Vector3.ZERO, coat_col)
+			# Crisp lapels
+			add_box.call(att, Vector3(0.06, 0.17, 0.02), Vector3(-0.075, 0.10, 0.132), Vector3(0, 12, -16), trim_col)
+			add_box.call(att, Vector3(0.06, 0.17, 0.02), Vector3(0.075, 0.10, 0.132), Vector3(0, -12, 16), trim_col)
+			# Tie/collar accent between lapels
+			add_box.call(att, Vector3(0.038, 0.14, 0.02), Vector3(0.0, 0.09, 0.128), Vector3.ZERO, accent_col)
+			# Gold lab name badge + chest pocket pens
+			add_box.call(att, Vector3(0.055, 0.032, 0.014), Vector3(0.095, 0.09, 0.138), Vector3.ZERO, badge_col, 0.35, 0.55)
+			add_box.call(att, Vector3(0.06, 0.045, 0.014), Vector3(-0.095, 0.05, 0.138), Vector3.ZERO, trim_col)
+			add_box.call(att, Vector3(0.012, 0.045, 0.012), Vector3(-0.09, 0.085, 0.142), Vector3(0, 0, -6), pocket_pen)
+
+		# Lower open-front lab coat skirt panels extending cleanly to mid-thigh
+		if not hip_name.is_empty():
+			var hatt := BoneAttachment3D.new()
+			hatt.bone_name = hip_name
+			_skeleton.add_child(hatt)
+			add_box.call(hatt, Vector3(0.13, 0.38, 0.028), Vector3(-0.10, -0.18, 0.108), Vector3(5, 10, -4), coat_col)
+			add_box.call(hatt, Vector3(0.13, 0.38, 0.028), Vector3(0.10, -0.18, 0.108), Vector3(5, -10, 4), coat_col)
+			add_box.call(hatt, Vector3(0.32, 0.40, 0.03), Vector3(0.0, -0.18, -0.105), Vector3(-4, 0, 0), coat_col)
+			# Patch pockets
+			add_box.call(hatt, Vector3(0.078, 0.082, 0.016), Vector3(-0.105, -0.13, 0.125), Vector3(5, 10, -4), trim_col)
+			add_box.call(hatt, Vector3(0.078, 0.082, 0.016), Vector3(0.105, -0.13, 0.125), Vector3(5, -10, 4), trim_col)
+
+	elif kind == "apron":
+		# Warm leather luthier apron for Andrew
+		var leather := jacket_col.darkened(0.18)
+		var strap := Color(0.24, 0.16, 0.11)
+		if not spine_name.is_empty():
+			var att := BoneAttachment3D.new()
+			att.bone_name = spine_name
+			_skeleton.add_child(att)
+			add_box.call(att, Vector3(0.24, 0.30, 0.025), Vector3(0.0, -0.02, 0.122), Vector3.ZERO, leather, 0.68)
+			add_box.call(att, Vector3(0.03, 0.18, 0.02), Vector3(-0.08, 0.12, 0.115), Vector3(0, 0, -10), strap)
+			add_box.call(att, Vector3(0.03, 0.18, 0.02), Vector3(0.08, 0.12, 0.115), Vector3(0, 0, 10), strap)
+			add_box.call(att, Vector3(0.08, 0.055, 0.014), Vector3(0.0, 0.03, 0.138), Vector3.ZERO, strap)
+		if not hip_name.is_empty():
+			var hatt := BoneAttachment3D.new()
+			hatt.bone_name = hip_name
+			_skeleton.add_child(hatt)
+			add_box.call(hatt, Vector3(0.28, 0.32, 0.024), Vector3(0.0, -0.16, 0.112), Vector3(4, 0, 0), leather, 0.68)
+			add_box.call(hatt, Vector3(0.16, 0.09, 0.016), Vector3(0.0, -0.13, 0.128), Vector3(4, 0, 0), strap)
 
 
 func _set_mat_color(mat_name: String, col: Color) -> void:
