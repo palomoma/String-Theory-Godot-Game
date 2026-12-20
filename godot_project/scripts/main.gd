@@ -710,7 +710,7 @@ func _setup_lighting() -> void:
 	sky.sky_material = sky_mat
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.82
+	e.ambient_light_energy = 0.58
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.82, 0.87, 0.92)
 	e.fog_density = 0.0028
@@ -719,7 +719,7 @@ func _setup_lighting() -> void:
 
 	_sun = DirectionalLight3D.new()
 	_sun.rotation_degrees = Vector3(-44.0, -28.0, 0.0)
-	_sun.light_energy = 1.35
+	_sun.light_energy = 1.02
 	_sun.light_color = Color(1.0, 0.95, 0.86)
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 75.0
@@ -854,6 +854,19 @@ func _build_apartment() -> void:
 	_static_box("AptWinTop", Vector3(1.8, 0.65, 0.24), origin + Vector3(2.50, 2.90, 3.88), wall_ext)
 	_static_box("AptFrontR", Vector3(1.1, 3.1, 0.24), origin + Vector3(3.95, 1.67, 3.88), wall_ext)
 	_deco_box(Vector3(1.8, 1.5, 0.04), origin + Vector3(2.50, 1.82, 3.88), _glass_mat())
+	# Exterior Craftsman-SoCal trim (purely visual — keeps doorway & interior clear)
+	var stone_trim := _mat(Color(0.76, 0.72, 0.65), 0.82, 0.0)
+	var terra := _mat(Color(0.56, 0.27, 0.19), 0.78, 0.0)
+	_deco_box(Vector3(9.6, 0.22, 8.6), origin + Vector3(0, 3.44, 0), stone_trim) # cornice band
+	_deco_box(Vector3(9.2, 0.34, 8.2), origin + Vector3(0, 3.70, 0), terra) # stepped parapet
+	_deco_box(Vector3(9.5, 0.09, 8.5), origin + Vector3(0, 3.90, 0), stone_trim) # parapet cap
+	for cx in [-4.45, 4.45]:
+		for cz in [-3.95, 3.95]:
+			_deco_box(Vector3(0.34, 3.25, 0.34), origin + Vector3(cx, 1.72, cz), stone_trim)
+	_add_framed_window(origin + Vector3(2.50, 1.82, 3.98), Vector2(1.82, 1.52), 0.0, trim, _glass_mat(), 1, 1, 0.14)
+	_add_awning(origin + Vector3(0.0, 2.58, 4.55), 2.15, 1.25, 0.09, terra, trim, 1.0, false)
+	_add_rooftop_hvac(origin + Vector3(-2.3, 3.38, -1.5))
+	_add_rooftop_skylight(origin + Vector3(1.6, 3.38, 0.2), Vector2(2.0, 1.4))
 	# Curtains framing window
 	var curtain := _mat(Color(0.26, 0.36, 0.48), 0.92, 0.0)
 	_deco_box(Vector3(0.25, 1.65, 0.08), origin + Vector3(1.70, 1.80, 3.74), curtain)
@@ -1048,12 +1061,45 @@ func _build_apartment() -> void:
 
 func _build_residential_building() -> void:
 	var origin := Vector3(-23.0, 0.0, -6.0)
-	_static_box("ResMain", Vector3(11.0, 6.8, 8.5), origin + Vector3(0, 3.4, 0), _mat(Color(0.78, 0.68, 0.56), 0.88, 0.0))
-	_deco_box(Vector3(11.4, 0.4, 8.9), origin + Vector3(0, 6.95, 0), _mat(Color(0.42, 0.24, 0.18), 0.84, 0.0))
-	for wx in [-3.4, 0.0, 3.4]:
-		for wy in [2.1, 4.6]:
-			_deco_box(Vector3(1.6, 1.4, 0.08), origin + Vector3(wx, wy, 4.26), _glass_mat())
-	_add_sign(origin + Vector3(0, 3.1, 4.35), "FIGUEROA COURTYARD APTS", Color(0.95, 0.94, 0.88))
+	var stucco := _mat(Color(0.84, 0.76, 0.65), 0.86, 0.0)
+	var stone := _mat(Color(0.68, 0.64, 0.58), 0.84, 0.0)
+	var terra := _mat(Color(0.50, 0.24, 0.17), 0.80, 0.0)
+	var frame_m := _mat(Color(0.22, 0.20, 0.19), 0.50, 0.15)
+	var dark_iron := _mat(Color(0.14, 0.15, 0.17), 0.42, 0.70)
+	_static_box("ResMain", Vector3(11.0, 6.8, 8.5), origin + Vector3(0, 3.4, 0), stucco)
+	# Base plinth wainscoting, mid-floor belt course, cornice & stepped terracotta parapet
+	_deco_box(Vector3(11.24, 0.95, 8.74), origin + Vector3(0, 0.48, 0), stone)
+	_deco_box(Vector3(11.34, 0.22, 8.84), origin + Vector3(0, 3.45, 0), stone)
+	_deco_box(Vector3(11.55, 0.30, 9.05), origin + Vector3(0, 6.72, 0), stone)
+	_deco_box(Vector3(11.35, 0.48, 8.85), origin + Vector3(0, 7.08, 0), terra)
+	_deco_box(Vector3(11.65, 0.12, 9.15), origin + Vector3(0, 7.36, 0), stone)
+	# Vertical pilasters dividing facade into bays
+	for px in [-5.48, -1.75, 1.75, 5.48]:
+		_deco_box(Vector3(0.32, 6.65, 0.26), origin + Vector3(px, 3.35, 4.26), stone)
+		_deco_box(Vector3(0.32, 6.65, 0.26), origin + Vector3(px, 3.35, -4.26), stone)
+	# Ground-floor arched/covered lobby porch
+	_deco_box(Vector3(2.4, 2.55, 0.22), origin + Vector3(0, 1.32, 4.28), stone)
+	_deco_box(Vector3(1.6, 2.25, 0.10), origin + Vector3(0, 1.20, 4.38), _mat(Color(0.26, 0.18, 0.13), 0.55, 0.05))
+	_add_awning(origin + Vector3(0, 2.75, 4.88), 2.8, 1.25, 0.10, terra, dark_iron, 1.0, true)
+	# Recessed multi-pane framed windows with sills + upper Juliette balconies
+	var warm_win := _warm_window_mat()
+	var cool_win := _tinted_window_mat()
+	for i in range(3):
+		var wx: float = [-3.6, 0.0, 3.6][i]
+		if wx != 0.0:
+			_add_framed_window(origin + Vector3(wx, 2.05, 4.29), Vector2(1.75, 1.45), 0.0, frame_m, warm_win if i == 0 else cool_win, 1, 1, 0.18)
+		_add_framed_window(origin + Vector3(wx, 5.05, 4.29), Vector2(1.75, 1.45), 0.0, frame_m, cool_win if i == 1 else warm_win, 1, 1, 0.18)
+		# Upper Juliette balcony deck & iron railing
+		_deco_box(Vector3(2.1, 0.10, 0.55), origin + Vector3(wx, 4.28, 4.52), stone)
+		_deco_box(Vector3(2.1, 0.06, 0.06), origin + Vector3(wx, 4.95, 4.76), dark_iron)
+		for rx in [-0.95, -0.48, 0.0, 0.48, 0.95]:
+			_deco_box(Vector3(0.04, 0.65, 0.04), origin + Vector3(wx + rx, 4.62, 4.76), dark_iron)
+	# Side-wall windows so the building looks finished from every angle
+	for sz in [-2.0, 2.0]:
+		_add_framed_window(origin + Vector3(5.54, 5.05, sz), Vector2(1.5, 1.3), 90.0, frame_m, cool_win, 1, 1, 0.14)
+	_add_rooftop_hvac(origin + Vector3(-2.8, 6.82, -1.2))
+	_add_rooftop_hvac(origin + Vector3(2.6, 6.82, 1.0))
+	_add_sign(origin + Vector3(0, 3.68, 4.46), "FIGUEROA COURTYARD APTS", Color(0.98, 0.95, 0.86))
 
 
 func _build_guitar_store() -> void:
@@ -1082,6 +1128,24 @@ func _build_guitar_store() -> void:
 	_static_box("ShopFrontRTop", Vector3(9.2, 1.00, 0.24), origin + Vector3(5.38, 3.68, 7.38), wall_ext)
 	_deco_box(Vector3(8.8, 2.30, 0.05), origin + Vector3(5.38, 2.08, 7.38), _glass_mat())
 	_deco_box(Vector3(19.6, 0.18, 1.40), origin + Vector3(0, 3.00, 8.08), _mat(Color(0.14, 0.24, 0.34), 0.72, 0.0))
+	# Flagship architectural details: brick pilasters, stone plinth, stepped parapet, storefront mullions & rooftop HVAC
+	var shop_stone := _mat(Color(0.74, 0.70, 0.64), 0.82, 0.0)
+	var shop_trim := _mat(Color(0.12, 0.15, 0.20), 0.42, 0.55)
+	var shop_gold := _mat(Color(0.86, 0.68, 0.30), 0.38, 0.45)
+	_deco_box(Vector3(20.6, 0.26, 15.6), origin + Vector3(0, 4.42, 0), shop_stone)
+	_deco_box(Vector3(20.3, 0.72, 15.3), origin + Vector3(0, 4.90, 0), _mat(Color(0.16, 0.20, 0.27), 0.72, 0.05))
+	_deco_box(Vector3(20.5, 0.10, 15.5), origin + Vector3(0, 4.56, 0), shop_gold)
+	_deco_box(Vector3(20.5, 0.12, 15.5), origin + Vector3(0, 5.30, 0), shop_stone)
+	# Corner & storefront bay pilasters
+	for px in [-9.92, -5.35, -0.95, 0.95, 5.35, 9.92]:
+		_deco_box(Vector3(0.32, 4.30, 0.34), origin + Vector3(px, 2.22, 7.42), shop_stone)
+	for mx in [-7.65, -3.15, 3.15, 7.65]:
+		_deco_box(Vector3(0.08, 2.34, 0.12), origin + Vector3(mx, 2.08, 7.42), shop_trim)
+	_deco_box(Vector3(19.6, 0.10, 0.22), origin + Vector3(0, 3.00, 8.78), shop_gold) # canopy fascia edge
+	_deco_box(Vector3(19.8, 0.24, 0.18), origin + Vector3(0, 0.18, 7.45), shop_stone)
+	_add_rooftop_hvac(origin + Vector3(-6.0, 4.40, -2.5))
+	_add_rooftop_hvac(origin + Vector3(5.5, 4.40, 1.5))
+	_add_rooftop_skylight(origin + Vector3(0.0, 4.40, -0.5), Vector2(5.2, 2.2))
 
 	_shop_door = SlidingDoor.new()
 	_shop_door.name = "GuitarStoreDoor"
@@ -1362,10 +1426,33 @@ func _build_guitar_store() -> void:
 
 func _build_cafe_and_bookstore() -> void:
 	var origin := Vector3(26.5, 0.0, -6.0)
-	_static_box("CafeBuilding", Vector3(9.5, 4.4, 8.2), origin + Vector3(0, 2.2, 0), _mat(Color(0.82, 0.74, 0.62), 0.86, 0.0))
-	_deco_box(Vector3(8.8, 0.16, 1.3), origin + Vector3(0, 2.8, 4.65), _mat(Color(0.62, 0.22, 0.20), 0.75, 0.0))
-	_deco_box(Vector3(6.8, 1.9, 0.06), origin + Vector3(0, 1.6, 4.12), _glass_mat())
-	_add_sign(origin + Vector3(0, 3.45, 4.22), "TROJAN ROASTERS & BOOKS", Color(0.98, 0.90, 0.72))
+	var stucco := _mat(Color(0.85, 0.77, 0.65), 0.85, 0.0)
+	var brick_base := _mat(Color(0.45, 0.22, 0.18), 0.84, 0.0)
+	var stone := _mat(Color(0.75, 0.71, 0.65), 0.82, 0.0)
+	var espresso := _mat(Color(0.20, 0.14, 0.11), 0.55, 0.08)
+	var awning_red := _mat(Color(0.58, 0.18, 0.16), 0.76, 0.0)
+	var brass := _mat(Color(0.82, 0.66, 0.32), 0.32, 0.78)
+	_static_box("CafeBuilding", Vector3(9.5, 4.4, 8.2), origin + Vector3(0, 2.2, 0), stucco)
+	# Base brick bulkhead, cornice & stepped parapet
+	_deco_box(Vector3(9.72, 0.88, 8.42), origin + Vector3(0, 0.44, 0), brick_base)
+	_deco_box(Vector3(9.88, 0.24, 8.58), origin + Vector3(0, 4.38, 0), stone)
+	_deco_box(Vector3(9.66, 0.52, 8.36), origin + Vector3(0, 4.74, 0), stucco)
+	_deco_box(Vector3(9.92, 0.12, 8.62), origin + Vector3(0, 5.04, 0), brick_base)
+	# Corner & mid pilasters
+	for px in [-4.72, -1.6, 1.6, 4.72]:
+		_deco_box(Vector3(0.30, 4.32, 0.24), origin + Vector3(px, 2.20, 4.14), stone)
+	# Multi-pane warm café storefront windows + central entry door
+	_add_framed_window(origin + Vector3(-2.6, 1.80, 4.15), Vector2(2.6, 1.95), 0.0, espresso, _warm_window_mat(), 2, 1, 0.16)
+	_add_framed_window(origin + Vector3(2.6, 1.80, 4.15), Vector2(2.6, 1.95), 0.0, espresso, _warm_window_mat(), 2, 1, 0.16)
+	_deco_box(Vector3(1.5, 2.35, 0.10), origin + Vector3(0.0, 1.25, 4.14), espresso)
+	_deco_box(Vector3(1.0, 1.85, 0.12), origin + Vector3(0.0, 1.35, 4.15), _warm_window_mat())
+	_add_awning(origin + Vector3(0, 2.95, 4.75), 9.0, 1.35, 0.12, awning_red, brass, 1.0, true)
+	_deco_box(Vector3(9.06, 0.06, 0.06), origin + Vector3(0, 2.86, 5.44), brass)
+	# Side window & rooftop vent/HVAC
+	_add_framed_window(origin + Vector3(-4.78, 2.15, 1.0), Vector2(1.8, 1.5), -90.0, espresso, _warm_window_mat(), 1, 1, 0.14)
+	_add_rooftop_hvac(origin + Vector3(-2.0, 4.46, -1.2))
+	_deco_box(Vector3(0.45, 0.95, 0.45), origin + Vector3(2.6, 4.88, -1.5), _mat(Color(0.55, 0.57, 0.60), 0.45, 0.65))
+	_add_sign(origin + Vector3(0, 3.72, 4.26), "TROJAN ROASTERS & BOOKS", Color(0.98, 0.90, 0.72))
 
 
 func _build_teaching_studio() -> void:
@@ -1388,6 +1475,21 @@ func _build_teaching_studio() -> void:
 	_static_box("StudioFrontR", Vector3(4.75, 3.6, 0.24), origin + Vector3(3.12, 1.92, -4.38), wall_ext)
 	_deco_box(Vector3(3.0, 1.7, 0.06), origin + Vector3(-3.12, 1.95, -4.38), _glass_mat())
 	_deco_box(Vector3(3.0, 1.7, 0.06), origin + Vector3(3.12, 1.95, -4.38), _glass_mat())
+	# University Teaching Studio exterior architecture (sandstone pilasters, cornice, mullions, canopy, skylight)
+	var st_stone := _mat(Color(0.82, 0.78, 0.70), 0.80, 0.0)
+	var st_steel := _mat(Color(0.18, 0.21, 0.26), 0.40, 0.65)
+	_deco_box(Vector3(11.75, 0.26, 9.75), origin + Vector3(0, 3.88, 0), st_stone)
+	_deco_box(Vector3(11.40, 0.56, 9.40), origin + Vector3(0, 4.24, 0), wall_ext)
+	_deco_box(Vector3(11.70, 0.10, 9.70), origin + Vector3(0, 4.56, 0), st_stone)
+	for px in [-5.42, -1.05, 1.05, 5.42]:
+		_deco_box(Vector3(0.32, 3.72, 0.30), origin + Vector3(px, 1.92, -4.42), st_stone)
+	for wx in [-3.12, 3.12]:
+		_add_framed_window(origin + Vector3(wx, 1.95, -4.53), Vector2(3.0, 1.68), 180.0, st_steel, _tinted_window_mat(), 2, 1, 0.16)
+		_deco_box(Vector3(3.18, 0.12, 0.22), origin + Vector3(wx, 1.07, -4.50), st_stone)
+		_deco_box(Vector3(3.18, 0.12, 0.22), origin + Vector3(wx, 2.83, -4.50), st_stone)
+	_add_awning(origin + Vector3(0, 2.68, -5.05), 2.8, 1.35, 0.10, st_steel, st_stone, -1.0, false)
+	_add_rooftop_skylight(origin + Vector3(0, 3.92, 0.2), Vector2(4.2, 2.0))
+	_add_rooftop_hvac(origin + Vector3(-3.3, 3.92, 1.8))
 
 	_studio_door = SlidingDoor.new()
 	_studio_door.name = "TeachingStudioDoor"
@@ -1632,9 +1734,20 @@ func _build_upcoming_campus_buildings() -> void:
 
 	# USC Campus Entrance Arch & Aerospace Wing (East end of University Ave)
 	var gate := Vector3(31.0, 0.0, 6.5)
-	_static_box("CampusPillarN", Vector3(1.1, 4.5, 1.1), gate + Vector3(0, 2.25, -2.8), brick)
-	_static_box("CampusPillarS", Vector3(1.1, 4.5, 1.1), gate + Vector3(0, 2.25, 2.8), brick)
+	var lamp_glow := StandardMaterial3D.new()
+	lamp_glow.albedo_color = Color(1.0, 0.90, 0.62)
+	lamp_glow.emission_enabled = true
+	lamp_glow.emission = Color(1.0, 0.80, 0.36)
+	lamp_glow.emission_energy_multiplier = 2.0
+	for pz in [-2.8, 2.8]:
+		_static_box("CampusPillar" + ("N" if pz < 0 else "S"), Vector3(1.1, 4.5, 1.1), gate + Vector3(0, 2.25, pz), brick)
+		_deco_box(Vector3(1.38, 0.65, 1.38), gate + Vector3(0, 0.33, pz), stone) # plinth
+		_deco_box(Vector3(1.42, 0.24, 1.42), gate + Vector3(0, 4.56, pz), stone) # cap
+		_deco_box(Vector3(0.46, 0.56, 0.46), gate + Vector3(0, 5.48, pz), lamp_glow) # campus lantern
+		_deco_box(Vector3(0.60, 0.10, 0.60), gate + Vector3(0, 5.80, pz), _mat(Color(0.18, 0.16, 0.15), 0.4, 0.7))
 	_static_box("CampusArch", Vector3(0.9, 0.9, 6.8), gate + Vector3(0, 4.75, 0), stone)
+	_deco_box(Vector3(1.22, 0.20, 7.25), gate + Vector3(0, 5.26, 0), brick)
+	_deco_box(Vector3(1.32, 0.14, 7.40), gate + Vector3(0, 4.26, 0), brick)
 	_add_sign(gate + Vector3(-0.55, 4.75, 0), "USC ENGINEERING CAMPUS", Color(0.98, 0.84, 0.38)).rotation_degrees = Vector3(0, -90, 0)
 	_build_lab_shell("aero", Vector3(35.5, 0, 6.5), Vector2(6.5, 12.0), slate, "AEROSPACE & ORBITAL WING", Color("#bfd5f2"), true)
 	for entry: Dictionary in GameState.THERMAL_STATIONS.values():
@@ -1659,6 +1772,36 @@ func _build_lab_shell(key: String, center: Vector3, size: Vector2, mat: Material
 		var front_width := (width - 3.7) * .5
 		slab.call("Front", Vector3(front_width, 3.35, .20), Vector3(side * (width - front_width) * .5, 1.79, -depth * .5 + .10), mat)
 	slab.call("Lintel", Vector3(3.70, .72, .20), Vector3(0, 3.02, -depth * .5 + .10), mat)
+	# Architectural pavilion detailing: limestone plinth, corner pilasters, clerestory glass strip, stepped parapet, accent fascia & rooftop chiller
+	var lab_stone := _mat(Color(0.76, 0.74, 0.70), 0.80, 0.0)
+	var lab_steel := _mat(Color(0.16, 0.19, 0.24), 0.40, 0.70)
+	var lab_accent := _mat(accent.lerp(Color.WHITE, 0.15), 0.45, 0.25)
+	var deco := func(dimensions: Vector3, offset: Vector3, material: Material) -> void:
+		var dw := Vector3(dimensions.z, dimensions.y, dimensions.x) if west_entry else dimensions
+		_deco_box(dw, center + turn * offset, material)
+	deco.call(Vector3(width + 0.55, 0.22, depth + 0.55), Vector3(0, 3.60, 0), lab_stone)
+	deco.call(Vector3(width + 0.24, 0.56, depth + 0.24), Vector3(0, 3.96, 0), mat)
+	deco.call(Vector3(width + 0.42, 0.10, depth + 0.42), Vector3(0, 3.74, 0), lab_accent)
+	deco.call(Vector3(width + 0.48, 0.10, depth + 0.48), Vector3(0, 4.26, 0), lab_stone)
+	# Corner & entry frame pilasters + steel canopy overhang
+	for side in [-1, 1]:
+		deco.call(Vector3(0.32, 3.50, 0.32), Vector3(side * (width * 0.5 - 0.02), 1.78, -depth * 0.5 + 0.02), lab_stone)
+		deco.call(Vector3(0.32, 3.50, 0.32), Vector3(side * (width * 0.5 - 0.02), 1.78, depth * 0.5 - 0.02), lab_stone)
+		deco.call(Vector3(0.24, 2.95, 0.28), Vector3(side * 1.92, 1.50, -depth * 0.5 - 0.04), lab_steel)
+		# Lower stone plinth on front wing walls (leaves doorway clear)
+		var fw := (width - 3.7) * 0.5
+		if fw > 0.3:
+			deco.call(Vector3(fw + 0.06, 0.58, 0.28), Vector3(side * (width - fw) * 0.5, 0.30, -depth * 0.5 + 0.08), lab_stone)
+			# Recessed clerestory observation strip on each front wing
+			deco.call(Vector3(maxf(fw - 0.7, 0.6), 0.72, 0.08), Vector3(side * (width - fw) * 0.5, 2.25, -depth * 0.5 - 0.01), _tinted_window_mat())
+			deco.call(Vector3(maxf(fw - 0.6, 0.7), 0.08, 0.16), Vector3(side * (width - fw) * 0.5, 1.88, -depth * 0.5 - 0.03), lab_stone)
+	# Cantilevered laboratory entrance canopy with support posts
+	deco.call(Vector3(4.35, 0.11, 1.35), Vector3(0, 2.74, -depth * 0.5 - 0.68), lab_steel)
+	deco.call(Vector3(4.42, 0.07, 0.08), Vector3(0, 2.74, -depth * 0.5 - 1.36), lab_accent)
+	for side in [-1, 1]:
+		deco.call(Vector3(0.09, 2.66, 0.09), Vector3(side * 1.96, 1.36, -depth * 0.5 - 1.24), lab_steel)
+	_add_rooftop_hvac(center + turn * Vector3(-width * 0.22, 3.60, depth * 0.16))
+	_add_rooftop_skylight(center + turn * Vector3(width * 0.16, 3.60, -depth * 0.05), Vector2(2.6, 1.5))
 	var sign := _add_sign(center + turn * Vector3(0, 3.05, -depth * .5 - .08), label, accent)
 	sign.rotation.y = (PI * .5 if west_entry else 0.0) + PI
 	sign.pixel_size = .0039
@@ -1763,14 +1906,109 @@ func _open_campus_mission(id: int) -> void:
 
 
 func _build_background_skyline() -> void:
-	var b_colors := [Color(0.56, 0.60, 0.66), Color(0.68, 0.64, 0.58), Color(0.48, 0.52, 0.58)]
+	var b_colors := [Color(0.54, 0.58, 0.65), Color(0.68, 0.64, 0.58), Color(0.45, 0.50, 0.58)]
+	var win_band := _tinted_window_mat()
+	var cap_mat := _mat(Color(0.32, 0.35, 0.40), 0.78, 0.12)
 	var specs := [
 		Vector3(-28, 0, -24), Vector3(-12, 0, -25), Vector3(6, 0, -26), Vector3(22, 0, -25), Vector3(38, 0, -22),
 		Vector3(-26, 0, 34), Vector3(-6, 0, 35), Vector3(12, 0, 35), Vector3(28, 0, 34),
 	]
 	for i in range(specs.size()):
-		var h := 10.0 + float((i * 3) % 7) * 2.0
-		_deco_box(Vector3(11.0, h, 8.0), specs[i] + Vector3(0, h * 0.5, 0), _mat(b_colors[i % b_colors.size()], 0.88, 0.0))
+		var h := 11.0 + float((i * 3) % 7) * 2.2
+		var p: Vector3 = specs[i]
+		var col: Color = b_colors[i % b_colors.size()]
+		var bm := _mat(col, 0.86, 0.0)
+		var facing_z := 1.0 if p.z < 0.0 else -1.0
+		# Main tower shaft
+		_deco_box(Vector3(11.0, h, 8.0), p + Vector3(0, h * 0.5, 0), bm)
+		# Parapet cornice & setback upper mechanical penthouse
+		_deco_box(Vector3(11.5, 0.38, 8.5), p + Vector3(0, h + 0.15, 0), cap_mat)
+		_deco_box(Vector3(6.8, 2.2, 5.2), p + Vector3(0, h + 1.4, 0), _mat(col.darkened(0.12), 0.82, 0.05))
+		_deco_box(Vector3(3.0, 1.3, 2.4), p + Vector3(-1.4, h + 3.0, 0), cap_mat)
+		# Horizontal window ribbons facing the district
+		var wy := 3.2
+		while wy < h - 1.4:
+			_deco_box(Vector3(9.6, 0.95, 0.14), p + Vector3(0, wy, facing_z * 4.02), win_band)
+			wy += 2.6
+
+
+func _add_framed_window(center: Vector3, size_xy: Vector2, yaw_deg: float, frame_mat: Material, glass_mat: Material, mullions_x: int = 1, mullions_y: int = 1, sill_depth: float = 0.16) -> void:
+	var root := Node3D.new()
+	root.position = center
+	root.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	add_child(root)
+	var add_part := func(sz: Vector3, pos: Vector3, mat: Material) -> void:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = sz
+		mi.mesh = bm
+		mi.material_override = mat
+		mi.position = pos
+		root.add_child(mi)
+	var w := size_xy.x
+	var h := size_xy.y
+	# Glass pane
+	add_part.call(Vector3(w, h, 0.04), Vector3(0, 0, 0), glass_mat)
+	# Outer perimeter frame
+	add_part.call(Vector3(w + 0.16, 0.09, 0.12), Vector3(0, h * 0.5 + 0.02, 0.02), frame_mat) # header
+	add_part.call(Vector3(w + 0.24, 0.10, sill_depth), Vector3(0, -h * 0.5 - 0.02, sill_depth * 0.35), frame_mat) # sill
+	add_part.call(Vector3(0.09, h + 0.08, 0.10), Vector3(-w * 0.5 - 0.02, 0, 0.02), frame_mat)
+	add_part.call(Vector3(0.09, h + 0.08, 0.10), Vector3(w * 0.5 + 0.02, 0, 0.02), frame_mat)
+	# Mullions
+	for ix in range(1, mullions_x + 1):
+		var u := float(ix) / float(mullions_x + 1) - 0.5
+		add_part.call(Vector3(0.05, h, 0.07), Vector3(u * w, 0, 0.02), frame_mat)
+	for iy in range(1, mullions_y + 1):
+		var v := float(iy) / float(mullions_y + 1) - 0.5
+		add_part.call(Vector3(w, 0.05, 0.07), Vector3(0, v * h, 0.02), frame_mat)
+
+
+func _add_awning(center: Vector3, width: float, depth: float, thickness: float, mat: Material, post_mat: Material, front_sign: float = 1.0, with_posts: bool = false) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(width, thickness, depth)
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = center
+	mi.rotation_degrees = Vector3(10.0 * front_sign, 0.0, 0.0)
+	add_child(mi)
+	if with_posts:
+		var ph := maxf(center.y - 0.16, 1.0)
+		for sx in [-1.0, 1.0]:
+			_deco_box(Vector3(0.08, ph, 0.08), Vector3(center.x + sx * (width * 0.46), ph * 0.5 + 0.11, center.z + front_sign * (depth * 0.42)), post_mat)
+
+
+func _add_rooftop_hvac(pos: Vector3) -> void:
+	var body := _mat(Color(0.62, 0.65, 0.68), 0.58, 0.45)
+	var dark := _mat(Color(0.22, 0.25, 0.28), 0.55, 0.55)
+	_deco_box(Vector3(1.5, 0.72, 1.15), pos + Vector3(0, 0.36, 0), body)
+	_deco_box(Vector3(0.75, 0.12, 0.75), pos + Vector3(0.28, 0.74, 0), dark)
+	_deco_box(Vector3(0.45, 0.42, 0.20), pos + Vector3(-0.45, 0.40, 0.58), dark)
+
+
+func _add_rooftop_skylight(pos: Vector3, size_xz: Vector2) -> void:
+	var frame := _mat(Color(0.24, 0.28, 0.34), 0.42, 0.65)
+	_deco_box(Vector3(size_xz.x + 0.24, 0.24, size_xz.y + 0.24), pos + Vector3(0, 0.12, 0), frame)
+	_deco_box(Vector3(size_xz.x, 0.10, size_xz.y), pos + Vector3(0, 0.25, 0), _tinted_window_mat())
+
+
+func _warm_window_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.95, 0.80, 0.52)
+	m.roughness = 0.14
+	m.metallic = 0.25
+	m.emission_enabled = true
+	m.emission = Color(0.98, 0.78, 0.42)
+	m.emission_energy_multiplier = 0.42
+	return m
+
+
+func _tinted_window_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.24, 0.36, 0.50)
+	m.roughness = 0.08
+	m.metallic = 0.65
+	return m
 
 
 func _spawn_glb(res_path: String, pos: Vector3, rot_deg: Vector3) -> Node3D:
