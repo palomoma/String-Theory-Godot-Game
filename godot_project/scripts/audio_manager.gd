@@ -7,6 +7,11 @@ var _ambient_gen: AudioStreamGenerator
 var _ambient_phase: float = 0.0
 var _ambient_phase2: float = 0.0
 var _sample_rate: float = 22050.0
+var _tuning_player: AudioStreamPlayer
+var _tuning_hz: float = 0.0
+var _tuning_pitch: float = 0.0
+var _tuning_phase: float = 0.0
+var _tuning_amp: float = 0.0
 
 
 func _ready() -> void:
@@ -17,6 +22,13 @@ func _ready() -> void:
 	_sfx_player.stream = _sfx_gen
 	add_child(_sfx_player)
 	_sfx_player.play()
+
+	var tuning_stream := AudioStreamGenerator.new()
+	tuning_stream.mix_rate = _sample_rate
+	tuning_stream.buffer_length = 0.075
+	_tuning_player = AudioStreamPlayer.new()
+	_tuning_player.stream = tuning_stream
+	add_child(_tuning_player)
 
 	_ambient_gen = AudioStreamGenerator.new()
 	_ambient_gen.mix_rate = _sample_rate
@@ -34,6 +46,9 @@ func _exit_tree() -> void:
 	if _ambient_player != null:
 		_ambient_player.stop()
 		_ambient_player.stream = null
+	if _tuning_player != null:
+		_tuning_player.stop()
+		_tuning_player.stream = null
 	_sfx_gen = null
 	_ambient_gen = null
 
@@ -42,7 +57,48 @@ func _process(_delta: float) -> void:
 	var vol := clampf(GameState.master_volume, 0.0, 1.0)
 	_sfx_player.volume_db = linear_to_db(maxf(vol, 0.0001))
 	_ambient_player.volume_db = linear_to_db(maxf(vol * 0.14, 0.0001))
+	if _tuning_player != null:
+		_tuning_player.volume_db = linear_to_db(maxf(vol, 0.0001))
 	_fill_ambient()
+	_fill_tuning_tone()
+
+
+func start_tuning_tone(freq: float) -> void:
+	if _tuning_player == null:
+		return
+	_tuning_hz = freq
+	_tuning_pitch = freq
+	_tuning_phase = 0.0
+	_tuning_amp = 0.0
+	_tuning_player.play()
+	_fill_tuning_tone()
+
+
+func update_tuning_tone(freq: float) -> void:
+	_tuning_hz = freq
+
+
+func stop_tuning_tone() -> void:
+	_tuning_hz = 0.0
+
+
+func _fill_tuning_tone() -> void:
+	if _tuning_player == null or not _tuning_player.playing:
+		return
+	var playback := _tuning_player.get_stream_playback() as AudioStreamGeneratorPlayback
+	if playback == null:
+		return
+	var frames := mini(playback.get_frames_available(), int(0.041 * _sample_rate))
+	for _i in range(frames):
+		_tuning_amp = lerpf(_tuning_amp, 0.17 if _tuning_hz > 0.0 else 0.0, 0.004)
+		if _tuning_hz > 0.0:
+			_tuning_pitch = lerpf(_tuning_pitch, _tuning_hz, 0.013)
+		_tuning_phase = fposmod(_tuning_phase + TAU * _tuning_pitch / _sample_rate, TAU)
+		var tone := sin(_tuning_phase) + 0.27 * sin(2.0 * _tuning_phase) + 0.08 * sin(3.0 * _tuning_phase)
+		var sample := tone * _tuning_amp
+		playback.push_frame(Vector2(sample, sample))
+	if _tuning_hz <= 0.0 and _tuning_amp < 0.0001:
+		_tuning_player.stop()
 
 
 func _fill_ambient() -> void:
@@ -79,8 +135,18 @@ func play_purchase() -> void:
 	_push_chord([329.63, 415.30, 493.88, 659.25], 0.36, 0.22)
 
 
-func play_guitar_pluck(freq: float = 246.94) -> void:
-	_push_chord([freq, freq * 1.498, freq * 2.0], 0.34, 0.24)
+func play_guitar_pluck(freq: float = 246.94, brightness: float = 0.52) -> void:
+	var playback := _sfx_player.get_stream_playback() as AudioStreamGeneratorPlayback
+	if playback == null:
+		return
+	var count := mini(int(0.34 * _sample_rate), playback.get_frames_available())
+	for i in range(count):
+		var phase := TAU * freq * float(i) / _sample_rate
+		var envelope := exp(-4.2 * float(i) / maxf(float(count), 1.0))
+		var attack := minf(1.0, float(i) / 40.0)
+		var wave := sin(phase) + brightness * (0.8 * sin(2.0 * phase) + 0.43 * sin(3.0 * phase))
+		var sample := wave * envelope * attack * 0.17
+		playback.push_frame(Vector2(sample, sample))
 
 
 func _push_tone(freq: float, dur: float, amp: float, noisy: bool) -> void:

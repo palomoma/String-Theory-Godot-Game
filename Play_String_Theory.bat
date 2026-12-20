@@ -3,11 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 set "PY_EXE=%~dp0.venv\Scripts\python.exe"
-if not exist "%PY_EXE%" (
-    echo [ERROR] Virtual environment not found at "%PY_EXE%".
-    pause
-    exit /b 1
-)
+if not exist "%PY_EXE%" set "PY_EXE=python"
 
 "%PY_EXE%" "%~dp0launch_game.py"
 set "EXIT_CODE=%ERRORLEVEL%"

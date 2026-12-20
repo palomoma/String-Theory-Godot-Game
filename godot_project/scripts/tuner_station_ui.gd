@@ -3,52 +3,93 @@ extends PanelContainer
 
 signal closed
 signal lesson_completed
+signal thermal_completed(mission_id: int, record: Dictionary)
 signal retune_requested(string_index: int, delta_cents: float)
 
 var _selected_idx: int = 0
 var _strings_data: Array = []
 var _all_in_tune: bool = false
 var _floating_bridge: bool = false
-var _peg_angles: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var _nut_clamped: bool = false
+var _has_bridge_fine: bool = false
+var _turn_ratio: float = 1.0
+var _peg_angles := PackedFloat32Array([0, 0, 0, 0, 0, 0])
+var _fine_angles := PackedFloat32Array([0, 0, 0, 0, 0, 0])
 
-# Guided lesson progression: 0=Pluck initial, 1=Predict, 2=Tune all 6
+# Guided lesson progression: 0=Pluck first string, 1=Observe scope & Predict, 2=Tune all 6
 var _lesson_step: int = 0
 var _prediction_answered: bool = false
-var _tuned_any_peg: bool = false
+var _prev_in_tune: Array[bool] = [false, false, false, false, false, false]
+var _scope_highlight_timer: float = 0.0
+var _active_highlight_timer: float = 0.0
 
 # 3D Workbench Viewport & Raycasted Interaction
 var _vpc: SubViewportContainer
 var _guitar_viewport: SubViewport
 var _guitar_cam: Camera3D
 var _guitar_root: Node3D
+var _guitar_orient: Node3D
 var _guitar_inst: Node3D
 var _peg_nodes: Array[Node3D] = []
 var _peg_posts: Array[Node3D] = []
+var _fine_nodes: Array[Node3D] = []
+var _string_nodes: Array[Node3D] = []
+var _string_saddles: Array[Node3D] = []
+var _string_nuts: Array[Node3D] = []
 var _bridge_pivot: Node3D = null
 var _target_bridge_tilt: float = 0.0
-var _string_nodes: Array[Node3D] = []
-var _string_base_x: Array[float] = []
+var _vibration_mesh: MeshInstance3D
+var _vibration: ImmediateMesh
 var _vibrate_timers: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
-var _view_mode: String = "headstock" # "full" or "headstock"
-var _cam_target_pos: Vector3 = Vector3(0.0, 0.86, 0.48)
-var _cam_target_look: Vector3 = Vector3(0.0, 0.84, 0.0)
-var _orbit_yaw: float = -12.0
-var _orbit_pitch: float = 4.0
-var _zoom_dist: float = 0.46
+# Sideways playing orientation & smooth preset framing
+const SIDEWAYS_ORIENT_DEG := Vector3(12.0, 14.0, 82.0)
+const VIEW_CONTROLS := "Click strings to pluck  ·  Right-drag to orbit  ·  Wheel to zoom"
+var _view_mode: String = "full"
+var _cam_look: Vector3
+var _cam_target_look: Vector3 = Vector3(-0.34, 0.0, 0.0)
+var _orbit_yaw: float = 0.0
+var _orbit_pitch: float = 0.0
+var _zoom_dist: float = 1.19
+var _head_look_local: Vector3 = Vector3(-0.78, 0.12, 0.0)
+var _bridge_look_local: Vector3 = Vector3(-0.14, 0.02, 0.0)
+var _full_look_local: Vector3 = Vector3(-0.46, 0.06, 0.0)
 
 var _dragging_peg: int = -1
+var _fine_tools: bool = false
+var _audible_string: int = -1
 var _orbiting: bool = false
-var _hover_label_text: String = ""
 var _osc_phase: float = 0.0
-var _active_highlight_timer: float = 0.0
+var _pulse_time: float = 0.0
+var _highlight_mat_amber: StandardMaterial3D
+var _highlight_mat_cyan: StandardMaterial3D
+var _orig_materials: Dictionary = {} # Node -> Array[Material]
 
 # UI Controls
+var _header_title: Label
+var _close_btn: Button
+var _thermal_lab: ThermalLabPanel
+var _thermal_mode: bool = false
+var _was_tuning: bool = false
+var _mission_stage := ""
+var _camera_buttons: Dictionary = {}
+var _right_scroll: ScrollContainer
+var _scope_refresh: float = 0.0
+var _guidance_key: String = ""
+var _has_vibration_surface: bool = false
+var _thermal_spec: Dictionary
+var _thermal_neck: Node3D
+var _thermal_bridge: Node3D
+var _shown_alloy := ""
+var _journey: Label
+var _pluck_button: Button
 var _coach_label: Label
+var _guide_toggle_btn: Button
 var _pred_box: PanelContainer
 var _pred_feedback: Label
 var _hover_lbl: Label
 var _string_btns: Array[Button] = []
+var _retune_buttons: Array[Button] = []
 var _note_lbl: Label
 var _freq_lbl: Label
 var _bridge_lbl: Label
@@ -65,13 +106,25 @@ func _ready() -> void:
 	anchor_right = 0.5
 	anchor_top = 0.5
 	anchor_bottom = 0.5
-	offset_left = -575
-	offset_right = 575
-	offset_top = -340
-	offset_bottom = 340
+	offset_left = -585
+	offset_right = 585
+	offset_top = -345
+	offset_bottom = 345
+
+	_highlight_mat_amber = StandardMaterial3D.new()
+	_highlight_mat_amber.albedo_color = Color(1.0, 0.82, 0.25)
+	_highlight_mat_amber.emission_enabled = true
+	_highlight_mat_amber.emission = Color(1.0, 0.72, 0.15)
+	_highlight_mat_amber.emission_energy_multiplier = 1.6
+
+	_highlight_mat_cyan = StandardMaterial3D.new()
+	_highlight_mat_cyan.albedo_color = Color(0.35, 0.90, 1.0)
+	_highlight_mat_cyan.emission_enabled = true
+	_highlight_mat_cyan.emission = Color(0.22, 0.78, 0.98)
+	_highlight_mat_cyan.emission_energy_multiplier = 1.4
 
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.08, 0.13, 0.97)
+	style.bg_color = AcademyTheme.PANEL
 	style.corner_radius_top_left = 12
 	style.corner_radius_top_right = 12
 	style.corner_radius_bottom_left = 12
@@ -80,7 +133,7 @@ func _ready() -> void:
 	style.border_width_bottom = 2
 	style.border_width_left = 2
 	style.border_width_right = 2
-	style.border_color = Color(0.32, 0.72, 0.96, 0.9)
+	style.border_color = AcademyTheme.GOLD
 	style.content_margin_left = 18
 	style.content_margin_right = 18
 	style.content_margin_top = 14
@@ -93,26 +146,45 @@ func _ready() -> void:
 
 	# Header bar
 	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 8)
 	main_v.add_child(hdr)
-	var title := Label.new()
-	title.text = "M2 WORKBENCH — PHYSICAL GUITAR TUNER & ACOUSTIC OSCILLOSCOPE"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 17)
-	title.add_theme_color_override("font_color", Color(0.96, 0.84, 0.44))
-	hdr.add_child(title)
+	_header_title = Label.new()
+	_header_title.text = "M2 · Physical Guitar Tuner"
+	_header_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_header_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_header_title.add_theme_font_size_override("font_size", 17)
+	_header_title.add_theme_color_override("font_color", Color(0.96, 0.84, 0.44))
+	hdr.add_child(_header_title)
 
-	var close_btn := Button.new()
-	close_btn.text = "Step Back [Esc]"
-	close_btn.pressed.connect(func() -> void:
+	_guide_toggle_btn = Button.new()
+	_guide_toggle_btn.text = "Guidance: ON" if GameState.show_hints else "Guidance: OFF"
+	_guide_toggle_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
+		GameState.show_hints = not GameState.show_hints
+		GameState.save_game()
+		GameState.state_changed.emit()
+		_refresh_guidance_ui()
+	)
+	hdr.add_child(_guide_toggle_btn)
+
+	_close_btn = Button.new()
+	_close_btn.text = "Step Back [Esc]"
+	_close_btn.pressed.connect(func() -> void:
+		AudioManager.play_click()
+		end_tuning_input()
 		closed.emit()
 	)
-	hdr.add_child(close_btn)
+	hdr.add_child(_close_btn)
 
-	# Guided Coach Banner (Legacy NEXT STEP bar)
+	_journey = Label.new()
+	_journey.add_theme_font_size_override("font_size", 12)
+	_journey.add_theme_color_override("font_color", AcademyTheme.CYAN)
+	main_v.add_child(_journey)
+
+	# Guided Coach Banner
 	var coach_bar := PanelContainer.new()
 	var cstyle := StyleBoxFlat.new()
-	cstyle.bg_color = Color(0.10, 0.16, 0.25, 0.95)
+	cstyle.bg_color = AcademyTheme.CARD
 	cstyle.corner_radius_top_left = 8
 	cstyle.corner_radius_top_right = 8
 	cstyle.corner_radius_bottom_left = 8
@@ -125,7 +197,11 @@ func _ready() -> void:
 	main_v.add_child(coach_bar)
 
 	_coach_label = Label.new()
+	# Reserve the same two lines through stage, pitch and guidance changes.
+	_coach_label.custom_minimum_size.y = 42
 	_coach_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_coach_label.max_lines_visible = 2
+	_coach_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_coach_label.add_theme_font_size_override("font_size", 13)
 	_coach_label.add_theme_color_override("font_color", Color(0.98, 0.88, 0.56))
 	coach_bar.add_child(_coach_label)
@@ -136,25 +212,30 @@ func _ready() -> void:
 	cols.add_theme_constant_override("separation", 14)
 	main_v.add_child(cols)
 
-	# LEFT COLUMN: Interactive 3D Guitar + Camera View Controls + Hover Prompt
+	# LEFT COLUMN: Wide horizontal 3D Guitar Viewport + 3 Preset Camera Views
 	var left_col := VBoxContainer.new()
-	left_col.custom_minimum_size = Vector2(365, 0)
+	left_col.custom_minimum_size.x = 596
 	left_col.add_theme_constant_override("separation", 6)
 	cols.add_child(left_col)
 
 	var cam_bar := HBoxContainer.new()
 	cam_bar.add_theme_constant_override("separation", 6)
 	left_col.add_child(cam_bar)
-	var b_full := Button.new()
-	b_full.text = "Full Guitar"
-	b_full.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b_full.pressed.connect(func() -> void: _set_camera_view("full"))
-	cam_bar.add_child(b_full)
-	var b_head := Button.new()
-	b_head.text = "Zoom Headstock"
-	b_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b_head.pressed.connect(func() -> void: _set_camera_view("headstock"))
-	cam_bar.add_child(b_head)
+	var view_group := ButtonGroup.new()
+	view_group.allow_unpress = true
+	for preset in [["Full Guitar", "full"], ["Headstock Close-Up", "headstock"], ["Bridge Close-Up", "bridge"]]:
+		var b := Button.new()
+		b.text = preset[0]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var mode := str(preset[1])
+		b.toggle_mode = true
+		b.button_group = view_group
+		_camera_buttons[mode] = b
+		b.pressed.connect(func() -> void:
+			AudioManager.play_click()
+			_set_camera_view(mode)
+		)
+		cam_bar.add_child(b)
 
 	_vpc = SubViewportContainer.new()
 	_vpc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -164,31 +245,41 @@ func _ready() -> void:
 
 	_guitar_viewport = SubViewport.new()
 	_guitar_viewport.own_world_3d = true
-	_guitar_viewport.physics_object_picking = true
 	_guitar_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	_vpc.add_child(_guitar_viewport)
 	_setup_guitar_viewport()
 
 	_hover_lbl = Label.new()
-	_hover_lbl.text = "Drag a 3D tuning peg to tune (Shift = fine) | Click a string to pluck | Right-drag to rotate | Scroll to zoom"
-	_hover_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hover_lbl.text = VIEW_CONTROLS
+	# Hover copy must not resize the render surface beneath the pointer.
+	_hover_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_hover_lbl.custom_minimum_size.y = 20
+	_vpc.mouse_exited.connect(func() -> void: _hover_lbl.text = VIEW_CONTROLS)
 	_hover_lbl.add_theme_font_size_override("font_size", 11)
 	_hover_lbl.add_theme_color_override("font_color", Color(0.75, 0.86, 0.96))
 	left_col.add_child(_hover_lbl)
 
 	# RIGHT COLUMN: Prediction + Tuner + Oscilloscope + Equation Card + Telemetry
-	var right_scroll := ScrollContainer.new()
-	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	right_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cols.add_child(right_scroll)
+	_right_scroll = ScrollContainer.new()
+	_right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_right_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cols.add_child(_right_scroll)
 
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 7)
-	right_scroll.add_child(right)
+	_right_scroll.add_child(right)
 
-	# Step 2 Interactive Prediction Card
+	_thermal_lab = ThermalLabPanel.new()
+	_thermal_lab.reading_updated.connect(_on_thermal_reading)
+	_thermal_lab.experiment_logged.connect(func(mission_id: int, record: Dictionary) -> void:
+		thermal_completed.emit(mission_id, record)
+		AudioManager.play_purchase()
+	)
+	right.add_child(_thermal_lab)
+
+	# Prediction Card
 	_pred_box = PanelContainer.new()
 	_pred_box.add_theme_stylebox_override("panel", cstyle)
 	right.add_child(_pred_box)
@@ -196,7 +287,7 @@ func _ready() -> void:
 	pv.add_theme_constant_override("separation", 5)
 	_pred_box.add_child(pv)
 	var pq := Label.new()
-	pq.text = "Prediction Check: Holding vibrating length L and linear density mu constant, what happens to pitch f when you tighten a peg (increase tension F)?"
+	pq.text = "Prediction Check: Holding length L and linear density mu constant, what happens to pitch f when you increase tension F?"
 	pq.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pq.add_theme_font_size_override("font_size", 12)
 	pv.add_child(pq)
@@ -217,7 +308,7 @@ func _ready() -> void:
 	# String Selector Row
 	var str_row := HBoxContainer.new()
 	str_row.add_theme_constant_override("separation", 5)
-	right.add_child(str_row)
+	left_col.add_child(str_row)
 	for i in range(6):
 		var idx := i
 		var sb := Button.new()
@@ -230,11 +321,11 @@ func _ready() -> void:
 	# Strobe / Needle Tuner
 	_note_lbl = Label.new()
 	_note_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_note_lbl.add_theme_font_size_override("font_size", 20)
+	_note_lbl.add_theme_font_size_override("font_size", 19)
 	right.add_child(_note_lbl)
 
 	_needle_bar = Control.new()
-	_needle_bar.custom_minimum_size = Vector2(460, 36)
+	_needle_bar.custom_minimum_size = Vector2(440, 34)
 	_needle_bar.draw.connect(_draw_tuner_bar)
 	right.add_child(_needle_bar)
 
@@ -246,11 +337,10 @@ func _ready() -> void:
 
 	# Live Acoustic Oscilloscope (Gold: actual f vs Cyan dashed: target f0)
 	_scope_ctrl = Control.new()
-	_scope_ctrl.custom_minimum_size = Vector2(460, 88)
+	_scope_ctrl.custom_minimum_size = Vector2(440, 88)
 	_scope_ctrl.draw.connect(_draw_oscilloscope)
 	right.add_child(_scope_ctrl)
 
-	# Mechanical Telemetry
 	_telemetry_lbl = Label.new()
 	_telemetry_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_telemetry_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -259,6 +349,7 @@ func _ready() -> void:
 	right.add_child(_telemetry_lbl)
 
 	_bridge_lbl = Label.new()
+	_bridge_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bridge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bridge_lbl.add_theme_font_size_override("font_size", 11)
 	_bridge_lbl.add_theme_color_override("font_color", Color(0.95, 0.78, 0.44))
@@ -267,8 +358,9 @@ func _ready() -> void:
 	# Accessibility & Pluck Controls (secondary to 3D dragging)
 	var acc_row := HBoxContainer.new()
 	acc_row.add_theme_constant_override("separation", 6)
-	right.add_child(acc_row)
+	left_col.add_child(acc_row)
 	var b_pluck := Button.new()
+	_pluck_button = b_pluck
 	b_pluck.text = "Pluck [Space]"
 	b_pluck.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b_pluck.pressed.connect(_pluck_current)
@@ -284,8 +376,8 @@ func _ready() -> void:
 		var dc: float = spec[1]
 		b.pressed.connect(func() -> void: _turn_peg(_selected_idx, dc))
 		acc_row.add_child(b)
+		_retune_buttons.append(b)
 
-	# LaTeX MathText Equation Card (unlocked after prediction / tuning starts)
 	_equation_card = EquationCard.new()
 	_equation_card.configure_ideal_string()
 	_equation_card.visible = false
@@ -293,6 +385,7 @@ func _ready() -> void:
 
 	_safeguard_lbl = Label.new()
 	_safeguard_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_safeguard_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_safeguard_lbl.add_theme_font_size_override("font_size", 11)
 	_safeguard_lbl.add_theme_color_override("font_color", Color(0.98, 0.72, 0.42))
 	right.add_child(_safeguard_lbl)
@@ -302,8 +395,10 @@ func _ready() -> void:
 	_complete_btn.custom_minimum_size = Vector2(0, 38)
 	_complete_btn.disabled = true
 	_complete_btn.pressed.connect(func() -> void:
-		AudioManager.play_purchase()
-		lesson_completed.emit()
+		if _all_in_tune:
+			AudioManager.play_purchase()
+			end_tuning_input()
+			lesson_completed.emit()
 	)
 	right.add_child(_complete_btn)
 
@@ -322,7 +417,7 @@ func _setup_guitar_viewport() -> void:
 	_guitar_viewport.add_child(env)
 
 	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-30, 32, 0)
+	light.rotation_degrees = Vector3(-28, 28, 0)
 	_guitar_viewport.add_child(light)
 
 	var rim := DirectionalLight3D.new()
@@ -331,69 +426,319 @@ func _setup_guitar_viewport() -> void:
 	_guitar_viewport.add_child(rim)
 
 	_guitar_cam = Camera3D.new()
-	_guitar_cam.fov = 44.0
+	_guitar_cam.fov = 40.0
 	_guitar_viewport.add_child(_guitar_cam)
 
 	_guitar_root = Node3D.new()
 	_guitar_viewport.add_child(_guitar_root)
-	_set_camera_view("headstock")
+
+	_guitar_orient = Node3D.new()
+	_guitar_root.add_child(_guitar_orient)
+
+	var vib_mat := StandardMaterial3D.new()
+	vib_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	vib_mat.albedo_color = Color(0.82, 0.90, 0.96)
+	_vibration = ImmediateMesh.new()
+	_vibration_mesh = MeshInstance3D.new()
+	_vibration_mesh.mesh = _vibration
+	_vibration_mesh.material_override = vib_mat
+	_guitar_orient.add_child(_vibration_mesh)
+
+
+func _compute_sideways_anchors() -> void:
+	if _guitar_inst == null:
+		return
+	var q_target := Quaternion.from_euler(Vector3(
+		deg_to_rad(SIDEWAYS_ORIENT_DEG.x),
+		deg_to_rad(SIDEWAYS_ORIENT_DEG.y),
+		deg_to_rad(SIDEWAYS_ORIENT_DEG.z)
+	))
+	var b_pos := Vector3(0.0, 0.175, 0.0)
+	if _bridge_pivot != null:
+		b_pos = _bridge_pivot.position
+	elif _string_saddles.size() >= 3 and _string_saddles[2] != null:
+		b_pos = _string_saddles[2].position
+
+	var h_pos := Vector3(0.0, 0.88, 0.0)
+	var hs := _guitar_inst.find_child("Headstock", true, false) as MeshInstance3D
+	if hs != null:
+		h_pos = hs.position + hs.get_aabb().get_center()
+	elif _peg_nodes.size() >= 3 and _peg_nodes[2] != null:
+		h_pos = _peg_nodes[2].position
+
+	_bridge_look_local = q_target * b_pos
+	_head_look_local = q_target * h_pos
+	_full_look_local = _bridge_look_local.lerp(_head_look_local, 0.46)
 
 
 func _set_camera_view(mode: String) -> void:
 	_view_mode = mode
-	if mode == "full":
-		_cam_target_look = Vector3(0.0, 0.52, 0.0)
-		_zoom_dist = 1.48
-	else:
-		_cam_target_look = Vector3(0.0, 0.86, 0.0)
-		_zoom_dist = 0.44
+	for preset in _camera_buttons:
+		_camera_buttons[preset].set_pressed_no_signal(preset == mode)
+	_orbit_yaw = 0.0
+	_orbit_pitch = 0.0
+	match mode:
+		"headstock":
+			_cam_target_look = _head_look_local
+			_zoom_dist = 0.40
+		"bridge":
+			_cam_target_look = _bridge_look_local
+			_zoom_dist = 0.36
+		_:
+			_cam_target_look = _full_look_local
+			_zoom_dist = 1.19
+	_update_camera_guides()
 
 
 func load_purchased_guitar(spec_or_path: Variant) -> void:
-	for c in _guitar_root.get_children():
-		c.queue_free()
+	end_tuning_input()
+	_thermal_lab.dismount()
+	_thermal_mode = false
+	_was_tuning = false
+	_mission_stage = ""
+	_right_scroll.scroll_vertical = 0
+	_hover_lbl.text = VIEW_CONTROLS
+	_guidance_key = ""
+	_scope_refresh = 0.0
+	_header_title.text = "M2 · Physical Guitar Tuner"
+	_close_btn.text = "Step Back [Esc]"
+	_complete_btn.visible = true
+	for c in _guitar_orient.get_children():
+		if c != _vibration_mesh:
+			_guitar_orient.remove_child(c)
+			c.queue_free()
 	_peg_nodes.clear()
 	_peg_posts.clear()
+	_fine_nodes.clear()
+	_string_nodes.clear()
+	_string_saddles.clear()
+	_string_nuts.clear()
+	_orig_materials.clear()
+	_strings_data.clear()
+	_all_in_tune = false
+	_thermal_neck = null
+	_thermal_bridge = null
 	_bridge_pivot = null
 	_target_bridge_tilt = 0.0
-	_string_nodes.clear()
-	_string_base_x.clear()
+	_peg_angles.fill(0.0)
+	_fine_angles.fill(0.0)
+	_vibrate_timers = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	_prev_in_tune = [false, false, false, false, false, false]
+	_selected_idx = 0
 	_lesson_step = 0
 	_prediction_answered = false
-	_tuned_any_peg = false
+	_scope_highlight_timer = 0.0
 	_pred_feedback.text = ""
 	_pred_box.visible = true
+	for b in _pred_box.find_children("*", "Button", true, false):
+		(b as Button).disabled = false
 	_equation_card.visible = false
-	_set_camera_view("full")
-	_update_coach_text()
+	_complete_btn.disabled = true
 
-	var glb_path := str(spec_or_path) if typeof(spec_or_path) == TYPE_STRING else str((spec_or_path as Dictionary).get("glb", "res://assets/models/guitar_lp.glb"))
+	var spec: Dictionary = spec_or_path if typeof(spec_or_path) == TYPE_DICTIONARY else {"glb": str(spec_or_path)}
+	var gear: Dictionary = spec.get("gear", {})
+	_has_bridge_fine = str(gear.get("bridge", "tom")) == "floyd"
+	_nut_clamped = _has_bridge_fine and str(gear.get("nut", "open_nut")) == "locking_nut" and bool(gear.get("nut_locked", true))
+	var tuners := GuitarCatalog.find_item(GuitarCatalog.TUNERS, str(gear.get("tuners", "standard_tuners")))
+	_turn_ratio = 14.0 / (18.0 if str(tuners.get("id", "")) == "locking_tuners" else 14.0)
+
+	var glb_path := str(spec.get("glb", "res://assets/models/guitar_lp.glb"))
 	var packed := load(glb_path) as PackedScene
 	if packed == null:
 		return
 	_guitar_inst = packed.instantiate() as Node3D
 	if _guitar_inst == null:
 		return
-	if typeof(spec_or_path) == TYPE_DICTIONARY:
-		GuitarCatalog.apply_visual_spec(_guitar_inst, spec_or_path as Dictionary)
-	_guitar_root.add_child(_guitar_inst)
+	GuitarCatalog.apply_visual_spec(_guitar_inst, spec)
+	_guitar_orient.add_child(_guitar_inst)
+
+	_guitar_orient.rotation_degrees = SIDEWAYS_ORIENT_DEG
+	_guitar_root.rotation_degrees = Vector3.ZERO
 
 	_bridge_pivot = _guitar_inst.find_child("BridgePivot", true, false) as Node3D
 
-	# Attach lightweight collision hitboxes directly onto each PegBtn_i and String_i!
 	for i in range(6):
 		var peg := _guitar_inst.find_child("PegBtn_%d" % i, true, false) as Node3D
+		if peg == null:
+			peg = _mount_acoustic_key(i)
 		_peg_nodes.append(peg)
 		if peg != null:
 			var side_sign := 1.0 if peg.position.x > 0.0 else -1.0
 			_attach_hitbox(peg, Vector3(0.036, 0.030, 0.030), "peg", i, Vector3(side_sign * 0.010, 0.0, 0.0))
+			_cache_original_materials(peg)
 		_peg_posts.append(_guitar_inst.find_child("PegPost_%d" % i, true, false) as Node3D)
+
+		var fine := _guitar_inst.find_child("FinePivot_%d" % i, true, false) as Node3D
+		_fine_nodes.append(fine)
+		if _has_bridge_fine and fine != null:
+			_attach_hitbox(fine, Vector3(0.014, 0.018, 0.018), "fine", i)
+			_cache_original_materials(fine)
 
 		var s_node := _guitar_inst.find_child("String_%d" % i, true, false) as Node3D
 		_string_nodes.append(s_node)
-		_string_base_x.append(s_node.position.x if s_node != null else 0.0)
 		if s_node != null:
-			_attach_hitbox(s_node, Vector3(0.011, 0.66, 0.020), "string", i)
+			_cache_original_materials(s_node)
+			_attach_hitbox(s_node, Vector3(0.008, 0.66, 0.017), "string", i)
+		var saddle := _guitar_inst.find_child("StringSaddle_%d" % i, true, false) as Node3D
+		var nut := _guitar_inst.find_child("StringNut_%d" % i, true, false) as Node3D
+		if saddle == null and s_node is MeshInstance3D:
+			var box: AABB = s_node.get_aabb()
+			saddle = _string_endpoint(s_node, box.position.y)
+			nut = _string_endpoint(s_node, box.end.y)
+		_string_saddles.append(saddle)
+		_string_nuts.append(nut)
+
+	_compute_sideways_anchors()
+	_set_camera_view("full")
+	if _guitar_cam != null:
+		_cam_look = _cam_target_look
+		_guitar_cam.position = _cam_look + Vector3(0.0, 0.02, _zoom_dist)
+		_guitar_cam.look_at(_cam_look)
+	_refresh_guidance_ui()
+
+
+func _mount_acoustic_key(index: int) -> Node3D:
+	var key := _guitar_inst.find_child("Peg_%d" % index, true, false) as MeshInstance3D
+	if key == null:
+		return null
+	var pivot := Node3D.new()
+	var center := key.to_global(key.get_aabb().get_center())
+	_guitar_inst.add_child(pivot)
+	pivot.global_position = center
+	key.reparent(pivot, true)
+	return pivot
+
+
+func _string_endpoint(wire: MeshInstance3D, local_y: float) -> Node3D:
+	var datum := Node3D.new()
+	wire.add_child(datum)
+	datum.position.y = local_y
+	return datum
+
+
+func open_thermal_lab(mission: Dictionary, spec: Dictionary, server_url: String) -> void:
+	load_purchased_guitar(spec)
+	_thermal_mode = true
+	_thermal_spec = spec.duplicate(true)
+	_shown_alloy = str(spec.get("gear", {}).get("str_mat", "nickel_steel"))
+	_header_title.text = "M%d · %s" % [mission["id"], mission["title"]]
+	_close_btn.text = "Leave bench [Esc]"
+	_pred_box.hide()
+	_complete_btn.hide()
+	_note_lbl.text = "Waiting for the guitar rig…"
+	_freq_lbl.text = ""
+	_bridge_lbl.text = ""
+	_telemetry_lbl.text = ""
+	_safeguard_lbl.text = ""
+	if _guitar_inst != null:
+		_thermal_neck = _guitar_inst.find_child("Neck", true, false) as Node3D
+		_thermal_bridge = _guitar_inst.find_child("Bridge", true, false) as Node3D
+		if _thermal_neck != null:
+			_cache_original_materials(_thermal_neck)
+			# Pick up the thermocouple area along the exposed neck edge, clear of string hitboxes.
+			var bounds := (_thermal_neck as MeshInstance3D).get_aabb() if _thermal_neck is MeshInstance3D else AABB(Vector3(-.024, -.15, -.01), Vector3(.048, .30, .02))
+			var edge := bounds.get_center() + Vector3(bounds.size.x * .6, 0, bounds.size.z * .55)
+			_attach_hitbox(_thermal_neck, Vector3(.016, bounds.size.y * .72, .035), "neck", 0, edge)
+		if _thermal_bridge != null:
+			_cache_original_materials(_thermal_bridge)
+			if int(mission["id"]) == 9:
+				var bridge_center := (_thermal_bridge as MeshInstance3D).get_aabb().get_center() if _thermal_bridge is MeshInstance3D else Vector3.ZERO
+				_attach_hitbox(_thermal_bridge, Vector3(.088, .038, .028), "bridge", 0, bridge_center + Vector3(0, -.012, .012))
+		var nut := _guitar_inst.find_child("Nut", true, false) as MeshInstance3D
+		if nut != null and int(mission["id"]) in [4, 6]:
+			_attach_hitbox(nut, Vector3(.05, .014, .023), "nut", 0, nut.get_aabb().get_center() + Vector3(0, 0, .011))
+	_thermal_lab.mount(int(mission["id"]), spec.get("gear", {}), server_url)
+	_refresh_guidance_ui()
+
+
+func close_session() -> void:
+	end_tuning_input()
+	if _thermal_mode:
+		_thermal_lab.dismount()
+		_thermal_mode = false
+
+
+func _on_thermal_reading(data: Dictionary) -> void:
+	_nut_clamped = bool(data["nut_clamped"])
+	_has_bridge_fine = bool(data["fine_tuners"])
+	var id := str(data["alloy_id"])
+	if int(data["mission"]) == 8 and str(data["stage"]) == "prepare" and not str(data["part"]).is_empty():
+		id = str(data["part"])
+	if id != _shown_alloy and _guitar_inst != null:
+		_shown_alloy = id
+		_guidance_key = ""
+		var gear: Dictionary = _thermal_spec["gear"]
+		gear["str_mat"] = id
+		GuitarCatalog.apply_visual_spec(_guitar_inst, _thermal_spec)
+		for node in _string_nodes:
+			if node != null:
+				_cache_original_materials(node)
+	var stage := str(data["stage"])
+	if stage != _mission_stage:
+		_mission_stage = stage
+		_right_scroll.scroll_vertical = 0
+	var can_tune := bool(data["can_tune"])
+	if _was_tuning and not can_tune:
+		end_tuning_input()
+	_was_tuning = can_tune
+	apply_server_state(data)
+	_suggest_thermal_string()
+
+
+func _cache_original_materials(node: Node) -> void:
+	for mi in _find_meshes(node):
+		var arr: Array[Material] = []
+		if mi.mesh != null:
+			for s in range(mi.mesh.get_surface_count()):
+				arr.append(mi.get_surface_override_material(s))
+		_orig_materials[mi] = arr
+
+
+func _find_meshes(node: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	if node is MeshInstance3D:
+		out.append(node as MeshInstance3D)
+	for c in node.get_children():
+		out.append_array(_find_meshes(c))
+	return out
+
+
+func _set_node_highlight(node: Node3D, mat: Material) -> void:
+	if node == null:
+		return
+	for mi in _find_meshes(node):
+		if mi.mesh == null:
+			continue
+		if mat != null:
+			for s in range(mi.mesh.get_surface_count()):
+				mi.set_surface_override_material(s, mat)
+		elif _orig_materials.has(mi):
+			var arr: Array = _orig_materials[mi]
+			for s in range(mini(arr.size(), mi.mesh.get_surface_count())):
+				mi.set_surface_override_material(s, arr[s])
+
+
+func end_tuning_input() -> void:
+	var released_peg := _dragging_peg >= 0
+	_dragging_peg = -1
+	_orbiting = false
+	_audible_string = -1
+	AudioManager.stop_tuning_tone()
+	if released_peg and _thermal_mode:
+		_suggest_thermal_string()
+
+
+func _suggest_thermal_string() -> void:
+	if not GameState.show_hints or not _thermal_lab.reading.get("can_tune", false):
+		return
+	if _dragging_peg >= 0 or _strings_data.size() != 6 or not _strings_data[_selected_idx]["in_tune"]:
+		return
+	for offset in range(1, 6):
+		var index := (_selected_idx + offset) % 6
+		if not _strings_data[index]["in_tune"]:
+			_selected_idx = index
+			_refresh_view()
+			return
 
 
 func _attach_hitbox(parent_node: Node3D, box_size: Vector3, kind: String, idx: int, local_offset: Vector3 = Vector3.ZERO) -> void:
@@ -413,35 +758,65 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 
-	# Smooth camera framing & guitar orbit
-	if _guitar_root != null:
-		_guitar_root.rotation_degrees.y = lerpf(_guitar_root.rotation_degrees.y, _orbit_yaw, clampf(14.0 * delta, 0.0, 1.0))
-		_guitar_root.rotation_degrees.x = lerpf(_guitar_root.rotation_degrees.x, _orbit_pitch, clampf(14.0 * delta, 0.0, 1.0))
-	if _guitar_cam != null:
-		var target_pos := _cam_target_look + Vector3(0.0, 0.02, _zoom_dist)
-		_guitar_cam.position = _guitar_cam.position.lerp(target_pos, clampf(10.0 * delta, 0.0, 1.0))
-		_guitar_cam.look_at(_cam_target_look)
+	_pulse_time += delta * 4.5
+
+	# Steady framing during peg drag; smooth orbit/preset transition otherwise
+	if _dragging_peg < 0:
+		if _guitar_root != null:
+			_guitar_root.rotation_degrees.y = lerpf(_guitar_root.rotation_degrees.y, _orbit_yaw, clampf(12.0 * delta, 0.0, 1.0))
+			_guitar_root.rotation_degrees.x = lerpf(_guitar_root.rotation_degrees.x, _orbit_pitch, clampf(12.0 * delta, 0.0, 1.0))
+		if _guitar_cam != null:
+			var weight := 1.0 - exp(-12.0 * delta)
+			_cam_look = _cam_look.lerp(_cam_target_look, weight)
+			var target_pos := _cam_target_look + Vector3(0.0, 0.02, _zoom_dist)
+			_guitar_cam.position = _guitar_cam.position.lerp(target_pos, weight)
+			_guitar_cam.look_at(_cam_look)
+
 	if _bridge_pivot != null:
 		_bridge_pivot.rotation.x = lerpf(_bridge_pivot.rotation.x, _target_bridge_tilt, clampf(8.0 * delta, 0.0, 1.0))
 
-	# Visible 3D string vibration!
-	for i in range(mini(_string_nodes.size(), 6)):
-		if _vibrate_timers[i] > 0.0:
-			_vibrate_timers[i] = maxf(0.0, _vibrate_timers[i] - delta)
-			var sn := _string_nodes[i]
-			if sn != null:
-				var amp := 0.0028 * (_vibrate_timers[i] / 1.1)
-				sn.position.x = _string_base_x[i] + sin(Time.get_ticks_msec() * 0.085 + i) * amp
-		elif i < _string_nodes.size() and _string_nodes[i] != null:
-			_string_nodes[i].position.x = _string_base_x[i]
+	# Draw standing wave along plucked 3D string between saddle & nut datums
+	if _has_vibration_surface:
+		_vibration.clear_surfaces()
+	_has_vibration_surface = false
+	var vibrating := false
+	for i in range(_string_nodes.size()):
+		var wire := _string_nodes[i] as MeshInstance3D
+		if wire == null or i >= _string_saddles.size() or _string_saddles[i] == null or _string_nuts[i] == null:
+			continue
+		_vibrate_timers[i] = maxf(0.0, _vibrate_timers[i] - delta)
+		wire.visible = _vibrate_timers[i] <= 0.0
+		if wire.visible:
+			continue
+		if not vibrating:
+			_vibration.surface_begin(Mesh.PRIMITIVE_LINES)
+			vibrating = true
+		var a := _guitar_orient.to_local(_string_saddles[i].global_position)
+		var b := _guitar_orient.to_local(_string_nuts[i].global_position)
+		var offset := Vector3.RIGHT * sin(Time.get_ticks_msec() * 0.055 + i) * 0.0028 * (_vibrate_timers[i] / 1.1)
+		var prev := a
+		for pt in range(1, 21):
+			var u := float(pt) / 20.0
+			var nxt := a.lerp(b, u) + offset * sin(PI * u)
+			_vibration.surface_add_vertex(prev)
+			_vibration.surface_add_vertex(nxt)
+			prev = nxt
+	if vibrating:
+		_vibration.surface_end()
+		_has_vibration_surface = true
 
+	if _scope_highlight_timer > 0.0:
+		_scope_highlight_timer = maxf(0.0, _scope_highlight_timer - delta)
 	if _active_highlight_timer > 0.0:
 		_active_highlight_timer -= delta
 		if _active_highlight_timer <= 0.0 and _selected_idx < _strings_data.size():
 			_refresh_equation_card()
 
 	_osc_phase += delta * 2.5
-	_scope_ctrl.queue_redraw()
+	_scope_refresh += delta
+	if _scope_refresh >= 1.0 / 30.0:
+		_scope_refresh = fmod(_scope_refresh, 1.0 / 30.0)
+		_scope_ctrl.queue_redraw()
 
 
 func _on_viewport_gui_input(event: InputEvent) -> void:
@@ -452,61 +827,80 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 				_turn_peg(_selected_idx, 1.5 if not Input.is_key_pressed(KEY_SHIFT) else 0.35)
 			else:
 				_zoom_dist = clampf(_zoom_dist - 0.08, 0.28, 1.85)
+			_vpc.accept_event()
 			return
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
 			if Input.is_key_pressed(KEY_CTRL):
 				_turn_peg(_selected_idx, -1.5 if not Input.is_key_pressed(KEY_SHIFT) else -0.35)
 			else:
 				_zoom_dist = clampf(_zoom_dist + 0.08, 0.28, 1.85)
+			_vpc.accept_event()
 			return
 
 		if mb.button_index == MOUSE_BUTTON_RIGHT:
-			_orbiting = mb.pressed
+			if _dragging_peg < 0:
+				_orbiting = mb.pressed
 			return
 
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				var hit := _raycast_guitar(mb.position)
-				if not hit.is_empty():
-					var kind := str(hit["kind"])
-					var idx := int(hit["idx"])
-					if kind == "peg":
-						_selected_idx = idx
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and not _orbiting:
+			_vpc.accept_event()
+			var hit := _raycast_guitar(mb.position)
+			if not hit.is_empty():
+				var kind := str(hit["kind"])
+				var idx := int(hit["idx"])
+				if _thermal_mode and kind in ["neck", "bridge", "nut"]:
+					_thermal_lab.touch(kind)
+					return
+				if kind in ["peg", "fine"]:
+					if _thermal_mode and not bool(_thermal_lab.reading.get("can_tune", false)):
+						return
+					_selected_idx = idx
+					_fine_tools = (kind == "fine")
+					if _nut_clamped and not _fine_tools:
+						_safeguard_lbl.text = "Locking nut clamped! Click 'Bridge Close-Up' and drag the highlighted Floyd fine tuners." if _has_bridge_fine else "Nut clamped! Unclamp the nut at the Apartment Workbench before tuning headstock pegs."
+						_refresh_guidance_ui()
+					elif idx < _strings_data.size():
 						_dragging_peg = idx
-						_refresh_view()
-						return
-					elif kind == "string":
-						_select_string(idx)
-						return
-				_orbiting = true
-			else:
-				if _dragging_peg >= 0:
-					_pluck_current()
-				_dragging_peg = -1
-				_orbiting = false
+						_audible_string = idx
+						AudioManager.start_tuning_tone(float(_strings_data[idx]["freq"]))
+						_vibrate_timers[idx] = 0.85
+					_refresh_view()
+					return
+				elif kind == "string":
+					_select_string(idx)
+					return
 
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
 		if _dragging_peg >= 0:
-			var fine := 0.20 if Input.is_key_pressed(KEY_SHIFT) else 1.0
-			var delta_c := clampf((mm.relative.x - mm.relative.y) * 0.22 * fine, -4.0, 4.0)
+			var fine := 0.22 if Input.is_key_pressed(KEY_SHIFT) else 1.0
+			var pixels := mm.relative.x - mm.relative.y
+			# Apply mouse travel, including large events on low frame rates. Python still clamps the pitch.
+			var delta_c := clampf(pixels * (0.28 if _fine_tools else 0.55 * _turn_ratio) * fine, -60.0, 60.0)
 			if absf(delta_c) > 0.01:
 				_turn_peg(_dragging_peg, delta_c)
 			return
 		if _orbiting:
-			_orbit_yaw = clampf(_orbit_yaw + mm.relative.x * 0.45, -75.0, 75.0)
-			_orbit_pitch = clampf(_orbit_pitch + mm.relative.y * 0.35, -35.0, 35.0)
+			_orbit_yaw = clampf(_orbit_yaw + mm.relative.x * 0.40, -60.0, 60.0)
+			_orbit_pitch = clampf(_orbit_pitch + mm.relative.y * 0.30, -35.0, 35.0)
 			return
 		var hover := _raycast_guitar(mm.position)
 		if not hover.is_empty():
 			var h_idx := int(hover["idx"])
 			var n := str(_strings_data[h_idx]["note"]) if h_idx < _strings_data.size() else ""
-			if hover["kind"] == "peg":
-				_hover_lbl.text = "Peg %s: Click & drag to turn (Shift = fine) | Scroll to zoom" % n
+			if hover["kind"] in ["peg", "fine"]:
+				var part_name := "Floyd fine tuner" if hover["kind"] == "fine" else "tuning peg"
+				_hover_lbl.text = "%s %s: Click & drag right/up to tighten (Shift = fine)" % [n, part_name]
+			elif hover["kind"] in ["neck", "bridge", "nut"]:
+				_hover_lbl.text = {
+					"neck": "Touch the neck probe to record neck temperature",
+					"bridge": "Fit the selected passive saddle at the bridge",
+					"nut": "Release the locking nut for headstock tuning",
+				}[hover["kind"]]
 			else:
-				_hover_lbl.text = "String %s: Click to pluck & observe vibration" % n
+				_hover_lbl.text = "String %s: Click to pluck & measure frequency" % n
 		else:
-			_hover_lbl.text = "Drag a 3D tuning peg to tune | Click a string to pluck | Drag body to rotate | Scroll to zoom"
+			_hover_lbl.text = VIEW_CONTROLS
 
 
 func _raycast_guitar(vp_mouse: Vector2) -> Dictionary:
@@ -520,7 +914,7 @@ func _raycast_guitar(vp_mouse: Vector2) -> Dictionary:
 		vp_mouse.y * (_guitar_viewport.size.y / sz.y)
 	)
 	var from := _guitar_cam.project_ray_origin(scaled)
-	var to := from + _guitar_cam.project_ray_normal(scaled) * 5.0
+	var to := from + _guitar_cam.project_ray_normal(scaled) * 6.0
 	var space := _guitar_viewport.find_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(from, to)
 	var res := space.intersect_ray(q)
@@ -528,8 +922,31 @@ func _raycast_guitar(vp_mouse: Vector2) -> Dictionary:
 		return {}
 	var col: Object = res.get("collider")
 	if col != null and col.has_meta("tuner_kind"):
-		return {"kind": col.get_meta("tuner_kind"), "idx": col.get_meta("tuner_idx")}
+		var kind := str(col.get_meta("tuner_kind"))
+		var index := int(col.get_meta("tuner_idx"))
+		if kind == "string":
+			index = _nearest_projected_string(scaled, index)
+		return {"kind": kind, "idx": index}
 	return {}
+
+
+func _nearest_projected_string(cursor: Vector2, fallback: int) -> int:
+	# At a shallow viewing angle the physical hitboxes overlap. Choose the closest
+	# projected speaking length after the ray confirms we hit the string bank.
+	var nearest := fallback
+	var distance := INF
+	for i in range(_string_saddles.size()):
+		var saddle := _string_saddles[i]
+		var nut := _string_nuts[i]
+		if saddle == null or nut == null:
+			continue
+		var start := _guitar_cam.unproject_position(saddle.global_position)
+		var finish := _guitar_cam.unproject_position(nut.global_position)
+		var test := cursor.distance_squared_to(Geometry2D.get_closest_point_to_segment(cursor, start, finish))
+		if test < distance:
+			distance = test
+			nearest = i
+	return nearest
 
 
 func apply_server_state(data: Dictionary) -> void:
@@ -537,15 +954,34 @@ func apply_server_state(data: Dictionary) -> void:
 		_strings_data = data["strings"]
 	_all_in_tune = bool(data.get("all_in_tune", false))
 	_floating_bridge = bool(data.get("floating_bridge", false))
-	if _floating_bridge and not _strings_data.is_empty():
+	if _thermal_mode and data.has("bridge_float_m"):
+		_target_bridge_tilt = clampf(float(data["bridge_float_m"]) * 75.0, -.14, .14)
+	elif _floating_bridge and not _strings_data.is_empty():
 		var sum_c := 0.0
 		for row in _strings_data:
 			sum_c += float((row as Dictionary).get("cents", 0.0))
-		var avg_c := sum_c / float(_strings_data.size())
-		_target_bridge_tilt = clampf(avg_c * 0.0012, -0.14, 0.14)
+		_target_bridge_tilt = clampf((sum_c / float(_strings_data.size())) * 0.0012, -0.14, 0.14)
 	else:
 		_target_bridge_tilt = 0.0
+
+	if _audible_string >= 0 and _audible_string < _strings_data.size():
+		AudioManager.update_tuning_tone(float(_strings_data[_audible_string]["freq"]))
+
 	_safeguard_lbl.text = str(data.get("safeguard_note", ""))
+
+	# Suggest next out-of-tune string automatically once selected string enters +-3 cents
+	if _lesson_step >= 2 and _selected_idx < _strings_data.size():
+		var now_ok := bool(_strings_data[_selected_idx].get("in_tune", false))
+		if now_ok and not _prev_in_tune[_selected_idx]:
+			AudioManager.play_click()
+			if not _all_in_tune:
+				for j in range(6):
+					if j < _strings_data.size() and not bool(_strings_data[j].get("in_tune", false)):
+						_selected_idx = j
+						break
+		for k in range(mini(6, _strings_data.size())):
+			_prev_in_tune[k] = bool(_strings_data[k].get("in_tune", false))
+
 	_refresh_view()
 
 
@@ -557,15 +993,16 @@ func _on_prediction_choice(correct: bool) -> void:
 	AudioManager.play_click()
 	_prediction_answered = true
 	if correct:
-		_pred_feedback.text = "Correct! Tightening increases tension F, so f = (1/2L) * sqrt(F/mu) increases. Now zoom to the headstock and tune all 6 strings!"
+		_pred_feedback.text = "Correct! Tightening increases tension F, so f = (1/2L) * sqrt(F/mu) increases. Adjust the highlighted hardware!"
 		_pred_feedback.add_theme_color_override("font_color", Color(0.45, 0.94, 0.62))
 	else:
-		_pred_feedback.text = "Not quite—tightening raises tension F, which pulls the wave speed sqrt(F/mu) up and raises pitch f! Try turning a peg to observe it."
+		_pred_feedback.text = "Tightening raises tension F, pulling wave speed sqrt(F/mu) higher so pitch f rises! Watch the waveform as you tune."
 		_pred_feedback.add_theme_color_override("font_color", Color(0.98, 0.78, 0.42))
+	for b in _pred_box.find_children("*", "Button", true, false):
+		(b as Button).disabled = true
 	_lesson_step = maxi(_lesson_step, 2)
 	_equation_card.visible = true
-	_set_camera_view("headstock")
-	_update_coach_text()
+	_refresh_guidance_ui()
 
 
 func _select_string(idx: int) -> void:
@@ -579,44 +1016,236 @@ func _pluck_current() -> void:
 		return
 	var s: Dictionary = _strings_data[_selected_idx]
 	_vibrate_timers[_selected_idx] = 1.1
-	AudioManager.play_guitar_pluck(float(s.get("freq", 220.0)))
+	AudioManager.play_guitar_pluck(float(s.get("freq", 220.0)), 0.56)
+	if _thermal_mode:
+		_thermal_lab.pluck(_selected_idx)
+		_scope_highlight_timer = 1.2
+		return
 	if _lesson_step == 0:
 		_lesson_step = 1
-		_update_coach_text()
+		_scope_highlight_timer = 2.6
+		_refresh_guidance_ui()
 
 
 func _pluck_reference() -> void:
 	if _selected_idx >= _strings_data.size():
 		return
 	var s: Dictionary = _strings_data[_selected_idx]
-	AudioManager.play_guitar_pluck(float(s.get("f0", 220.0)))
+	AudioManager.play_guitar_pluck(float(s.get("f0", 220.0)), 0.56)
 
 
 func _turn_peg(idx: int, delta_cents: float) -> void:
+	if _thermal_mode and not _thermal_lab.reading.get("can_tune", false):
+		return
 	_selected_idx = clampi(idx, 0, 5)
+	if _selected_idx < _strings_data.size():
+		var c_now := float(_strings_data[_selected_idx].get("cents", 0.0))
+		if (c_now >= 499.99 and delta_cents > 0.0) or (c_now <= -499.99 and delta_cents < 0.0):
+			return
+	var use_fine := _fine_tools if _dragging_peg >= 0 else (_nut_clamped and _has_bridge_fine)
+	if _nut_clamped and not use_fine:
+		_safeguard_lbl.text = "Locking nut clamped! Switch to Bridge Close-Up and use Floyd fine tuners."
+		return
+
 	var step_rad := delta_cents * 0.05
-	_peg_angles[_selected_idx] += step_rad
-	if _selected_idx < _peg_nodes.size() and _peg_nodes[_selected_idx] != null:
+	if use_fine and _selected_idx < _fine_nodes.size() and _fine_nodes[_selected_idx] != null:
+		_fine_angles[_selected_idx] += step_rad
+		_fine_nodes[_selected_idx].rotate_object_local(Vector3.BACK, step_rad)
+	elif _selected_idx < _peg_nodes.size() and _peg_nodes[_selected_idx] != null:
+		_peg_angles[_selected_idx] += step_rad
 		_peg_nodes[_selected_idx].rotate_object_local(Vector3.RIGHT, step_rad)
-	if _selected_idx < _peg_posts.size() and _peg_posts[_selected_idx] != null:
-		_peg_posts[_selected_idx].rotate_object_local(Vector3.UP, step_rad * 0.12)
-	_tuned_any_peg = true
+		if _selected_idx < _peg_posts.size() and _peg_posts[_selected_idx] != null:
+			_peg_posts[_selected_idx].rotate_object_local(Vector3.UP, step_rad * 0.12)
+
+	if _dragging_peg >= 0:
+		_vibrate_timers[_selected_idx] = 0.72
 	_active_highlight_timer = 1.2
 	if not _equation_card.visible and _prediction_answered:
 		_equation_card.visible = true
-	_update_coach_text()
-	retune_requested.emit(_selected_idx, delta_cents)
+	_refresh_guidance_ui()
+	if _thermal_mode:
+		_thermal_lab.retune(_selected_idx, delta_cents)
+	else:
+		retune_requested.emit(_selected_idx, delta_cents)
+
+
+func _refresh_guidance_ui() -> void:
+	if _guide_toggle_btn != null:
+		_guide_toggle_btn.text = "Guidance: ON" if GameState.show_hints else "Guidance: OFF"
+
+	var reading: Dictionary = _thermal_lab.reading if _thermal_mode else {}
+	_update_action_guides(reading)
+	_update_camera_guides()
+	var key := str([GameState.show_hints, _selected_idx, _lesson_step, _prediction_answered,
+		_all_in_tune, _nut_clamped, reading.get("stage", ""), reading.get("samples", []),
+		reading.get("probe_taken", false), reading.get("mission", 0)])
+	var update_meshes := key != _guidance_key
+	_guidance_key = key
+	if update_meshes:
+		for i in range(6):
+			if i < _string_nodes.size():
+				_set_node_highlight(_string_nodes[i], null)
+			if i < _peg_nodes.size():
+				_set_node_highlight(_peg_nodes[i], null)
+			if i < _fine_nodes.size():
+				_set_node_highlight(_fine_nodes[i], null)
+		_set_node_highlight(_thermal_neck, null)
+		_set_node_highlight(_thermal_bridge, null)
+
+	if _thermal_mode:
+		_refresh_thermal_guidance(update_meshes)
+		return
+
+	if not GameState.show_hints:
+		_coach_label.text = "Guidance hidden (click 'Guidance: OFF' to re-enable). Click strings to pluck; drag pegs or fine tuners to tune."
+		return
+
+	if _all_in_tune:
+		_coach_label.text = "STEP 4: All 6 strings are tuned within +-3.0 cents! Click 'All 6 Strings In Tune — Complete Lesson!' below."
+		return
+
+	if _lesson_step == 0:
+		_coach_label.text = "STEP 1: Click the highlighted E4 string on the guitar (or press Space) to pluck it and hear its pitch."
+		if _selected_idx < _string_nodes.size():
+			if update_meshes:
+				_set_node_highlight(_string_nodes[_selected_idx], _highlight_mat_cyan)
+		return
+
+	if not _prediction_answered:
+		_coach_label.text = "STEP 2: Compare the gold measured wave with the cyan target wave on the oscilloscope, then answer the Prediction Check below."
+		if _selected_idx < _string_nodes.size():
+			if update_meshes:
+				_set_node_highlight(_string_nodes[_selected_idx], _highlight_mat_cyan)
+		return
+
+	# Step 3: Highlight active string & matching peg (or Floyd fine tuner) + exact drag direction
+	if _selected_idx < _strings_data.size():
+		var s: Dictionary = _strings_data[_selected_idx]
+		var note := str(s.get("note", "E4"))
+		var cents := float(s.get("cents", 0.0))
+		var use_fine := _nut_clamped and _has_bridge_fine
+		var hw_name := "%s Floyd fine tuner" % note if use_fine else "%s tuning peg" % note
+		if absf(cents) <= 3.0:
+			_coach_label.text = "STEP 3: %s is IN TUNE! Select any remaining flat/sharp string to continue." % note
+		elif cents < 0.0:
+			_coach_label.text = "STEP 3: %s is FLAT (%.1f¢). Drag the highlighted %s RIGHT or UP to tighten F and raise pitch." % [note, cents, hw_name]
+		else:
+			_coach_label.text = "STEP 3: %s is SHARP (+%.1f¢). Drag the highlighted %s LEFT or DOWN to loosen F and lower pitch." % [note, cents, hw_name]
+
+		if update_meshes:
+			_set_node_highlight(_string_nodes[_selected_idx], _highlight_mat_cyan)
+		if use_fine and _selected_idx < _fine_nodes.size():
+			if update_meshes:
+				_set_node_highlight(_fine_nodes[_selected_idx], _highlight_mat_amber)
+		elif not _nut_clamped and _selected_idx < _peg_nodes.size():
+			if update_meshes:
+				_set_node_highlight(_peg_nodes[_selected_idx], _highlight_mat_amber)
+
+
+func _update_action_guides(reading: Dictionary) -> void:
+	var stage := str(reading.get("stage", ""))
+	var tunable := not _strings_data.is_empty() and (not _thermal_mode or bool(reading.get("can_tune", false)))
+	for button in _retune_buttons:
+		button.disabled = not tunable or (_nut_clamped and not _has_bridge_fine)
+	var samples: Array = reading.get("samples", [])
+	var needs_sample := (not _thermal_mode and _lesson_step == 0) or (stage == "inspect" and samples.is_empty())
+	AcademyTheme.guide(_pluck_button, needs_sample and not _strings_data.is_empty())
+	AcademyTheme.guide(_complete_btn, not _thermal_mode and _all_in_tune)
+	AcademyTheme.guide(_close_btn, stage == "complete")
+	for i in range(_string_btns.size()):
+		var awaiting_sample: bool = stage == "review" and i in reading.get("requested_samples", []) and i not in samples
+		AcademyTheme.guide(_string_btns[i], awaiting_sample or (needs_sample and i == _selected_idx and not _strings_data.is_empty()))
+	for node in _pred_box.find_children("*", "Button", true, false):
+		AcademyTheme.guide(node as Button, not _thermal_mode and _lesson_step > 0 and not _prediction_answered)
+	if _thermal_mode:
+		_journey.text = {
+			"inspect": "1 / 4   Record a baseline",
+			"running": "2 / 4   Run the exposure",
+			"prepare": "2 / 4   Set up the comparison",
+			"revise": "2 / 4   Revise the saddle",
+			"tune": "2 / 4   Retune at temperature",
+			"failed": "2 / 4   Retry the sound check",
+			"review": "3 / 4   Sample and explain",
+			"complete": "4 / 4   Notebook entry saved",
+		}.get(stage, "Connecting to the guitar rig…")
+		_thermal_lab.refresh_action_guides()
+	else:
+		_journey.text = ["1 / 4   Pluck a string", "2 / 4   Predict the pitch", "3 / 4   Tune the guitar", "4 / 4   Lesson complete"][3 if _all_in_tune else mini(2, _lesson_step)]
+
+
+func _update_camera_guides() -> void:
+	var ready_to_tune := _was_tuning if _thermal_mode else _prediction_answered and not _all_in_tune
+	var suggested := "bridge" if _nut_clamped and _has_bridge_fine else "headstock"
+	for mode in _camera_buttons:
+		AcademyTheme.guide(_camera_buttons[mode], ready_to_tune and mode == suggested and mode != _view_mode)
+
+
+func _refresh_thermal_guidance(update_meshes: bool) -> void:
+	var data := _thermal_lab.reading
+	var stage := str(data.get("stage", ""))
+	if not GameState.show_hints or stage == "":
+		_coach_label.text = "Guitar thermal workbench"
+		return
+	match stage:
+		"inspect":
+			var ready := bool(data["can_start"])
+			_coach_label.text = "Baseline saved. Use the glowing exposure button when ready." if ready else "Pluck the glowing E4 string on the guitar to record your baseline."
+			if not ready and update_meshes and not _string_nodes.is_empty():
+				_set_node_highlight(_string_nodes[0], _highlight_mat_cyan)
+		"review":
+			if data["can_answer"]:
+				_coach_label.text = "Measurements recorded. Choose the explanation that matches your results."
+			else:
+				var samples: Array = data["samples"]
+				var missing: Array = Array(data["requested_samples"]).filter(func(i: int) -> bool: return i not in samples)
+				if not missing.is_empty():
+					_coach_label.text = "Pluck the glowing strings to record their frequencies for the review."
+				else:
+					_coach_label.text = "Touch the glowing neck to record its temperature."
+			for index: int in data["requested_samples"]:
+				if index < _string_nodes.size() and index not in data["samples"]:
+					if update_meshes:
+						_set_node_highlight(_string_nodes[index], _highlight_mat_cyan)
+			if data["probe_required"] and not data["probe_taken"]:
+				if update_meshes:
+					_set_node_highlight(_thermal_neck, _highlight_mat_amber)
+		"tune", "running":
+			_coach_label.text = "Pluck a string to listen while the guitar responds. Watch string and neck temperatures."
+			if bool(data["can_tune"]):
+				if _nut_clamped and not _has_bridge_fine:
+					_coach_label.text = "Release the locking nut before turning the headstock pegs."
+				else:
+					var view := "Bridge Close-Up" if _nut_clamped and _has_bridge_fine else "Headstock Close-Up"
+					_coach_label.text = "Use %s to find the glowing tuner. Drag right or up to raise pitch. Aim for ±4¢ on each string." % view
+				if _selected_idx < _peg_nodes.size():
+					if _nut_clamped and _has_bridge_fine:
+						if update_meshes:
+							_set_node_highlight(_fine_nodes[_selected_idx], _highlight_mat_amber)
+					else:
+						if update_meshes:
+							_set_node_highlight(_peg_nodes[_selected_idx], _highlight_mat_amber)
+		"prepare", "revise":
+			match int(data["mission"]):
+				7:
+					_coach_label.text = "Repeat at h = 0 with the radiant shutter open. The guitar and chamber temperatures start the same."
+				8:
+					_coach_label.text = "Choose a string set and click a string on the guitar to fit it."
+					if _string_nodes.size() > 5:
+						if update_meshes:
+							_set_node_highlight(_string_nodes[5], _highlight_mat_amber)
+				9:
+					_coach_label.text = "Choose and adjust a passive mechanism, then click the bridge to fit it."
+					if update_meshes:
+						_set_node_highlight(_thermal_bridge, _highlight_mat_amber)
+		"failed":
+			_coach_label.text = "The encore timer expired. Reset the trial for another attempt."
+		"complete":
+			_coach_label.text = "Experiment logged. Leave the bench to return to campus."
+
 
 
 func _update_coach_text() -> void:
-	if _all_in_tune:
-		_coach_label.text = "STEP 4: All 6 strings are within +-3.0 cents! Inspect the equation below, then click 'Complete Lesson!'."
-	elif _lesson_step == 0:
-		_coach_label.text = "STEP 1: Inspect your guitar in 3D and click any string (or press Space) to pluck it and observe its starting pitch."
-	elif not _prediction_answered:
-		_coach_label.text = "STEP 2: Answer Dr. Penkova's prediction check below before adjusting the tuning pegs."
-	else:
-		_coach_label.text = "STEP 3: Click & drag any 3D tuning peg on the headstock (Shift = fine) to bring all 6 strings into the green +-3.0 cent zone."
+	_refresh_guidance_ui()
 
 
 func _refresh_view() -> void:
@@ -630,21 +1259,28 @@ func _refresh_view() -> void:
 			var prefix := "* " if i == _selected_idx else ""
 			var suffix := " [OK]" if in_tune else ""
 			_string_btns[i].text = "%s%s%s" % [prefix, str(row.get("note", "")), suffix]
-			_string_btns[i].modulate = Color(0.45, 0.95, 0.62) if in_tune else (Color(1.0, 0.90, 0.50) if i == _selected_idx else Color(0.86, 0.88, 0.92))
+			_string_btns[i].modulate = Color(0.45, 0.95, 0.62) if in_tune else (Color(1.0, 0.90, 0.45) if i == _selected_idx else Color(0.86, 0.88, 0.92))
 
 	if _selected_idx < _strings_data.size():
 		var s: Dictionary = _strings_data[_selected_idx]
 		var cents := float(s.get("cents", 0.0))
-		var status := "IN TUNE" if bool(s.get("in_tune", false)) else ("SHARP +" if cents > 0 else "FLAT ")
-		_note_lbl.text = "%s (%d/6 In Tune)  —  %s%.1f cents" % [str(s.get("note", "")), tuned_count, status if not bool(s.get("in_tune", false)) else "", cents]
+		var status := "In tune" if bool(s.get("in_tune", false)) else ("Sharp" if cents > 0 else "Flat")
+		_note_lbl.text = "%s  ·  %+.1f¢  ·  %s  ·  %d/6 tuned" % [s["note"], cents, status, tuned_count]
 		_freq_lbl.text = "Measured f = %.2f Hz   |   Target f0 = %.2f Hz" % [float(s.get("freq", 0.0)), float(s.get("f0", 0.0))]
 		_telemetry_lbl.text = "Tension F = %.2f N   |   Length L = %.4f m   |   Linear Density mu = %.5f kg/m   |   Safeguard: +-500 cents" % [
 			float(s.get("tension", 0.0)), float(s.get("L0", 0.628)), float(s.get("mu0", 0.001))
 		]
-		_bridge_lbl.text = "Floating Tremolo Bridge Active: tightening one string slightly pulls the bridge and shifts neighboring strings!" if _floating_bridge else ""
+		if _thermal_mode and _nut_clamped and not _has_bridge_fine:
+			_bridge_lbl.text = "Locking nut: release it before adjusting the headstock."
+		elif _nut_clamped and _has_bridge_fine:
+			_bridge_lbl.text = "Floyd Locking Nut Clamped + Floating Tremolo: Tune via Bridge Fine Tuners (strings couple smoothly)."
+		elif _floating_bridge:
+			_bridge_lbl.text = "Floating Tremolo Bridge Active: tightening one string slightly tilts the bridge and shifts neighboring strings."
+		else:
+			_bridge_lbl.text = ""
 		_refresh_equation_card()
 	_complete_btn.disabled = not _all_in_tune
-	_update_coach_text()
+	_refresh_guidance_ui()
 	_needle_bar.queue_redraw()
 
 
@@ -679,7 +1315,6 @@ func _draw_tuner_bar() -> void:
 func _draw_oscilloscope() -> void:
 	var sz := _scope_ctrl.size
 	_scope_ctrl.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.04, 0.08, 0.13))
-	# Grid lines
 	for gx in [0.25, 0.5, 0.75]:
 		_scope_ctrl.draw_line(Vector2(sz.x * gx, 0), Vector2(sz.x * gx, sz.y), Color(0.16, 0.24, 0.34), 1.0)
 	_scope_ctrl.draw_line(Vector2(0, sz.y * 0.5), Vector2(sz.x, sz.y * 0.5), Color(0.20, 0.30, 0.42), 1.0)
@@ -701,11 +1336,25 @@ func _draw_oscilloscope() -> void:
 		pts_target.append(Vector2(x, y_t))
 		pts_actual.append(Vector2(x, y_a))
 
-	# Target reference waveform (dashed cyan look)
 	for i in range(0, pts_target.size() - 1, 2):
-		_scope_ctrl.draw_line(pts_target[i], pts_target[i + 1], Color(0.22, 0.78, 0.96, 0.65), 1.8)
-	# Actual waveform (gold)
+		_scope_ctrl.draw_line(pts_target[i], pts_target[i + 1], Color(0.22, 0.78, 0.96, 0.70), 1.8)
 	_scope_ctrl.draw_polyline(pts_actual, Color(0.98, 0.80, 0.35), 2.2)
+
+	# Post-pluck callout highlight on Oscilloscope
+	if _scope_highlight_timer > 0.0 and GameState.show_hints:
+		var glow := 0.55 + 0.45 * sin(_pulse_time * 1.5)
+		_scope_ctrl.draw_rect(Rect2(Vector2(1, 1), sz - Vector2(2, 2)), Color(0.35, 0.90, 1.0, glow), false, 2.5)
+		_scope_ctrl.draw_string(ThemeDB.fallback_font, Vector2(10, 16), "Gold = Measured (%.1f Hz)  |  Cyan = Target (%.1f Hz)" % [freq, f0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.95, 0.98, 1.0, glow))
+
+
+func _input(event: InputEvent) -> void:
+	if is_visible_in_tree() and event is InputEventMouseButton and not event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if _dragging_peg >= 0:
+				_pluck_current()
+			end_tuning_input()
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_orbiting = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -713,10 +1362,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed:
 		if event.keycode == KEY_ESCAPE:
+			end_tuning_input()
 			closed.emit()
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_SPACE:
 			_pluck_current()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_G:
+			GameState.show_hints = not GameState.show_hints
+			GameState.save_game()
+			GameState.state_changed.emit()
+			_refresh_guidance_ui()
 			get_viewport().set_input_as_handled()
 		elif event.keycode >= KEY_1 and event.keycode <= KEY_6:
 			_select_string(event.keycode - KEY_1)

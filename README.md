@@ -13,14 +13,14 @@ Native **Godot 4.8** (Compatibility renderer) first-person educational adventure
 
 ## Launch Instructions
 1. **Single-Click Windows Launcher (Recommended):**
-   Double-click `Play_String_Theory.bat` (or run `.\Play_String_Theory.bat`). It automatically starts the Python thermodynamic server, waits until `/health` is ready, launches Godot 4, and cleanly shuts down the server when you exit.
+   Double-click `Play_String_Theory.bat` (or run `.\Play_String_Theory.bat`). Install Python and Godot 4.8 first. If Godot is outside `PATH`, set `STRING_THEORY_GODOT` to the executable. The launcher imports a fresh project, starts the Python server, opens the game, and stops the server if it started it.
 2. **Standalone Interactive Python Lab** (optional):
    ```powershell
    .\start_standalone_lab.ps1
    ```
 3. **Run Validation Tests**:
    ```powershell
-   .\.venv\Scripts\python.exe -m unittest discover -s python_lab -v
+   python -m unittest discover -s python_lab -v
    ```
 
 ## Controls (Godot 4)
@@ -30,3 +30,10 @@ Native **Godot 4.8** (Compatibility renderer) first-person educational adventure
 - `Mouse` — Look (`Left Click` to capture, `Esc` to pause / release)
 - `E` — Interact (open/close doors, talk to shopkeeper, inspect/buy guitars, use stand/desk)
 - `M` — Toggle Minimap
+
+
+## Thermal campaign
+
+After Mission 2, lift your guitar from the Teaching Studio cradle and follow the campus waypoint. Press **E** at a marked bench to mount it. Click strings to pluck, click the indicated part to sample or fit it, and drag pegs to retune. Right-drag to orbit and use the wheel to zoom. Use the camera buttons above the guitar to frame the headstock or bridge. The mission panel highlights the next action and leaves the current camera view in place. **N** opens the Research Notebook, and **Esc** lifts the guitar from the lab so you can carry it to the next station.
+
+For the mission sequence, experiment conditions, save behavior and Antigravity handoff, see [World & Missions](docs/WORLD_AND_MISSIONS.md). The starting checkpoint for this campaign is `e8d0186` plus the supplied Antigravity working files, recorded together at `12b7714`.

@@ -4,10 +4,29 @@ extends Node3D
 ## Wraps character_human.glb with material customization, Idle/Walk/Talk animations,
 ## and smooth Head bone tracking toward a target Node3D (e.g. player).
 
+class GazeModifier extends SkeletonModifier3D:
+	var neck := -1
+	var head := -1
+	var yaw := 0.0
+	var pitch := 0.0
+
+	func _process_modification() -> void:
+		var skeleton := get_skeleton()
+		if skeleton == null:
+			return
+		if neck >= 0:
+			var base := skeleton.get_bone_pose_rotation(neck)
+			skeleton.set_bone_pose_rotation(neck, base * Quaternion.from_euler(Vector3(pitch * .30, yaw * .32, 0)))
+		if head >= 0:
+			var base := skeleton.get_bone_pose_rotation(head)
+			skeleton.set_bone_pose_rotation(head, base * Quaternion.from_euler(Vector3(pitch * .70, yaw * .68, 0)))
+
+
 var _rig_instance: Node3D
 var _anim: AnimationPlayer
 var _skeleton: Skeleton3D
-var _head_bone_idx: int = -1
+var _gaze: GazeModifier
+var _animation_in_range := true
 var _track_target: Node3D = null
 var _is_talking: bool = false
 var _current_anim: String = ""
@@ -46,7 +65,10 @@ func setup(
 	_anim = _rig_instance.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_skeleton = _find_skeleton(_rig_instance)
 	if _skeleton != null:
-		_head_bone_idx = _skeleton.find_bone("Head")
+		_gaze = GazeModifier.new()
+		_gaze.neck = _skeleton.find_bone("Neck")
+		_gaze.head = _skeleton.find_bone("Head")
+		_skeleton.add_child(_gaze)
 
 	_prepare_unique_materials(_rig_instance)
 	apply_colors(skin, hair, jacket, shirt, pants, shoes)
@@ -90,7 +112,8 @@ func play_anim(anim_name: String) -> void:
 		var anim_res := _anim.get_animation(resolved)
 		if anim_res != null:
 			anim_res.loop_mode = Animation.LOOP_LINEAR
-		_anim.play(resolved, 0.25)
+		var blend := 0.48 if not _current_anim.is_empty() else 0.0
+		_anim.play(resolved, blend)
 		_current_anim = anim_name
 
 
@@ -99,24 +122,47 @@ func set_track_target(target: Node3D) -> void:
 
 
 func _process(delta: float) -> void:
-	if _skeleton == null or _head_bone_idx < 0 or _track_target == null:
+	if _gaze == null:
 		return
-	var to_target := _track_target.global_position - global_position
-	to_target.y = 0.0
-	var dist := to_target.length()
+	if _track_target != null and not _is_talking:
+		var cutoff := 20.0 if _animation_in_range else 17.0
+		var nearby := global_position.distance_squared_to(_track_target.global_position) < cutoff * cutoff
+		if nearby != _animation_in_range:
+			_animation_in_range = nearby
+			_gaze.active = nearby
+			if _anim != null:
+				_anim.active = nearby
+		if not nearby:
+			return
+	elif not _animation_in_range:
+		_animation_in_range = true
+		_gaze.active = true
+		if _anim != null:
+			_anim.active = true
 	var target_yaw := 0.0
 	var target_pitch := 0.0
-	if dist < 6.0 and dist > 0.3:
-		var local_dir := global_transform.basis.inverse() * to_target.normalized()
-		# Character faces +Z in Godot
-		target_yaw = clampf(atan2(local_dir.x, local_dir.z), -0.75, 0.75)
-		var dy := (_track_target.global_position.y + 1.55) - (global_position.y + 1.62)
-		target_pitch = clampf(-atan2(dy, dist), -0.35, 0.35)
+	if _track_target != null:
+		var to_target := _track_target.global_position - global_position
+		to_target.y = 0.0
+		var dist := to_target.length()
+		if dist < 6.5 and dist > 0.35:
+			var local_dir := global_transform.basis.inverse() * to_target.normalized()
+			# Character faces +Z in Godot
+			var raw_yaw := atan2(local_dir.x, local_dir.z)
+			if absf(raw_yaw) < 1.35 or _is_talking:
+				var envelope := smoothstep(0.35, 0.85, dist) * (1.0 - smoothstep(4.8, 6.5, dist))
+				if not _is_talking:
+					envelope *= 1.0 - smoothstep(0.96, 1.35, absf(raw_yaw))
+				target_yaw = clampf(raw_yaw, -0.78, 0.78) * envelope
+				var dy := (_track_target.global_position.y + 1.56) - (global_position.y + 1.62)
+				target_pitch = clampf(-atan2(dy, dist), -0.32, 0.32) * envelope
 
-	_head_yaw = lerpf(_head_yaw, target_yaw, clampf(6.0 * delta, 0.0, 1.0))
-	_head_pitch = lerpf(_head_pitch, target_pitch, clampf(6.0 * delta, 0.0, 1.0))
-	var q := Quaternion.from_euler(Vector3(_head_pitch, _head_yaw, 0.0))
-	_skeleton.set_bone_pose_rotation(_head_bone_idx, q)
+	var alpha := 1.0 - exp(-5.2 * delta)
+	_head_yaw = lerpf(_head_yaw, target_yaw, alpha)
+	_head_pitch = lerpf(_head_pitch, target_pitch, alpha)
+
+	_gaze.yaw = _head_yaw
+	_gaze.pitch = _head_pitch
 
 
 func _find_skeleton(node: Node) -> Skeleton3D:

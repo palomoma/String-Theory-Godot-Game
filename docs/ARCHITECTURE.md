@@ -15,6 +15,12 @@
    └── Interactive matplotlib GUI (sliders, protocols, A/B compare, conservation check)
 ```
 
+## Native campus experiments
+
+`ThermalLabPanel` uses the existing guitar tuner viewport and sends guitar actions to `POST /campaign/guitar`. `GuitarExperiment` in `python_lab/thermo_engine/campaign.py` owns the experiment phases, samples, timing, parts and grading. It calls the same V18 guitar model as the existing tuner and chamber. The lab rig is separate from the Mission 2 and apartment telemetry rigs.
+
+`mount` starts an experiment for the owned instrument and returns a session ID. Commands carry that ID. Python returns the measured state, prerequisite status and report. The Godot save stores the completed results, with the world taking care of carrying the guitar and station unlocks.
+
 ## Why Local HTTP/JSON (No Plugins)
 - Zero GDExtension/plugin dependencies; works cleanly with Godot 4.8 `HTTPRequest` and Python stdlib `http.server`.
 - Keeps thermodynamic calculations strictly decoupled from rendering (AME 310 §5).

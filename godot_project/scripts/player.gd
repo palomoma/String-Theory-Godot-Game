@@ -51,10 +51,18 @@ func _ready() -> void:
 	_camera.add_child(_ray)
 
 	_hand_anchor = Node3D.new()
-	_hand_anchor.position = Vector3(0.30, -0.32, -0.56)
+	_hand_anchor.position = Vector3(0.32, -0.32, -0.58)
 	_camera.add_child(_hand_anchor)
 
 	call_deferred("_capture_mouse")
+
+
+func get_view_camera() -> Camera3D:
+	return _camera
+
+
+func get_held_anchor() -> Node3D:
+	return _hand_anchor
 
 
 func set_carried_item(kind: String, spec: Dictionary = {}) -> void:

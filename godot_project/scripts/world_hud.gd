@@ -8,6 +8,7 @@ signal custom_setup_applied(spec: Dictionary)
 signal inspection_closed
 signal tuner_closed
 signal tuner_completed
+signal thermal_completed(mission_id: int, record: Dictionary)
 signal tuner_retune_requested(string_index: int, delta_cents: float)
 
 var _prompt_label: Label
@@ -38,9 +39,16 @@ var _inspect_title: Label
 var _inspect_specs: Label
 var _inspect_buy_btn: Button
 var _inspect_custom_btn: Button
+var _inspect_demo_btn: Button
 var _inspect_spec: Dictionary = {}
+var _inspect_model: Node3D = null
 var _inspect_open: bool = false
 var _inspect_dragging: bool = false
+var _inspect_travel: float = 0.0
+var _inspect_vp_ctrl: SubViewportContainer
+var _demo_gen: int = 0
+
+const OPEN_STRING_HZ: Array[float] = [329.6276, 246.9417, 195.9977, 146.8324, 110.0, 82.4069]
 
 var _tuner_ui: TunerStationUI
 var _customizer_ui: GuitarCustomizerUI
@@ -126,7 +134,7 @@ func _ready() -> void:
 
 	var hint_lbl := Label.new()
 	hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint_lbl.text = "WASD Move | Shift Sprint | E Interact | N Notes | M Minimap | Tab Map | H Help | Esc Pause"
+	hint_lbl.text = "WASD Move | Shift Sprint | E Interact | N Notes | G Guidance | M Minimap | Tab Map | H Help | Esc Pause"
 	hint_lbl.add_theme_font_size_override("font_size", 11)
 	hint_lbl.add_theme_color_override("font_color", Color(0.74, 0.80, 0.88))
 	tl_box.add_child(hint_lbl)
@@ -187,7 +195,7 @@ func _ready() -> void:
 	dstyle.border_width_bottom = 2
 	dstyle.border_width_left = 2
 	dstyle.border_width_right = 2
-	dstyle.border_color = Color(0.32, 0.68, 0.95, 0.9)
+	dstyle.border_color = AcademyTheme.GOLD
 
 	_build_dialogue_panel(dstyle)
 	_build_inspect_panel(dstyle)
@@ -196,11 +204,15 @@ func _ready() -> void:
 	_build_help_panel(dstyle)
 
 	_tuner_ui = TunerStationUI.new()
+	_tuner_ui.theme = AcademyTheme.shared_theme()
 	_tuner_ui.visible = false
 	_tuner_ui.closed.connect(close_tuner)
 	_tuner_ui.lesson_completed.connect(func() -> void:
 		close_tuner()
 		tuner_completed.emit()
+	)
+	_tuner_ui.thermal_completed.connect(func(id: int, record: Dictionary) -> void:
+		thermal_completed.emit(id, record)
 	)
 	_tuner_ui.retune_requested.connect(func(i: int, dc: float) -> void:
 		tuner_retune_requested.emit(i, dc)
@@ -208,6 +220,7 @@ func _ready() -> void:
 	add_child(_tuner_ui)
 
 	_customizer_ui = GuitarCustomizerUI.new()
+	_customizer_ui.theme = AcademyTheme.shared_theme()
 	_customizer_ui.visible = false
 	_customizer_ui.closed.connect(close_customizer)
 	_customizer_ui.build_purchased.connect(func(spec: Dictionary) -> void:
@@ -266,6 +279,7 @@ func _build_dialogue_panel(dstyle: StyleBoxFlat) -> void:
 
 func _build_inspect_panel(dstyle: StyleBoxFlat) -> void:
 	_inspect_panel = PanelContainer.new()
+	_inspect_panel.theme = AcademyTheme.shared_theme()
 	_inspect_panel.anchor_left = 0.5
 	_inspect_panel.anchor_right = 0.5
 	_inspect_panel.anchor_top = 0.5
@@ -282,22 +296,29 @@ func _build_inspect_panel(dstyle: StyleBoxFlat) -> void:
 	hbox.add_theme_constant_override("separation", 18)
 	_inspect_panel.add_child(hbox)
 
-	# Full-framed 3D Guitar Preview (uncropped!)
-	var vpc := SubViewportContainer.new()
-	vpc.custom_minimum_size = Vector2(300, 460)
-	vpc.stretch = true
-	vpc.gui_input.connect(func(ev: InputEvent) -> void:
+	# Full-framed 3D Guitar Preview (uncropped, drag to orbit, click string to pluck!)
+	_inspect_vp_ctrl = SubViewportContainer.new()
+	_inspect_vp_ctrl.custom_minimum_size = Vector2(300, 460)
+	_inspect_vp_ctrl.stretch = true
+	_inspect_vp_ctrl.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
-			_inspect_dragging = ev.pressed
+			if ev.pressed:
+				_inspect_travel = 0.0
+				_inspect_dragging = true
+			elif _inspect_dragging:
+				_inspect_dragging = false
+				if _inspect_travel < 6.0:
+					_inspect_pluck_at(ev.position)
 		elif ev is InputEventMouseMotion and _inspect_dragging and _inspect_root != null:
+			_inspect_travel += ev.relative.length()
 			_inspect_root.rotate_y(ev.relative.x * 0.015)
 	)
-	hbox.add_child(vpc)
+	hbox.add_child(_inspect_vp_ctrl)
 
 	_inspect_vp = SubViewport.new()
 	_inspect_vp.own_world_3d = true
 	_inspect_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	vpc.add_child(_inspect_vp)
+	_inspect_vp_ctrl.add_child(_inspect_vp)
 
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
@@ -325,6 +346,7 @@ func _build_inspect_panel(dstyle: StyleBoxFlat) -> void:
 	hbox.add_child(iv)
 
 	_inspect_title = Label.new()
+	_inspect_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_inspect_title.add_theme_font_size_override("font_size", 21)
 	_inspect_title.add_theme_color_override("font_color", Color(0.98, 0.85, 0.48))
 	iv.add_child(_inspect_title)
@@ -337,7 +359,7 @@ func _build_inspect_panel(dstyle: StyleBoxFlat) -> void:
 	iv.add_child(_inspect_specs)
 
 	var rot_hint := Label.new()
-	rot_hint.text = "Drag the 3D guitar to inspect body contour, neck, and headstock."
+	rot_hint.text = "Drag guitar to orbit | Click any 3D string to pluck open note | Play Open Strings to hear all 6."
 	rot_hint.add_theme_font_size_override("font_size", 12)
 	rot_hint.add_theme_color_override("font_color", Color(0.65, 0.78, 0.90))
 	iv.add_child(rot_hint)
@@ -346,13 +368,11 @@ func _build_inspect_panel(dstyle: StyleBoxFlat) -> void:
 	btn_row.add_theme_constant_override("separation", 10)
 	iv.add_child(btn_row)
 
-	var pluck_btn := Button.new()
-	pluck_btn.text = "Strum Preview"
-	pluck_btn.custom_minimum_size = Vector2(130, 38)
-	pluck_btn.pressed.connect(func() -> void:
-		AudioManager.play_guitar_pluck(float(_inspect_spec.get("freq", 220.0)))
-	)
-	btn_row.add_child(pluck_btn)
+	_inspect_demo_btn = Button.new()
+	_inspect_demo_btn.text = "Play Open Strings"
+	_inspect_demo_btn.custom_minimum_size = Vector2(145, 38)
+	_inspect_demo_btn.pressed.connect(_demo_open_strings)
+	btn_row.add_child(_inspect_demo_btn)
 
 	_inspect_buy_btn = Button.new()
 	_inspect_buy_btn.text = "Purchase Guitar"
@@ -395,12 +415,13 @@ func _build_notebook_panel(dstyle: StyleBoxFlat) -> void:
 	_notebook_panel.visible = false
 	add_child(_notebook_panel)
 
+	var outer := VBoxContainer.new()
+	_notebook_panel.add_child(outer)
 	var nv := VBoxContainer.new()
 	nv.add_theme_constant_override("separation", 10)
-	_notebook_panel.add_child(nv)
 
 	var hdr := HBoxContainer.new()
-	nv.add_child(hdr)
+	outer.add_child(hdr)
 	var nt := Label.new()
 	nt.text = "Research Notebook & Mission Log  [N / Esc to Close]"
 	nt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -414,6 +435,12 @@ func _build_notebook_panel(dstyle: StyleBoxFlat) -> void:
 		inspection_closed.emit()
 	)
 	hdr.add_child(nb_close)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(scroll)
+	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(nv)
 
 	_notebook_body = Label.new()
 	_notebook_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -438,8 +465,33 @@ func _refresh_notebook() -> void:
 		+ "Mission 1 (Your First Guitar): %s\n" % m1_str
 		+ "Mission 2 (Getting in Tune — Ideal Vibrating String): %s\n\n" % m2_str
 		+ "Key Takeaway: Increasing tension F increases frequency f as sqrt(F) when L and mu are fixed. "
-		+ "Upcoming AME 310 labs explore how temperature changes L and F through thermal strain (alpha * delta_T)."
+		+ "The campus labs track how unequal warming changes length and tension.
+"
 	)
+	if GameState.mission2_stage >= 3:
+		for id in range(3, 10):
+			var station: Dictionary = GameState.THERMAL_STATIONS[id]
+			var result: Dictionary = GameState.thermal_results.get(str(id), {})
+			var title := "
+M%d · %s" % [id, station["title"]]
+			if result.is_empty():
+				_notebook_body.text += title + (" · Available
+" if GameState.thermal_lab_unlocked(id) else " · Locked
+")
+				continue
+			_notebook_body.text += title + "
+Peak %.1f¢ · Final %.1f¢ · Heat %.1f J
+%s
+" % [
+				result["peak"], result["end"], result["heat"], result["lesson"]]
+			if result.has("flight_peak"):
+				_notebook_body.text += "Flight %.1f¢ peak · %.1f%% less drift · Bench distinction %s · Flight distinction %s
+" % [
+					result["flight_peak"], result["change_pct"], "earned" if result["bench_distinction"] else "open",
+					"earned" if result["flight_distinction"] else "open"]
+			elif id == 8 and result.has("change_pct"):
+				_notebook_body.text += "Reference peak %.1f¢ · Change %+.1f%% lower
+" % [result["reference_peak"], result["change_pct"]]
 
 
 func _build_full_map_panel(dstyle: StyleBoxFlat) -> void:
@@ -509,7 +561,7 @@ func _build_help_panel(dstyle: StyleBoxFlat) -> void:
 		"Movement: W / A / S / D  (Hold Shift to Sprint, Space to Jump)\n"
 		+ "Camera: Move Mouse  (Left Click to capture, Esc for Pause Menu)\n"
 		+ "Interact: E  (Open doors, talk to NPCs, inspect guitars, use workbench)\n"
-		+ "Tools: N Research Notebook | M Minimap | Tab Full Map | F1 Hide HUD\n\n"
+		+ "Tools: N Research Notebook | G Guidance On/Off | M Minimap | Tab Full Map | F1 Hide HUD\n\n"
 		+ "Stuck? Open Pause [Esc] and click 'Return to Apartment'."
 	)
 	body.add_theme_font_size_override("font_size", 14)
@@ -549,7 +601,7 @@ func _process(delta: float) -> void:
 		var wp := GameState.get_active_waypoint()
 		if not wp.is_empty():
 			var d := Vector2(wp["pos"].x - _player_ref.global_position.x, wp["pos"].z - _player_ref.global_position.z).length()
-			_waypoint_label.text = "Target: %s (%.0f m)" % [str(wp["label"]), d]
+			_waypoint_label.text = ("Target: %s (%.0f m)" % [str(wp["label"]), d]) if GameState.show_hints else "Guidance: OFF [G]"
 		else:
 			_waypoint_label.text = ""
 	if GameState.show_minimap and _player_ref != null:
@@ -648,6 +700,7 @@ func open_guitar_inspection(spec: Dictionary) -> void:
 	_inspect_open = true
 	_inspect_panel.visible = true
 	_prompt_label.text = ""
+	_inspect_model = null
 	for c in _inspect_root.get_children():
 		c.queue_free()
 	var packed := load(str(spec.get("glb", "res://assets/models/guitar_lp.glb"))) as PackedScene
@@ -657,6 +710,7 @@ func open_guitar_inspection(spec: Dictionary) -> void:
 			GuitarCatalog.apply_visual_spec(inst, spec)
 			_inspect_root.rotation_degrees = Vector3(0.0, 18.0, 0.0)
 			_inspect_root.add_child(inst)
+			_inspect_model = inst
 
 	_inspect_title.text = "%s — $%d" % [str(spec.get("name", "Guitar")), int(spec.get("price", 0))]
 	_inspect_specs.text = (
@@ -669,6 +723,7 @@ func open_guitar_inspection(spec: Dictionary) -> void:
 	var can_buy := GameState.mission1_stage >= 2 and GameState.purchased_guitar_id.is_empty() and GameState.credits >= int(spec.get("price", 0))
 	_inspect_buy_btn.visible = GameState.mission1_stage >= 2 and GameState.purchased_guitar_id.is_empty()
 	_inspect_buy_btn.disabled = not can_buy
+	AcademyTheme.guide(_inspect_buy_btn, can_buy and GameState.inspected_guitars.size() >= 3)
 	_inspect_custom_btn.visible = (str(spec.get("style", "")) != "acoustic") and GameState.mission1_stage >= 2
 	_inspect_custom_btn.text = "Customize & Buy..." if GameState.purchased_guitar_id.is_empty() else "Customize Owned..."
 	if GameState.mission1_stage < 2:
@@ -691,9 +746,49 @@ func close_customizer() -> void:
 	inspection_closed.emit()
 
 
+func _inspect_pluck_at(cursor: Vector2) -> void:
+	if _inspect_model == null or _inspect_vp_ctrl == null:
+		return
+	var scale_to_vp := Vector2(_inspect_vp.size) / _inspect_vp_ctrl.size
+	var mouse := cursor * scale_to_vp
+	var picked := -1
+	var best_d := 12.0
+	for i in range(6):
+		var sad := _inspect_model.find_child("StringSaddle_%d" % i, true, false) as Node3D
+		var nut := _inspect_model.find_child("StringNut_%d" % i, true, false) as Node3D
+		var sn := _inspect_model.find_child("String_%d" % i, true, false) as Node3D
+		if sn == null:
+			continue
+		var a := _inspect_cam.unproject_position(sad.global_position if sad != null else sn.to_global(Vector3(0, -0.32, 0)))
+		var b := _inspect_cam.unproject_position(nut.global_position if nut != null else sn.to_global(Vector3(0, 0.32, 0)))
+		var d := mouse.distance_to(Geometry2D.get_closest_point_to_segment(mouse, a, b))
+		if d < best_d:
+			best_d = d
+			picked = i
+	if picked >= 0:
+		_play_open_string(picked)
+
+
+func _demo_open_strings() -> void:
+	_demo_gen += 1
+	var gen := _demo_gen
+	for i in range(5, -1, -1):
+		if not _inspect_open or gen != _demo_gen:
+			return
+		_play_open_string(i)
+		await get_tree().create_timer(0.36).timeout
+
+
+func _play_open_string(idx: int) -> void:
+	var pk := str(_inspect_spec.get("visual", {}).get("pickups", "hh_covered"))
+	var bright := pk in ["sss", "hss"] or str(_inspect_spec.get("style", "")) in ["strat", "tele"]
+	AudioManager.play_guitar_pluck(OPEN_STRING_HZ[clampi(idx, 0, 5)], 0.68 if bright else 0.38)
+
+
 func close_inspection() -> void:
 	if not _inspect_open:
 		return
+	_demo_gen += 1
 	_inspect_open = false
 	_inspect_panel.visible = false
 	inspection_closed.emit()
@@ -702,6 +797,12 @@ func close_inspection() -> void:
 func open_tuner(spec_or_path: Variant) -> void:
 	_tuner_ui.load_purchased_guitar(spec_or_path)
 	_tuner_ui.visible = true
+	_prompt_label.text = ""
+
+
+func open_thermal_lab(mission: Dictionary, spec: Dictionary, server_url: String) -> void:
+	_tuner_ui.visible = true
+	_tuner_ui.open_thermal_lab(mission, spec, server_url)
 	_prompt_label.text = ""
 
 
@@ -716,6 +817,7 @@ func set_tuner_offline(msg: String) -> void:
 func close_tuner() -> void:
 	if not _tuner_ui.visible:
 		return
+	_tuner_ui.close_session()
 	_tuner_ui.visible = false
 	tuner_closed.emit()
 
@@ -777,7 +879,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event is InputEventKey and event.pressed:
-		if event.keycode == KEY_M:
+		if event.keycode == KEY_G:
+			GameState.show_hints = not GameState.show_hints
+			GameState.save_game()
+			GameState.state_changed.emit()
+			show_notification("Guidance %s" % ("ON" if GameState.show_hints else "OFF"))
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_M:
 			GameState.show_minimap = not GameState.show_minimap
 			refresh_objective()
 			GameState.save_game()

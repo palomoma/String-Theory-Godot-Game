@@ -39,6 +39,7 @@ const SHIRT_OPTIONS: Array[Color] = [
 
 
 func _ready() -> void:
+	theme = AcademyTheme.shared_theme()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 	var bg := ColorRect.new()

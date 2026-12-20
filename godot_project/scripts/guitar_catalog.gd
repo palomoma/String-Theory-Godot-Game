@@ -102,6 +102,9 @@ static func find_item(arr: Array[Dictionary], id: String) -> Dictionary:
 	return arr[0] if not arr.is_empty() else {}
 
 
+static var _finish_materials: Dictionary = {}
+
+
 static func apply_visual_spec(root: Node3D, spec: Dictionary) -> void:
 	if root == null:
 		return
@@ -114,6 +117,17 @@ static func apply_visual_spec(root: Node3D, spec: Dictionary) -> void:
 	var pk_id := str(visual.get("pickups", "hh_covered"))
 	var neck := find_item(NECKS, str(gear.get("neck", "mahogany")))
 	var str_mat := find_item(STRINGS, str(gear.get("str_mat", "nickel_steel")))
+	var is_floyd := str(gear.get("bridge", "tom")) == "floyd"
+	var show_clamp := str(gear.get("nut", "open_nut")) == "locking_nut" and bool(gear.get("nut_locked", true))
+
+	var clamp_node := root.find_child("NutClamps", true, false) as Node3D
+	if clamp_node != null:
+		clamp_node.visible = show_clamp
+	for i in range(6):
+		var fp := root.find_child("FinePivot_%d" % i, true, false) as Node3D
+		if fp != null:
+			fp.visible = is_floyd
+
 	_recurse_apply(root, fin, pg, fb, hw, pk_id, neck, str_mat)
 
 
@@ -131,54 +145,64 @@ static func _recurse_apply(
 		var mi := node as MeshInstance3D
 		if mi.mesh != null:
 			for s in range(mi.mesh.get_surface_count()):
-				var base := mi.get_active_material(s)
+				var base := (mi.material_override if mi.material_override != null else mi.mesh.surface_get_material(s)) as StandardMaterial3D
 				if base == null:
 					continue
 				var mname := base.resource_name
-				var dup := base.duplicate() as StandardMaterial3D
-				if dup == null:
-					continue
+				var color := base.albedo_color
+				var roughness := base.roughness
+				var metallic := base.metallic
 				if mname.begins_with("BodyMat") or mname.begins_with("SpruceTop"):
-					dup.albedo_color = fin["color"]
-					dup.roughness = float(fin["rough"])
-					dup.metallic = float(fin["metal"])
+					color = fin["color"]
+					roughness = float(fin["rough"])
+					metallic = float(fin["metal"])
 				elif mname.begins_with("NeckMat"):
-					dup.albedo_color = neck["color"]
+					color = neck["color"]
 				elif mname.begins_with("FretboardMat") or mname.begins_with("Ebony"):
-					dup.albedo_color = fb["color"]
+					color = fb["color"]
 				elif mname.begins_with("Pickguard"):
 					mi.visible = bool(pg.get("visible", true))
-					dup.albedo_color = pg["color"]
+					color = pg["color"]
 				elif mname.begins_with("HardwareMat") or mname.begins_with("Chrome"):
 					if mi.name.begins_with("Pickup"):
 						if pk_id == "hh_active":
-							dup.albedo_color = Color(0.08, 0.09, 0.11)
-							dup.metallic = 0.25
-							dup.roughness = 0.40
+							color = Color(0.08, 0.09, 0.11)
+							metallic = 0.25
+							roughness = 0.40
 						elif pk_id in ["sss", "hss"] and not mi.name.ends_with("_0"):
-							dup.albedo_color = Color(0.93, 0.91, 0.85)
-							dup.metallic = 0.05
-							dup.roughness = 0.32
+							color = Color(0.93, 0.91, 0.85)
+							metallic = 0.05
+							roughness = 0.32
 						else:
-							dup.albedo_color = hw["color"]
-							dup.roughness = float(hw["rough"])
-							dup.metallic = float(hw["metal"])
+							color = hw["color"]
+							roughness = float(hw["rough"])
+							metallic = float(hw["metal"])
 					else:
-						dup.albedo_color = hw["color"]
-						dup.roughness = float(hw["rough"])
-						dup.metallic = float(hw["metal"])
+						color = hw["color"]
+						roughness = float(hw["rough"])
+						metallic = float(hw["metal"])
 				elif mname.begins_with("Cream") and mi.name.begins_with("Pickup"):
 					if pk_id == "hh_active":
-						dup.albedo_color = Color(0.08, 0.09, 0.11)
+						color = Color(0.08, 0.09, 0.11)
 					elif pk_id == "hh_covered":
-						dup.albedo_color = hw["color"]
-						dup.metallic = float(hw["metal"])
-						dup.roughness = float(hw["rough"])
+						color = hw["color"]
+						metallic = float(hw["metal"])
+						roughness = float(hw["rough"])
 					else:
-						dup.albedo_color = Color(0.94, 0.92, 0.86)
+						color = Color(0.94, 0.92, 0.86)
 				elif mname.begins_with("StringMat") or mname.begins_with("BronzeStr"):
-					dup.albedo_color = str_item["color"]
-				mi.set_surface_override_material(s, dup)
+					color = str_item["color"]
+				if color == base.albedo_color and roughness == base.roughness and metallic == base.metallic:
+					mi.set_surface_override_material(s, null)
+					continue
+				var key := [base.get_instance_id(), color, roughness, metallic]
+				if not _finish_materials.has(key):
+					var finish := base.duplicate() as StandardMaterial3D
+					finish.albedo_color = color
+					finish.roughness = roughness
+					finish.metallic = metallic
+					_finish_materials[key] = finish
+				mi.set_surface_override_material(s, _finish_materials[key])
 	for c in node.get_children():
 		_recurse_apply(c, fin, pg, fb, hw, pk_id, neck, str_item)
 

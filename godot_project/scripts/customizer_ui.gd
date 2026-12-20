@@ -25,6 +25,7 @@ var _dragging: bool = false
 # UI Labels & Option Buttons
 var _title_lbl: Label
 var _telem_lbl: Label
+var _nut_clamp_chk: CheckButton
 var _action_btn: Button
 var _pickers: Dictionary = {}
 
@@ -172,6 +173,15 @@ func _ready() -> void:
 	_add_picker(right, "tuners", "Tuning Machines", GuitarCatalog.TUNERS, false)
 	_add_picker(right, "str_mat", "String Alloy (CTE)", GuitarCatalog.STRINGS, false)
 	_add_picker(right, "gauge", "String Gauge", GuitarCatalog.GAUGES, false)
+
+	_nut_clamp_chk = CheckButton.new()
+	_nut_clamp_chk.text = "Locking Nut Clamped (Locks headstock; use Bridge fine tuners)"
+	_nut_clamp_chk.toggled.connect(func(pressed: bool) -> void:
+		AudioManager.play_click()
+		_spec["gear"]["nut_locked"] = pressed
+		_sync_preview()
+	)
+	right.add_child(_nut_clamp_chk)
 
 	_telem_lbl = Label.new()
 	_telem_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -334,6 +344,13 @@ func _sync_preview() -> void:
 	var total_price := _compute_custom_price()
 	_spec["price"] = total_price
 	_spec["name"] = "Custom %s (%s)" % [str(body["id"]).to_upper(), str(fin["name"])]
+
+	var is_lock_nut := str(_spec["gear"].get("nut", "open_nut")) == "locking_nut"
+	_nut_clamp_chk.visible = is_lock_nut
+	if is_lock_nut:
+		_nut_clamp_chk.set_pressed_no_signal(bool(_spec["gear"].get("nut_locked", true)))
+	if not _spec["gear"].has("nut_locked"):
+		_spec["gear"]["nut_locked"] = true
 
 	var bridge_mode := "Floating (cross-coupled)" if bool(br.get("floating", false)) else "Fixed (isolated)"
 	_telem_lbl.text = "Physics Active: Scale %s  |  Neck %s  |  Strings %s (%s)\nBridge: %s  |  Nut: %s\n(Cosmetic finishes/pickguards do not alter tension or thermal physics.)" % [

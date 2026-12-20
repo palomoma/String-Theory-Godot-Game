@@ -12,6 +12,7 @@ import json
 import threading
 from typing import Any
 
+from .campaign import GuitarExperiment
 from .materials import PROTOCOLS, catalog_payload
 from .model import (
     Environment,
@@ -31,6 +32,17 @@ class ChamberState:
         self.rig: Rig = create_rig()
         self.env: Environment = Environment(20.0, 12.0, False)
         self.m2_rig: Rig = create_rig(initial=20.0, detune=True)
+        self.campaign: GuitarExperiment | None = None
+
+    def lab_action(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self.lock:
+            if payload.get("action") == "mount":
+                self.campaign = GuitarExperiment(int(payload["mission"]), payload.get("gear", {}))
+            elif self.campaign is None or payload.get("session") != self.campaign.token:
+                raise ValueError("This lab session ended. Remount the guitar to restart the trial.")
+            else:
+                self.campaign.act(payload)
+            return self.campaign.output()
 
     def m2_snapshot(self, safeguard_note: str = "") -> dict[str, Any]:
         tol = 3.0
@@ -166,7 +178,7 @@ class ThermoHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/health":
-            self._send_json(200, {"ok": True, "engine": "thermo_v18_py_m2", "state": STATE.status()})
+            self._send_json(200, {"ok": True, "engine": "thermo_v18_py_m2", "guitar_campaign": True, "state": STATE.status()})
         elif self.path == "/catalog":
             self._send_json(200, catalog_payload())
         else:
@@ -181,6 +193,8 @@ class ThermoHandler(BaseHTTPRequestHandler):
                 self._send_json(200, STATE.step(payload))
             elif self.path == "/retune":
                 self._send_json(200, STATE.retune(payload))
+            elif self.path == "/campaign/guitar":
+                self._send_json(200, STATE.lab_action(payload))
             elif self.path == "/mission2/start":
                 self._send_json(200, STATE.m2_start(payload))
             elif self.path == "/mission2/retune":

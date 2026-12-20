@@ -3,7 +3,20 @@ extends Node
 signal state_changed
 signal notification_pushed(text: String)
 
+enum GuitarLocation { NONE, CHECKOUT, CARRY_CASE, OPEN_CASE, CARRY_GUITAR, HOME_STAND, STUDIO_BENCH }
+
 const SAVE_PATH := "user://savegame.json"
+
+const THERMAL_STATIONS := {
+	3: {"id": 3, "title": "Frozen Guitar Recovery", "building": "thermal", "pos": Vector3(-8.8, .12, 21.05)},
+	4: {"id": 4, "title": "Heat Chamber Energy Audit", "building": "thermal", "pos": Vector3(-5.5, .12, 21.05)},
+	5: {"id": 5, "title": "Rapid Thermal Transient", "building": "thermal", "pos": Vector3(-2.2, .12, 21.05)},
+	6: {"id": 6, "title": "Live Concert Emergency", "building": "venue", "pos": Vector3(24.5, .12, 21.05)},
+	7: {"id": 7, "title": "Radiation in a Vacuum", "building": "aero", "pos": Vector3(35.5, .12, 4.7)},
+	8: {"id": 8, "title": "String Alloy A/B Test", "building": "materials", "pos": Vector3(-19.5, .12, 21.05)},
+	9: {"id": 9, "title": "Passive Stability & Orbital Synthesis", "building": "aero", "pos": Vector3(35.5, .12, 9.1)},
+}
+
 
 # Settings
 var mouse_sensitivity: float = 0.0024
@@ -29,13 +42,14 @@ var has_active_save: bool = false
 var intro_seen: bool = false
 var mission1_stage: int = 0
 # 0=Leave apartment, 1=Enter store & talk to Andrew, 2=Inspect 3 & buy, 3=Physical return home sequence, 4=Done
+var guitar_location: int = GuitarLocation.NONE
 var ownership_phase: int = 0
-# 0=None, 1=Carrying case, 2=Case set at home (closed), 3=Case open at home, 4=Carrying guitar in hands, 5=Placed on stand
 var mission2_stage: int = 0
 # 0=Locked until M1 done, 1=Go to University Teaching Studio & meet Dr. Penkova, 2=Tuning station active, 3=M2 Complete!
 var inspected_guitars: Array[String] = []
 var purchased_guitar_id: String = ""
 var purchased_guitar: Dictionary = {}
+var thermal_results: Dictionary = {}
 
 
 func _ready() -> void:
@@ -47,11 +61,13 @@ func reset_new_game() -> void:
 	has_active_save = true
 	intro_seen = false
 	mission1_stage = 0
+	guitar_location = GuitarLocation.NONE
 	ownership_phase = 0
 	mission2_stage = 0
 	inspected_guitars.clear()
 	purchased_guitar_id = ""
 	purchased_guitar = {}
+	thermal_results.clear()
 	save_game()
 	state_changed.emit()
 
@@ -70,35 +86,99 @@ func get_objective_text() -> String:
 				return "M1: Purchase a guitar from the display wall ($%d)." % credits
 			3:
 				var gname := str(purchased_guitar.get("name", "guitar"))
-				match ownership_phase:
-					1:
-						return "M1: Carry your %s case home to your apartment and set it near the stand [E]." % gname
-					2:
-						return "M1: Open your guitar case [E] in the apartment."
-					3:
+				match guitar_location:
+					GuitarLocation.CHECKOUT:
+						return "M1: Pick up your %s case from Andrew's checkout counter [E]." % gname
+					GuitarLocation.CARRY_CASE:
+						return "M1: Carry your guitar case home and set it beside the stand [E]."
+					GuitarLocation.OPEN_CASE:
 						return "M1: Lift your %s out of the open case [E]." % gname
-					4:
-						return "M1: Place your %s onto its apartment stand [E]." % gname
 					_:
-						return "M1: Return to your apartment and place your %s on the stand." % gname
+						return "M1: Place your %s onto its apartment stand [E]." % gname
 
+	if mission2_stage in [1, 2] and guitar_location == GuitarLocation.HOME_STAND:
+		return "M2: Pick up your %s at home [E] and carry it to the Teaching Studio." % str(purchased_guitar.get("name", "guitar"))
+	if mission2_stage in [1, 2] and guitar_location == GuitarLocation.CARRY_GUITAR:
+		return "M2: Bring your %s to the Teaching Studio tuning cradle [E]." % str(purchased_guitar.get("name", "guitar"))
 	if mission2_stage == 1:
-		return "M2: Walk to the University Teaching Studio (South Side) and meet Dr. Penkova."
+		return "M2: Speak with Dr. Anita Penkova inside the University Teaching Studio [E]."
 	if mission2_stage == 2:
-		return "M2: Use the Teaching Studio Tuning Station [E] to tune all 6 strings."
+		return "M2: Use the Teaching Studio Tuning Cradle [E] to tune all 6 strings."
 	if mission2_stage >= 3:
-		return "M2 Complete! Explore the district or open Virtual Lab (M3+ upcoming)."
+		var mission := next_thermal_mission()
+		if mission == 0:
+			return "Campus thermal campaign complete. Revisit any bench or open your Research Notebook [N]."
+		var station: Dictionary = THERMAL_STATIONS[mission]
+		if guitar_location == GuitarLocation.HOME_STAND:
+			return "M%d · Pick up your guitar from the apartment stand." % mission
+		if guitar_location == GuitarLocation.STUDIO_BENCH:
+			return "M%d · Lift your guitar from the Teaching Studio cradle." % mission
+		return "M%d · %s — bring your guitar to the marked lab cradle." % [mission, station["title"]]
 	return "Explore the University District ($%d)." % credits
 
 
 func get_active_waypoint() -> Dictionary:
 	if mission1_stage in [0, 1, 2]:
-		return {"label": "Guitar Store", "pos": Vector3(6.0, 0.0, -5.0)}
-	if mission1_stage == 3:
-		return {"label": "Apartment", "pos": Vector3(-11.0, 0.0, -5.0)}
+		return {"label": "Guitar Store", "pos": Vector3(10.5, 0.0, -9.0)}
+	if mission1_stage == 3 and guitar_location == GuitarLocation.CHECKOUT:
+		return {"label": "Store Checkout", "pos": Vector3(15.2, 0.0, -9.0)}
+	if mission1_stage == 3 or (mission2_stage in [1, 2] and guitar_location == GuitarLocation.HOME_STAND):
+		return {"label": "Apartment", "pos": Vector3(-11.0, 0.0, -5.5)}
 	if mission2_stage in [1, 2]:
-		return {"label": "Teaching Studio", "pos": Vector3(12.0, 0.0, 20.0)}
+		return {"label": "Teaching Studio", "pos": Vector3(11.0, 0.0, 20.5)}
+	var next := next_thermal_mission()
+	if next > 0:
+		return get_thermal_target()
 	return {}
+
+
+func instrument_gear() -> Dictionary:
+	var owned: Dictionary = purchased_guitar.get("gear", {})
+	var gear := owned.duplicate(true)
+	# Old showroom saves labeled the acoustic body as an LP internally.
+	if str(purchased_guitar.get("glb", "")).ends_with("/guitar_acoustic.glb"):
+		gear["body"] = "acoustic"
+	return gear
+
+
+func next_thermal_mission() -> int:
+	if mission2_stage < 3:
+		return 0
+	for id in range(3, 10):
+		if not thermal_results.has(str(id)):
+			return id
+	return 0
+
+
+func thermal_lab_unlocked(id: int) -> bool:
+	return mission2_stage >= 3 and (next_thermal_mission() == id or thermal_results.has(str(id)))
+
+
+func get_thermal_target() -> Dictionary:
+	var id := next_thermal_mission()
+	if id == 0:
+		return {}
+	if guitar_location == GuitarLocation.HOME_STAND:
+		return {"label": "Pick Up Guitar [E]", "pos": Vector3(-7.55, .25, -7.05), "building": "apt"}
+	if guitar_location == GuitarLocation.STUDIO_BENCH:
+		return {"label": "Lift Guitar from Studio Cradle [E]", "pos": Vector3(12.8, 1.1, 22.8), "building": "studio"}
+	var station: Dictionary = THERMAL_STATIONS[id]
+	var target: Vector3 = station["pos"]
+	target.y += .95
+	return {"label": "M%d · %s [E]" % [id, station["title"]], "pos": target, "building": station["building"]}
+
+
+func log_thermal_experiment(id: int, result: Dictionary) -> void:
+	if not thermal_lab_unlocked(id) or result.is_empty():
+		return
+	var key := str(id)
+	var first := not thermal_results.has(key)
+	if first:
+		credits += 75
+	thermal_results[key] = result.duplicate(true)
+	save_game()
+	state_changed.emit()
+	notification_pushed.emit("M%d results saved to Research Notebook [N]%s" % [id, " · +$75" if first else ""])
 
 
 func record_guitar_inspected(guitar_id: String) -> void:
@@ -118,11 +198,25 @@ func purchase_guitar(spec: Dictionary) -> bool:
 	purchased_guitar_id = str(spec.get("id", ""))
 	purchased_guitar = spec.duplicate(true)
 	mission1_stage = 3
+	guitar_location = GuitarLocation.CHECKOUT
 	ownership_phase = 1
-	notification_pushed.emit("Purchased %s! Carrying hardshell case—head back to your apartment." % str(spec.get("name", "Guitar")))
+	notification_pushed.emit("Purchased %s! Pick up your case at Andrew's checkout counter [E]." % str(spec.get("name", "Guitar")))
 	save_game()
 	state_changed.emit()
 	return true
+
+
+func move_guitar(loc: int) -> void:
+	guitar_location = loc
+	match loc:
+		GuitarLocation.NONE: ownership_phase = 0
+		GuitarLocation.CHECKOUT: ownership_phase = 1
+		GuitarLocation.CARRY_CASE: ownership_phase = 1
+		GuitarLocation.OPEN_CASE: ownership_phase = 3
+		GuitarLocation.CARRY_GUITAR: ownership_phase = 4
+		GuitarLocation.HOME_STAND, GuitarLocation.STUDIO_BENCH: ownership_phase = 5
+	save_game()
+	state_changed.emit()
 
 
 func update_purchased_guitar_specs(spec: Dictionary) -> void:
@@ -135,6 +229,7 @@ func update_purchased_guitar_specs(spec: Dictionary) -> void:
 func complete_mission1() -> void:
 	if mission1_stage < 4:
 		mission1_stage = 4
+		guitar_location = GuitarLocation.HOME_STAND
 		ownership_phase = 5
 		if mission2_stage == 0:
 			mission2_stage = 1
@@ -176,8 +271,10 @@ func save_game() -> void:
 			"intro_seen": intro_seen,
 			"credits": credits,
 			"mission1_stage": mission1_stage,
+			"guitar_location": guitar_location,
 			"ownership_phase": ownership_phase,
 			"mission2_stage": mission2_stage,
+			"thermal_results": thermal_results,
 			"inspected_guitars": inspected_guitars,
 			"purchased_guitar_id": purchased_guitar_id,
 			"purchased_guitar": purchased_guitar,
@@ -225,6 +322,8 @@ func load_game() -> void:
 		mission1_stage = int(p.get("mission1_stage", 0))
 		ownership_phase = int(p.get("ownership_phase", 5 if mission1_stage >= 4 else (1 if mission1_stage == 3 else 0)))
 		mission2_stage = int(p.get("mission2_stage", 0))
+		var saved_results: Variant = p.get("thermal_results", {})
+		thermal_results = saved_results if saved_results is Dictionary else {}
 		if mission1_stage >= 4 and mission2_stage == 0:
 			mission2_stage = 1
 		inspected_guitars.clear()
@@ -233,3 +332,18 @@ func load_game() -> void:
 		purchased_guitar_id = str(p.get("purchased_guitar_id", ""))
 		if typeof(p.get("purchased_guitar")) == TYPE_DICTIONARY:
 			purchased_guitar = p["purchased_guitar"]
+		if p.has("guitar_location"):
+			guitar_location = int(p.get("guitar_location", GuitarLocation.NONE))
+		else:
+			# Map older e8d0186 / ab00df2 saves cleanly to GuitarLocation so guidance resumes accurately
+			if purchased_guitar_id.is_empty() or purchased_guitar.is_empty():
+				guitar_location = GuitarLocation.NONE
+			elif mission1_stage >= 4:
+				guitar_location = GuitarLocation.HOME_STAND
+			else:
+				match ownership_phase:
+					1, 2: guitar_location = GuitarLocation.CARRY_CASE
+					3: guitar_location = GuitarLocation.OPEN_CASE
+					4: guitar_location = GuitarLocation.CARRY_GUITAR
+					5: guitar_location = GuitarLocation.HOME_STAND
+					_: guitar_location = GuitarLocation.CHECKOUT

@@ -13,11 +13,20 @@ var _gfx_opt: OptionButton
 
 
 func _ready() -> void:
+	theme = AcademyTheme.shared_theme()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
-	var bg := ColorRect.new()
+	var bg := TextureRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.06, 0.09, 0.14)
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray([Color("#293956"), Color("#0b0f15")])
+	var backdrop := GradientTexture2D.new()
+	backdrop.gradient = gradient
+	backdrop.fill = GradientTexture2D.FILL_RADIAL
+	backdrop.fill_from = Vector2(.48, .4)
+	backdrop.fill_to = Vector2(.96, .82)
+	bg.texture = backdrop
 	add_child(bg)
 
 	var center := CenterContainer.new()
@@ -27,7 +36,7 @@ func _ready() -> void:
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(460, 500)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.13, 0.20, 0.96)
+	style.bg_color = AcademyTheme.PANEL
 	style.corner_radius_top_left = 12
 	style.corner_radius_top_right = 12
 	style.corner_radius_bottom_left = 12
@@ -36,7 +45,7 @@ func _ready() -> void:
 	style.border_width_bottom = 2
 	style.border_width_left = 2
 	style.border_width_right = 2
-	style.border_color = Color(0.24, 0.56, 0.88, 0.7)
+	style.border_color = AcademyTheme.GOLD
 	style.content_margin_left = 32
 	style.content_margin_right = 32
 	style.content_margin_top = 28
@@ -66,13 +75,16 @@ func _ready() -> void:
 	spacer.custom_minimum_size = Vector2(0, 6)
 	vbox.add_child(spacer)
 
-	vbox.add_child(_menu_btn("New Game", _on_new_game))
+	var new_btn := _menu_btn("New Game", _on_new_game)
+	vbox.add_child(new_btn)
+	AcademyTheme.guide(new_btn, not GameState.has_active_save)
 
 	_continue_btn = _menu_btn("Continue", _on_continue)
 	_continue_btn.disabled = not GameState.has_active_save
 	if GameState.has_active_save:
 		_continue_btn.text = "Continue (%s — $%d)" % [GameState.player_name, GameState.credits]
 	vbox.add_child(_continue_btn)
+	AcademyTheme.guide(_continue_btn, GameState.has_active_save)
 
 	vbox.add_child(_menu_btn("Virtual Laboratory (Python)", _on_virtual_lab))
 	vbox.add_child(_menu_btn("Settings", _on_open_settings))

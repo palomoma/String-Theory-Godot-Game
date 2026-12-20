@@ -7,21 +7,41 @@ var _sun: DirectionalLight3D
 var _pause_panel: PanelContainer
 var _pause_settings_panel: PanelContainer
 var _home_stand_anchor: Node3D
-var _home_guitar_node: Node3D = null
 var _home_case_anchor: Node3D
-var _home_case_node: Node3D = null
-var _home_case_lid: Node3D = null
-var _case_guitar_node: Node3D = null
 var _home_case_interact: StaticBody3D = null
 var _home_stand_interact: StaticBody3D = null
+var _checkout_case_anchor: Node3D
+var _checkout_pickup: StaticBody3D = null
 var _studio_stand_anchor: Node3D
-var _studio_guitar_node: Node3D = null
+var _studio_pickup: StaticBody3D = null
+var _studio_setup: StaticBody3D = null
+var _apt_door: SlidingDoor = null
+var _shop_door: SlidingDoor = null
+var _studio_door: SlidingDoor = null
+var _case_prop: Node3D = null
+var _case_lid: Node3D = null
+var _guitar_prop: Node3D = null
+var _guitar_prop_spec_sig: String = ""
+var _handling_item: bool = false
+var _move_tween: Tween = null
+var _guide_beacon: Node3D = null
+var _guide_phase: float = 0.0
 var _andrew_char: StylizedCharacter
 var _penkova_char: StylizedCharacter
 var _katrina_char: StylizedCharacter
 var _stephanie_char: StylizedCharacter
 var _active_speaker_char: StylizedCharacter = null
 var _shop_catalog: Array[Dictionary] = []
+var _thermal_anchors: Dictionary = {}
+var _mounted_lab := 0
+var _campus_lab_bounds: Dictionary = {}
+
+func _stand_pose() -> Transform3D:
+	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(-12.0), 0.0, 0.0)), Vector3(0.0, 0.076, 0.090))
+
+
+func _case_guitar_pose() -> Transform3D:
+	return Transform3D(Basis.IDENTITY, Vector3(0.0, 0.04, 0.04))
 
 var _chamber_modes: Array[Dictionary] = [
 	{"name": "Room 20°C", "env_temp": 20.0, "h": 12.0, "radiation": false},
@@ -58,6 +78,7 @@ func _ready() -> void:
 	_hud.inspection_closed.connect(_on_modal_closed)
 	_hud.tuner_closed.connect(_on_modal_closed)
 	_hud.tuner_completed.connect(_on_mission2_tuner_completed)
+	_hud.thermal_completed.connect(GameState.log_thermal_experiment)
 	_hud.tuner_retune_requested.connect(_on_tuner_retune)
 	_hud.pause_requested.connect(_open_pause_menu)
 	_hud.guitar_purchased.connect(_on_guitar_purchased)
@@ -66,9 +87,10 @@ func _ready() -> void:
 		{"label": "Apartment", "pos": Vector3(-11.0, 0.0, -5.5), "color": Color(0.35, 0.85, 0.55)},
 		{"label": "Guitar Store", "pos": Vector3(10.5, 0.0, -9.0), "color": Color(0.98, 0.72, 0.25)},
 		{"label": "Teaching Studio", "pos": Vector3(11.0, 0.0, 21.5), "color": Color(0.32, 0.82, 0.98)},
-		{"label": "Thermal Lab (Soon)", "pos": Vector3(-5.5, 0.0, 21.5), "color": Color(0.60, 0.64, 0.70)},
-		{"label": "Cryo / Materials", "pos": Vector3(-19.5, 0.0, 21.5), "color": Color(0.60, 0.64, 0.70)},
-		{"label": "Venue / Aerospace", "pos": Vector3(26.0, 0.0, 18.0), "color": Color(0.60, 0.64, 0.70)},
+		{"label": "Thermal & Cryo", "pos": Vector3(-5.5, 0.0, 21.5), "color": Color(0.60, 0.64, 0.70)},
+		{"label": "Materials", "pos": Vector3(-19.5, 0.0, 21.5), "color": Color(0.60, 0.64, 0.70)},
+		{"label": "Venue", "pos": Vector3(24.5, 0.0, 18.0), "color": Color(0.80, 0.69, 0.52)},
+		{"label": "Aerospace", "pos": Vector3(35.5, 0.0, 6.5), "color": Color(0.61, 0.75, 0.95)},
 	])
 
 	_thermo = ThermoClient.new()
@@ -80,6 +102,7 @@ func _ready() -> void:
 	_thermo.check_health()
 
 	_build_pause_menu()
+	_setup_guide_beacon()
 
 	_refresh_guitar_props(GameState.purchased_guitar)
 	if _andrew_char != null:
@@ -127,10 +150,9 @@ func _capture_snapshots() -> void:
 	# Preview open guitar case with purchased custom guitar inside apartment
 	var sample_spec := _shop_catalog[1].duplicate(true)
 	GameState.purchased_guitar = sample_spec
+	GameState.guitar_location = GameState.GuitarLocation.OPEN_CASE
 	GameState.ownership_phase = 3
 	_refresh_guitar_props(sample_spec)
-	if _home_case_lid != null:
-		_home_case_lid.rotation_degrees.y = -105.0
 	cam.position = Vector3(-9.2, 1.45, -5.6)
 	cam.look_at(Vector3(-8.2, 0.25, -7.0))
 	for _k in range(4):
@@ -186,6 +208,7 @@ func _play_intro() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_world_guidance(delta)
 	if not _experiment_active:
 		return
 	_poll_timer += delta
@@ -223,11 +246,17 @@ func _on_mission2_tuner_completed() -> void:
 		"Well done, %s! All 6 strings are tuned within +-3.0 cents. You just verified the ideal vibrating-string relationship:" % GameState.player_name,
 		"  f = (1 / 2L) * sqrt(F / mu)  [See Research Notebook [N] for full LaTeX equation, assumptions, and saved log!]",
 		"Holding L and mu constant, turning a peg changes tension F, shifting pitch f proportional to sqrt(F). Remember: this is a mechanical law, NOT a thermodynamic law.",
-		"Next in AME 310: we'll expose your guitar to cold, heat, and orbital vacuum to see how thermal expansion changes L and tension F!"
+		"Lift your guitar from the cradle and head to Katrina's Cryo Lab. You'll move the cold guitar into warm air and listen to its pitch change."
 	], _penkova_char)
 
 
 func _on_modal_closed() -> void:
+	if _mounted_lab != 0 and not _hud.is_modal_open():
+		_mounted_lab = 0
+		_move_instrument(_guitar_prop, _player.get_held_anchor(), _held_guitar_pose(), .43, .07, func() -> void:
+			_player.set_ui_locked(false)
+		)
+		return
 	if _active_speaker_char != null:
 		_active_speaker_char.set_talking(false)
 		_active_speaker_char = null
@@ -254,79 +283,241 @@ func _open_guitar_inspect(spec: Dictionary) -> void:
 
 func _on_guitar_purchased(spec: Dictionary) -> void:
 	_refresh_guitar_props(spec)
+	_hud.show_notification("Purchased %s! Pick up your hardshell case on the counter beside Andrew [E]." % str(spec.get("name", "guitar")))
 	_player.set_ui_locked(false)
 
 
 func _on_custom_setup_applied(spec: Dictionary) -> void:
+	_guitar_prop_spec_sig = ""
 	_refresh_guitar_props(spec)
 	_hud.show_notification("Updated %s setup and saved!" % str(spec.get("name", "Guitar")))
 	_player.set_ui_locked(false)
 
 
-func _refresh_guitar_props(spec: Dictionary) -> void:
-	var has_guitar := not spec.is_empty()
-	var glb_path := str(spec.get("glb", "res://assets/models/guitar_lp.glb"))
-	var phase := GameState.ownership_phase
+func _held_case_pose() -> Transform3D:
+	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(-18.0), deg_to_rad(-72.0), deg_to_rad(12.0))).scaled(Vector3.ONE * 0.42), Vector3(0.0, -0.22, 0.0))
 
-	if _player != null:
-		if phase == 1:
-			_player.set_carried_item("case", spec)
-		elif phase == 4:
-			_player.set_carried_item("guitar", spec)
-		else:
-			_player.set_carried_item("none")
 
-	if _home_case_anchor != null:
-		var show_case := has_guitar and phase in [2, 3]
-		_home_case_anchor.visible = show_case
-		if _case_guitar_node != null:
-			_case_guitar_node.queue_free()
-			_case_guitar_node = null
-		if show_case and phase == 3:
-			_case_guitar_node = _spawn_glb(glb_path, Vector3(0.0, 0.04, 0.04), Vector3.ZERO)
-			if _case_guitar_node != null:
-				GuitarCatalog.apply_visual_spec(_case_guitar_node, spec)
-				_home_case_anchor.add_child(_case_guitar_node)
-		if _home_case_interact != null and _home_case_interact.has_meta("interact_owner"):
-			var ow: Interactable = _home_case_interact.get_meta("interact_owner")
-			_home_case_interact.set_collision_layer_value(1, phase in [1, 2, 3])
-			match phase:
-				1:
-					ow.prompt_text = "[E] Set Down Guitar Case"
-				2:
-					ow.prompt_text = "[E] Open Guitar Case"
-				3:
-					ow.prompt_text = "[E] Lift %s Out of Case" % str(spec.get("name", "Guitar"))
-				_:
-					ow.prompt_text = ""
+func _held_guitar_pose() -> Transform3D:
+	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(14.0), deg_to_rad(-35.0), deg_to_rad(26.0))).scaled(Vector3.ONE * 0.46), Vector3(-0.04, -0.24, 0.0))
 
-	if _home_stand_anchor != null:
-		if _home_guitar_node != null:
-			_home_guitar_node.queue_free()
-			_home_guitar_node = null
-		if has_guitar and phase >= 5:
-			_home_guitar_node = _spawn_glb(glb_path, Vector3(0.0, 0.076, 0.090), Vector3(-12.0, 0.0, 0.0))
-			if _home_guitar_node != null:
-				GuitarCatalog.apply_visual_spec(_home_guitar_node, spec)
-				_home_stand_anchor.add_child(_home_guitar_node)
-		if _home_stand_interact != null and _home_stand_interact.has_meta("interact_owner"):
-			var sow: Interactable = _home_stand_interact.get_meta("interact_owner")
-			if phase == 4 and has_guitar:
-				sow.prompt_text = "[E] Place %s on Stand" % str(spec.get("name", "Guitar"))
-			elif phase >= 5 and has_guitar:
-				sow.prompt_text = "[E] Strum %s" % str(spec.get("name", "Guitar"))
+
+func _ensure_props(spec: Dictionary) -> void:
+	if _case_prop == null:
+		_case_prop = _spawn_glb("res://assets/models/guitar_case.glb", Vector3.ZERO, Vector3.ZERO)
+		if _case_prop != null:
+			_case_prop.name = "PhysicalGuitarCase"
+			add_child(_case_prop)
+			_case_lid = _case_prop.find_child("CaseLidPivot", true, false) as Node3D
+
+	var gear_d: Dictionary = spec.get("gear", {})
+	var vis_d: Dictionary = spec.get("visual", {})
+	var sig := "%s|%s|%s|%s|%s" % [str(spec.get("glb", "")), str(vis_d.get("finish", "")), str(vis_d.get("hardware", "")), str(gear_d.get("bridge", "")), str(gear_d.get("nut", ""))]
+	if not spec.is_empty() and (_guitar_prop == null or sig != _guitar_prop_spec_sig):
+		var old_parent: Node = _guitar_prop.get_parent() if _guitar_prop != null else null
+		var old_tf: Transform3D = _guitar_prop.transform if _guitar_prop != null else Transform3D.IDENTITY
+		if _guitar_prop != null:
+			_guitar_prop.queue_free()
+			_guitar_prop = null
+		var glb_path := str(spec.get("glb", "res://assets/models/guitar_lp.glb"))
+		_guitar_prop = _spawn_glb(glb_path, Vector3.ZERO, Vector3.ZERO)
+		if _guitar_prop != null:
+			_guitar_prop.name = "PhysicalOwnedGuitar"
+			GuitarCatalog.apply_visual_spec(_guitar_prop, spec)
+			if old_parent != null:
+				old_parent.add_child(_guitar_prop)
+				_guitar_prop.transform = old_tf
 			else:
-				sow.prompt_text = "[E] Guitar Stand (Empty)"
+				add_child(_guitar_prop)
+		_guitar_prop_spec_sig = sig
 
-	if _studio_stand_anchor != null:
-		if _studio_guitar_node != null:
-			_studio_guitar_node.queue_free()
-			_studio_guitar_node = null
-		if has_guitar and GameState.mission1_stage >= 4:
-			_studio_guitar_node = _spawn_glb(glb_path, Vector3(0.0, 0.076, 0.090), Vector3(-12.0, 0.0, 0.0))
-			if _studio_guitar_node != null:
-				GuitarCatalog.apply_visual_spec(_studio_guitar_node, spec)
-				_studio_stand_anchor.add_child(_studio_guitar_node)
+
+func _move_instrument(node: Node3D, new_parent: Node3D, target_local: Transform3D, duration: float = 0.48, arc_height: float = 0.08, on_landed: Callable = Callable()) -> void:
+	if node == null or new_parent == null:
+		if on_landed.is_valid():
+			on_landed.call()
+		return
+	if _move_tween != null and _move_tween.is_valid():
+		_move_tween.kill()
+	node.visible = true
+	if node.get_parent() == null:
+		new_parent.add_child(node)
+		node.transform = target_local
+		if on_landed.is_valid():
+			on_landed.call()
+		return
+	var was_visible := node.visible
+	node.reparent(new_parent, true)
+	node.visible = was_visible
+	var start_pos := node.position
+	var start_scale := node.scale
+	var start_q := node.basis.orthonormalized().get_rotation_quaternion().normalized()
+	var end_pos := target_local.origin
+	var end_scale := target_local.basis.get_scale()
+	var end_q := target_local.basis.orthonormalized().get_rotation_quaternion().normalized()
+	_handling_item = true
+	_move_tween = create_tween()
+	_move_tween.set_trans(Tween.TRANS_CUBIC)
+	_move_tween.set_ease(Tween.EASE_IN_OUT)
+	_move_tween.tween_method(func(t: float) -> void:
+		if not is_instance_valid(node):
+			return
+		var arc := sin(t * PI) * arc_height
+		node.position = start_pos.lerp(end_pos, t) + Vector3(0.0, arc, 0.0)
+		var q := start_q.slerp(end_q, t)
+		var sc := start_scale.lerp(end_scale, t)
+		node.basis = Basis(q).scaled(sc)
+	, 0.0, 1.0, duration)
+	_move_tween.finished.connect(func() -> void:
+		_handling_item = false
+		if is_instance_valid(node):
+			node.transform = target_local
+		if on_landed.is_valid():
+			on_landed.call()
+	)
+
+
+func _set_interact_prompt(body: StaticBody3D, enabled: bool, text: String = "") -> void:
+	if body == null:
+		return
+	body.set_collision_layer_value(1, enabled)
+	if body.has_meta("interact_owner"):
+		var ow: Interactable = body.get_meta("interact_owner")
+		ow.prompt_text = text
+
+
+func _refresh_guitar_props(spec: Dictionary, animate: bool = false) -> void:
+	var has_guitar := not spec.is_empty()
+	_ensure_props(spec)
+	var loc := GameState.guitar_location
+	var phase := GameState.ownership_phase
+	var held_anchor: Node3D = _player.get_held_anchor() if _player != null else null
+	var gname := str(spec.get("name", "Guitar"))
+
+	if not has_guitar or loc == GameState.GuitarLocation.NONE:
+		if _case_prop != null:
+			_case_prop.visible = false
+		if _guitar_prop != null:
+			_guitar_prop.visible = false
+		_set_interact_prompt(_checkout_pickup, false, "")
+		_set_interact_prompt(_home_case_interact, false, "")
+		_set_interact_prompt(_home_stand_interact, true, "[E] Guitar Stand (Empty)")
+		_set_interact_prompt(_studio_pickup, false, "")
+		return
+
+	# Position/parent Case Prop cleanly according to guitar_location
+	if _case_prop != null:
+		match loc:
+			GameState.GuitarLocation.CHECKOUT:
+				_case_prop.visible = true
+				if _case_lid != null:
+					_case_lid.rotation_degrees.y = 0.0
+				if _case_prop.get_parent() != _checkout_case_anchor:
+					_case_prop.reparent(_checkout_case_anchor, false)
+				_case_prop.transform = Transform3D.IDENTITY
+			GameState.GuitarLocation.CARRY_CASE:
+				_case_prop.visible = true
+				if _case_lid != null:
+					_case_lid.rotation_degrees.y = 0.0
+				if held_anchor != null:
+					if animate:
+						_move_instrument(_case_prop, held_anchor, _held_case_pose(), 0.44, 0.07)
+					else:
+						_case_prop.reparent(held_anchor, false)
+						_case_prop.transform = _held_case_pose()
+			GameState.GuitarLocation.OPEN_CASE:
+				_case_prop.visible = true
+				if _case_prop.get_parent() != _home_case_anchor:
+					if animate:
+						_move_instrument(_case_prop, _home_case_anchor, Transform3D.IDENTITY, 0.46, 0.06, func() -> void:
+							AudioManager.play_door()
+						)
+					else:
+						_case_prop.reparent(_home_case_anchor, false)
+						_case_prop.transform = Transform3D.IDENTITY
+				if _case_lid != null and not animate:
+					_case_lid.rotation_degrees.y = -105.0 if phase >= 3 else 0.0
+			_:
+				# After lifting guitar out, leave the neat empty hardshell case closed beside the stand at home
+				_case_prop.visible = true
+				if _case_lid != null:
+					_case_lid.rotation_degrees.y = 0.0
+				if _case_prop.get_parent() != _home_case_anchor:
+					_case_prop.reparent(_home_case_anchor, false)
+				_case_prop.transform = Transform3D.IDENTITY
+
+	# Position/parent Guitar Prop cleanly according to guitar_location
+	if _guitar_prop != null:
+		match loc:
+			GameState.GuitarLocation.CHECKOUT, GameState.GuitarLocation.CARRY_CASE:
+				_guitar_prop.visible = false
+			GameState.GuitarLocation.OPEN_CASE:
+				if phase >= 3:
+					_guitar_prop.visible = true
+					_guitar_prop.reparent(_case_prop, false)
+					_guitar_prop.transform = _case_guitar_pose()
+				else:
+					_guitar_prop.visible = false
+			GameState.GuitarLocation.CARRY_GUITAR:
+				_guitar_prop.visible = true
+				if held_anchor != null:
+					if animate:
+						_move_instrument(_guitar_prop, held_anchor, _held_guitar_pose(), 0.46, 0.09)
+					else:
+						_guitar_prop.reparent(held_anchor, false)
+						_guitar_prop.transform = _held_guitar_pose()
+			GameState.GuitarLocation.HOME_STAND:
+				_guitar_prop.visible = true
+				if animate:
+					_move_instrument(_guitar_prop, _home_stand_anchor, _stand_pose(), 0.50, 0.10, func() -> void:
+						AudioManager.play_guitar_pluck(float(spec.get("freq", 220.0)), float(spec.get("brightness", 0.5)))
+					)
+				else:
+					_guitar_prop.reparent(_home_stand_anchor, false)
+					_guitar_prop.transform = _stand_pose()
+			GameState.GuitarLocation.STUDIO_BENCH:
+				_guitar_prop.visible = true
+				if animate:
+					_move_instrument(_guitar_prop, _studio_stand_anchor, _stand_pose(), 0.48, 0.10, func() -> void:
+						AudioManager.play_guitar_pluck(float(spec.get("freq", 220.0)), float(spec.get("brightness", 0.5)))
+					)
+				else:
+					_guitar_prop.reparent(_studio_stand_anchor, false)
+					_guitar_prop.transform = _stand_pose()
+
+	# Update contextual prompts strictly from current state
+	_set_interact_prompt(_checkout_pickup, loc == GameState.GuitarLocation.CHECKOUT, "[E] Pick Up Hardshell Case (%s)" % gname)
+
+	match loc:
+		GameState.GuitarLocation.CARRY_CASE:
+			_set_interact_prompt(_home_case_interact, true, "[E] Set Down Guitar Case")
+		GameState.GuitarLocation.OPEN_CASE:
+			if phase <= 2:
+				_set_interact_prompt(_home_case_interact, true, "[E] Open Guitar Case Latches")
+			else:
+				_set_interact_prompt(_home_case_interact, true, "[E] Lift %s Out of Case" % gname)
+		_:
+			_set_interact_prompt(_home_case_interact, false, "")
+
+	if loc == GameState.GuitarLocation.CARRY_GUITAR:
+		_set_interact_prompt(_home_stand_interact, true, "[E] Place %s on Stand" % gname)
+	elif loc == GameState.GuitarLocation.HOME_STAND:
+		if GameState.mission1_stage >= 4:
+			_set_interact_prompt(_home_stand_interact, true, "[E] Pick Up %s (Carry to Studio)" % gname)
+		else:
+			_set_interact_prompt(_home_stand_interact, true, "[E] Strum %s" % gname)
+	else:
+		_set_interact_prompt(_home_stand_interact, true, "[E] Guitar Stand (%s Elsewhere)" % gname)
+
+	if _studio_pickup != null:
+		if loc == GameState.GuitarLocation.CARRY_GUITAR:
+			_set_interact_prompt(_studio_pickup, true, "[E] Set %s in Studio Cradle" % gname)
+		elif loc == GameState.GuitarLocation.STUDIO_BENCH and GameState.mission2_stage >= 2:
+			_set_interact_prompt(_studio_pickup, true, "[E] Pick Up %s (Take Home)" % gname)
+		elif loc == GameState.GuitarLocation.HOME_STAND and GameState.mission1_stage >= 4:
+			_set_interact_prompt(_studio_pickup, true, "[E] Place %s in Studio Cradle" % gname)
+		else:
+			_set_interact_prompt(_studio_pickup, false, "")
 
 
 func _apply_graphics_preset() -> void:
@@ -457,7 +648,7 @@ func _build_pause_menu() -> void:
 	sv.add_child(bob)
 
 	var hints := CheckButton.new()
-	hints.text = "Show Educational Hints"
+	hints.text = "Navigation Guidance & Hints [G]"
 	hints.button_pressed = GameState.show_hints
 	sv.add_child(hints)
 
@@ -499,6 +690,8 @@ func _lbl(text: String) -> Label:
 
 
 func _open_pause_menu() -> void:
+	if _handling_item:
+		return
 	_pause_panel.visible = true
 	_player.set_ui_locked(true)
 
@@ -668,11 +861,11 @@ func _build_apartment() -> void:
 	# Door frame & working front door (flush with sidewalk at y=0.11!)
 	_deco_box(Vector3(0.08, 2.24, 0.28), origin + Vector3(-0.64, 1.24, 3.88), trim)
 	_deco_box(Vector3(0.08, 2.24, 0.28), origin + Vector3(0.64, 1.24, 3.88), trim)
-	var apt_door := HingedDoor.new()
-	apt_door.name = "ApartmentDoor"
-	apt_door.position = origin + Vector3(-0.60, 0.12, 3.88)
-	add_child(apt_door)
-	apt_door.setup(1.20, 2.20, 0.07, Color(0.38, 0.24, 0.15), "Apartment Door", -1.0)
+	_apt_door = SlidingDoor.new()
+	_apt_door.name = "ApartmentDoor"
+	_apt_door.position = origin + Vector3(-0.60, 0.12, 3.88)
+	add_child(_apt_door)
+	_apt_door.setup(1.20, 2.20, 0.07, Color(0.38, 0.24, 0.15), "Apartment Door", 1.0)
 	_add_sign(origin + Vector3(0, 2.86, 4.08), "APT 4B — STUDENT HOME", Color(0.98, 0.96, 0.90))
 
 	var apt_light := OmniLight3D.new()
@@ -755,10 +948,6 @@ func _build_apartment() -> void:
 	_home_case_anchor.position = origin + Vector3(2.55, 0.165, -1.45)
 	_home_case_anchor.rotation_degrees = Vector3(-90.0, -15.0, 0.0)
 	add_child(_home_case_anchor)
-	_home_case_node = _spawn_glb("res://assets/models/guitar_case.glb", Vector3.ZERO, Vector3.ZERO)
-	if _home_case_node != null:
-		_home_case_anchor.add_child(_home_case_node)
-		_home_case_lid = _home_case_node.find_child("CaseLidPivot", true, false) as Node3D
 
 	_home_case_interact = _make_interact_box(
 		"HomeGuitarCaseZone",
@@ -766,29 +955,33 @@ func _build_apartment() -> void:
 		origin + Vector3(2.55, 0.48, -1.45),
 		"[E] Guitar Case",
 		func(_actor: Node) -> void:
-			if GameState.purchased_guitar.is_empty() or GameState.mission1_stage != 3:
+			if _handling_item or GameState.purchased_guitar.is_empty():
 				return
-			var p := GameState.ownership_phase
-			if p == 1:
+			var loc := GameState.guitar_location
+			if loc == GameState.GuitarLocation.CARRY_CASE:
+				GameState.guitar_location = GameState.GuitarLocation.OPEN_CASE
 				GameState.ownership_phase = 2
-				if _home_case_lid != null:
-					_home_case_lid.rotation_degrees.y = 0.0
-				AudioManager.play_door()
-				_hud.show_notification("Set down guitar case. Press [E] again to open the latches!")
-			elif p == 2:
+				if _case_lid != null:
+					_case_lid.rotation_degrees.y = 0.0
+				_hud.show_notification("Set down guitar case beside your stand. Press [E] again to unlatch and open!")
+				GameState.save_game()
+				GameState.state_changed.emit()
+				_refresh_guitar_props(GameState.purchased_guitar, true)
+			elif loc == GameState.GuitarLocation.OPEN_CASE and GameState.ownership_phase <= 2:
 				GameState.ownership_phase = 3
-				if _home_case_lid != null:
-					var tw := create_tween()
-					tw.tween_property(_home_case_lid, "rotation_degrees:y", -105.0, 0.45).set_trans(Tween.TRANS_SINE)
 				AudioManager.play_click()
-				_hud.show_notification("Case opened! Inspect your guitar inside, then press [E] to lift it out.")
-			elif p == 3:
-				GameState.ownership_phase = 4
-				AudioManager.play_guitar_pluck(float(GameState.purchased_guitar.get("freq", 220.0)))
-				_hud.show_notification("Holding %s! Turn to the stand and press [E] to place it." % str(GameState.purchased_guitar.get("name", "guitar")))
-			GameState.save_game()
-			GameState.state_changed.emit()
-			_refresh_guitar_props(GameState.purchased_guitar)
+				_refresh_guitar_props(GameState.purchased_guitar, false)
+				if _case_lid != null:
+					var tw := create_tween()
+					tw.tween_property(_case_lid, "rotation_degrees:y", -105.0, 0.48).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+				_hud.show_notification("Case opened! Press [E] to lift your %s out." % str(GameState.purchased_guitar.get("name", "guitar")))
+				GameState.save_game()
+				GameState.state_changed.emit()
+			elif loc == GameState.GuitarLocation.OPEN_CASE and GameState.ownership_phase >= 3:
+				GameState.move_guitar(GameState.GuitarLocation.CARRY_GUITAR)
+				AudioManager.play_guitar_pluck(float(GameState.purchased_guitar.get("freq", 220.0)), float(GameState.purchased_guitar.get("brightness", 0.5)))
+				_hud.show_notification("Carrying %s! Turn to your stand and press [E] to place it." % str(GameState.purchased_guitar.get("name", "guitar")))
+				_refresh_guitar_props(GameState.purchased_guitar, true)
 	)
 
 	_home_stand_anchor = Node3D.new()
@@ -805,25 +998,50 @@ func _build_apartment() -> void:
 		origin + Vector3(3.45, 0.75, -1.55),
 		"[E] Guitar Stand",
 		func(_actor: Node) -> void:
-			if GameState.mission1_stage == 3 and not GameState.purchased_guitar.is_empty():
-				if GameState.ownership_phase < 4:
-					match GameState.ownership_phase:
-						1: _hud.show_notification("Set your guitar case down beside the stand first [E]!")
-						2: _hud.show_notification("Open the guitar case beside the stand first [E]!")
-						3: _hud.show_notification("Lift the guitar out of the open case first [E]!")
-					return
-				AudioManager.play_purchase()
-				GameState.complete_mission1()
-				_refresh_guitar_props(GameState.purchased_guitar)
-				_open_dialogue("Mission 1 Complete!", [
-					"You gently set your new %s onto its upright stand beside your amp." % str(GameState.purchased_guitar.get("name", "guitar")),
-					"You just got a message from Dr. Anita Penkova: 'Welcome to AME 310! Bring your guitar to the University Teaching Studio across University Ave for an introductory tuning lab.'"
-				])
-			elif not GameState.purchased_guitar.is_empty():
-				AudioManager.play_guitar_pluck(float(GameState.purchased_guitar.get("freq", 220.0)))
-				_hud.show_notification("Strummed your %s!" % str(GameState.purchased_guitar.get("name", "guitar")))
-			else:
+			if _handling_item:
+				return
+			if GameState.purchased_guitar.is_empty():
 				_hud.show_notification("Your guitar stand is empty. Visit Thermal Fret & Luthiery!")
+				return
+			var loc := GameState.guitar_location
+			if loc == GameState.GuitarLocation.CARRY_CASE or loc == GameState.GuitarLocation.OPEN_CASE or loc == GameState.GuitarLocation.CHECKOUT:
+				match loc:
+					GameState.GuitarLocation.CHECKOUT:
+						_hud.show_notification("Pick up your guitar case at checkout in Thermal Fret & Luthiery first!")
+					GameState.GuitarLocation.CARRY_CASE:
+						_hud.show_notification("Set the guitar case down on the floor beside your stand first [E]!")
+					GameState.GuitarLocation.OPEN_CASE:
+						if GameState.ownership_phase <= 2:
+							_hud.show_notification("Open the guitar case beside your stand first [E]!")
+						else:
+							_hud.show_notification("Lift the guitar out of the open case first [E]!")
+				return
+			if loc == GameState.GuitarLocation.CARRY_GUITAR:
+				if GameState.mission1_stage == 3:
+					AudioManager.play_purchase()
+					GameState.complete_mission1()
+					_refresh_guitar_props(GameState.purchased_guitar, true)
+					_open_dialogue("Mission 1 Complete!", [
+						"You gently set your new %s onto its upright stand beside your amp." % str(GameState.purchased_guitar.get("name", "guitar")),
+						"You just got a message from Dr. Anita Penkova: 'Welcome to AME 310! Pick up your guitar and bring it to the University Teaching Studio across University Ave for an introductory tuning lab.'"
+					])
+				else:
+					GameState.move_guitar(GameState.GuitarLocation.HOME_STAND)
+					_refresh_guitar_props(GameState.purchased_guitar, true)
+					_hud.show_notification("Set your %s onto your apartment stand." % str(GameState.purchased_guitar.get("name", "guitar")))
+			elif loc == GameState.GuitarLocation.HOME_STAND:
+				if GameState.mission1_stage >= 4 and GameState.mission2_stage < 3:
+					GameState.move_guitar(GameState.GuitarLocation.CARRY_GUITAR)
+					AudioManager.play_guitar_pluck(float(GameState.purchased_guitar.get("freq", 220.0)), float(GameState.purchased_guitar.get("brightness", 0.5)))
+					_refresh_guitar_props(GameState.purchased_guitar, true)
+					_hud.show_notification("Carrying %s! Head across University Ave to the Teaching Studio." % str(GameState.purchased_guitar.get("name", "guitar")))
+				else:
+					AudioManager.play_guitar_pluck(float(GameState.purchased_guitar.get("freq", 220.0)), float(GameState.purchased_guitar.get("brightness", 0.5)))
+					_hud.show_notification("Strummed your %s!" % str(GameState.purchased_guitar.get("name", "guitar")))
+			else:
+				GameState.move_guitar(GameState.GuitarLocation.HOME_STAND)
+				_refresh_guitar_props(GameState.purchased_guitar, true)
+				_hud.show_notification("Placed your %s back on your apartment stand." % str(GameState.purchased_guitar.get("name", "guitar")))
 	)
 
 
@@ -864,11 +1082,11 @@ func _build_guitar_store() -> void:
 	_deco_box(Vector3(8.8, 2.30, 0.05), origin + Vector3(5.38, 2.08, 7.38), _glass_mat())
 	_deco_box(Vector3(19.6, 0.18, 1.40), origin + Vector3(0, 3.00, 8.08), _mat(Color(0.14, 0.24, 0.34), 0.72, 0.0))
 
-	var shop_door := HingedDoor.new()
-	shop_door.name = "GuitarStoreDoor"
-	shop_door.position = origin + Vector3(-0.74, 0.12, 7.38)
-	add_child(shop_door)
-	shop_door.setup(1.48, 2.35, 0.07, Color(0.18, 0.28, 0.36), "Guitar Store Door", -1.0)
+	_shop_door = SlidingDoor.new()
+	_shop_door.name = "GuitarStoreDoor"
+	_shop_door.position = origin + Vector3(-0.74, 0.12, 7.38)
+	add_child(_shop_door)
+	_shop_door.setup(1.48, 2.35, 0.07, Color(0.18, 0.28, 0.36), "Guitar Store Door", 1.0)
 
 	# Trigger inside store to advance stage 0 -> 1
 	var shop_area := Area3D.new()
@@ -899,7 +1117,7 @@ func _build_guitar_store() -> void:
 			add_child(sl)
 
 	# Section Signage inside Showroom
-	_add_sign(origin + Vector3(0.0, 3.55, -7.20), "ELECTRIC HERITAGE WALL (12 MODELS)", Color(0.96, 0.84, 0.46))
+	_add_sign(origin + Vector3(0.0, 3.55, -7.20), "ELECTRIC HERITAGE WALL", Color(0.96, 0.84, 0.46))
 	_add_sign(origin + Vector3(-9.68, 3.45, -1.2), "CUSTOM & SHRED ALCOVE", Color(0.70, 0.88, 1.0)).rotation_degrees = Vector3(0, 90, 0)
 	_add_sign(origin + Vector3(9.68, 3.45, -1.2), "ACOUSTIC GALLERY", Color(0.96, 0.84, 0.46)).rotation_degrees = Vector3(0, -90, 0)
 
@@ -907,6 +1125,10 @@ func _build_guitar_store() -> void:
 	_deco_box(Vector3(18.0, 2.8, 0.06), origin + Vector3(0.0, 1.85, -7.24), dark_slat)
 	_deco_box(Vector3(0.06, 2.8, 11.5), origin + Vector3(-9.72, 1.85, -0.8), dark_slat)
 	_deco_box(Vector3(0.06, 2.8, 11.5), origin + Vector3(9.72, 1.85, -0.8), slat_wood)
+
+	var rail := _mat(Color("#422d26"), .83, .0)
+	for i in range(12):
+		_deco_box(Vector3(18.0, .018, .024), origin + Vector3(0, .32 + float(i) * .24, -7.196), rail)
 
 	# 1) NORTH ELECTRIC HERO WALL (indices 0..11)
 	for i in range(12):
@@ -919,13 +1141,38 @@ func _build_guitar_store() -> void:
 		if g_node != null:
 			GuitarCatalog.apply_visual_spec(g_node, spec)
 			add_child(g_node)
+		_add_guitar_tag(origin + Vector3(gx, 1.06, -7.05), Vector3.ZERO, spec)
 		_make_interact_box(
 			"Inspect_" + str(spec["id"]),
-			Vector3(1.15, 1.60, 1.00),
-			origin + Vector3(gx, 1.75, -6.75),
+			Vector3(1.15, 1.28, .62),
+			origin + Vector3(gx, 2.00, -6.88),
 			"[E] Inspect %s ($%d)" % [str(spec["name"]), int(spec["price"])],
 			func(_actor: Node) -> void:
 				_open_guitar_inspect(spec)
+		)
+
+	# The lower row offers additional finishes on the same body families.
+	var lower_finishes := ["surf_green", "nebula_violet", "olympic_white", "goldtop", "emerald_burst", "obsidian"]
+	for i in range(12):
+		var spec := _shop_catalog[i].duplicate(true)
+		var finish: String = lower_finishes[i % lower_finishes.size()]
+		var finish_item := GuitarCatalog.find_item(GuitarCatalog.FINISHES, finish)
+		spec["id"] = str(spec["id"]) + "_wall_" + finish
+		spec["name"] = "%s · %s" % [spec["name"], finish_item["name"]]
+		spec["visual"]["finish"] = finish
+		spec["notes"] = "Showroom finish: " + str(finish_item["name"])
+		spec["price"] = mini(495, int(spec["price"]) + int(finish_item["cost"]))
+		var gx := -8.25 + float(i) * 1.50
+		var pos := origin + Vector3(gx, .18, -7.08)
+		var guitar := _spawn_glb(str(spec["glb"]), pos, Vector3.ZERO)
+		GuitarCatalog.apply_visual_spec(guitar, spec)
+		add_child(guitar)
+		var mount := _spawn_glb("res://assets/models/wall_mount.glb", pos + Vector3(0, .84, -.13), Vector3.ZERO)
+		add_child(mount)
+		_add_guitar_tag(origin + Vector3(gx, .16, -6.97), Vector3.ZERO, spec)
+		_make_interact_box("Inspect_" + str(spec["id"]), Vector3(1.06, 1.07, .55),
+			origin + Vector3(gx, .72, -6.92), "[E] Inspect %s" % spec["name"],
+			func(_actor: Node) -> void: _open_guitar_inspect(spec)
 		)
 
 	# 2) WEST CUSTOM & METAL GALLERY (indices 12..19)
@@ -939,6 +1186,7 @@ func _build_guitar_store() -> void:
 		if g_node != null:
 			GuitarCatalog.apply_visual_spec(g_node, spec)
 			add_child(g_node)
+		_add_guitar_tag(origin + Vector3(-9.50, 1.06, gz), Vector3(0, 90, 0), spec)
 		_make_interact_box(
 			"Inspect_" + str(spec["id"]),
 			Vector3(1.00, 1.60, 1.10),
@@ -959,6 +1207,7 @@ func _build_guitar_store() -> void:
 		if g_node != null:
 			GuitarCatalog.apply_visual_spec(g_node, spec)
 			add_child(g_node)
+		_add_guitar_tag(origin + Vector3(9.46, 1.04, gz), Vector3(0, -90, 0), spec)
 		_make_interact_box(
 			"Inspect_" + str(spec["id"]),
 			Vector3(1.00, 1.60, 1.10),
@@ -983,6 +1232,7 @@ func _build_guitar_store() -> void:
 				GuitarCatalog.apply_visual_spec(g_node, spec)
 				st.add_child(g_node)
 		var front_off := 0.35 if rack_rot[i] == 0.0 else -0.35
+		_add_guitar_tag(origin + Vector3(rack_x[i], 0.38, rack_z[i] + front_off * 0.65), Vector3(-28.0 if rack_rot[i] == 0.0 else 28.0, rack_rot[i], 0.0), spec)
 		_make_interact_box(
 			"Inspect_" + str(spec["id"]),
 			Vector3(0.95, 1.40, 0.75),
@@ -1043,6 +1293,27 @@ func _build_guitar_store() -> void:
 			var mode := "buy_custom" if GameState.purchased_guitar_id.is_empty() else "modify_owned"
 			var base_spec: Dictionary = GameState.purchased_guitar if mode == "modify_owned" else _shop_catalog[0]
 			_hud.open_customizer(mode, base_spec)
+	)
+
+	# Explicit Checkout Hardshell Case Anchor & Pickup Trigger on South Countertop beside Andrew
+	_checkout_case_anchor = Node3D.new()
+	_checkout_case_anchor.name = "CheckoutCaseAnchor"
+	_checkout_case_anchor.position = origin + Vector3(5.2, 1.13, 3.65)
+	_checkout_case_anchor.rotation_degrees = Vector3(-90.0, -90.0, 0.0)
+	add_child(_checkout_case_anchor)
+
+	_checkout_pickup = _make_interact_box(
+		"CheckoutCasePickup",
+		Vector3(1.15, 1.25, 1.35),
+		origin + Vector3(5.2, 1.35, 3.65),
+		"[E] Pick Up Hardshell Case",
+		func(_actor: Node) -> void:
+			if _handling_item or GameState.guitar_location != GameState.GuitarLocation.CHECKOUT:
+				return
+			GameState.move_guitar(GameState.GuitarLocation.CARRY_CASE)
+			AudioManager.play_click()
+			_refresh_guitar_props(GameState.purchased_guitar, true)
+			_hud.show_notification("Picked up your hardshell case! Carry it home to Apartment 4B.")
 	)
 
 	_andrew_char = StylizedCharacter.new()
@@ -1117,11 +1388,11 @@ func _build_teaching_studio() -> void:
 	_deco_box(Vector3(3.0, 1.7, 0.06), origin + Vector3(-3.12, 1.95, -4.38), _glass_mat())
 	_deco_box(Vector3(3.0, 1.7, 0.06), origin + Vector3(3.12, 1.95, -4.38), _glass_mat())
 
-	var studio_door := HingedDoor.new()
-	studio_door.name = "TeachingStudioDoor"
-	studio_door.position = origin + Vector3(-0.68, 0.12, -4.38)
-	add_child(studio_door)
-	studio_door.setup(1.36, 2.28, 0.07, Color(0.24, 0.20, 0.18), "Teaching Studio Door", 1.0)
+	_studio_door = SlidingDoor.new()
+	_studio_door.name = "TeachingStudioDoor"
+	_studio_door.position = origin + Vector3(-0.68, 0.12, -4.38)
+	add_child(_studio_door)
+	_studio_door.setup(1.36, 2.28, 0.07, Color(0.24, 0.20, 0.18), "Teaching Studio Door", -1.0)
 
 	var sign := _add_sign(origin + Vector3(0, 3.25, -4.60), "UNIVERSITY TEACHING STUDIO (M2)", Color(0.98, 0.86, 0.44))
 	sign.rotation_degrees = Vector3(0, 180, 0)
@@ -1237,30 +1508,51 @@ func _build_teaching_studio() -> void:
 				], _penkova_char)
 	)
 
-	# Tuning Station Workbench + Purchased Guitar Stand
+	# Tuning Station Workbench + Purchased Guitar Cradle
 	_static_box("TuningWorkbench", Vector3(2.2, 0.88, 1.0), origin + Vector3(1.4, 0.56, 2.3), _mat(Color(0.32, 0.24, 0.18), 0.5, 0.0))
 	_studio_stand_anchor = Node3D.new()
-	_studio_stand_anchor.position = origin + Vector3(1.4, 1.00, 2.3)
+	_studio_stand_anchor.position = origin + Vector3(1.80, 1.00, 2.3)
 	_studio_stand_anchor.rotation_degrees = Vector3(0, 180, 0)
 	add_child(_studio_stand_anchor)
 	var st_stand := _spawn_glb("res://assets/models/guitar_stand.glb", Vector3.ZERO, Vector3.ZERO)
 	if st_stand != null:
 		_studio_stand_anchor.add_child(st_stand)
 
-	_make_interact_box(
+	_studio_pickup = _make_interact_box(
+		"StudioCradleTrigger",
+		Vector3(0.90, 1.45, 1.15),
+		origin + Vector3(1.80, 1.35, 2.15),
+		"[E] Set Guitar in Studio Cradle",
+		func(_actor: Node) -> void:
+			if _handling_item or GameState.mission1_stage < 4 or GameState.purchased_guitar.is_empty():
+				return
+			if GameState.guitar_location == GameState.GuitarLocation.STUDIO_BENCH:
+				GameState.move_guitar(GameState.GuitarLocation.CARRY_GUITAR)
+				_refresh_guitar_props(GameState.purchased_guitar, true)
+				_hud.show_notification("Lifted %s from the studio cradle." % str(GameState.purchased_guitar.get("name", "guitar")))
+			else:
+				GameState.move_guitar(GameState.GuitarLocation.STUDIO_BENCH)
+				_refresh_guitar_props(GameState.purchased_guitar, true)
+				_hud.show_notification("Seated %s in the studio tuning cradle! Use the Workbench beside it [E]." % str(GameState.purchased_guitar.get("name", "guitar")))
+	)
+
+	_studio_setup = _make_interact_box(
 		"TuningStationTrigger",
-		Vector3(2.2, 1.5, 1.3),
-		origin + Vector3(1.4, 1.15, 2.1),
+		Vector3(1.05, 1.45, 1.20),
+		origin + Vector3(0.80, 1.15, 2.10),
 		"[E] Use Guitar Tuning Station",
 		func(_actor: Node) -> void:
 			if GameState.mission1_stage < 4:
 				_hud.show_notification("Buy your first guitar and place it at home first (Mission 1).")
 				return
+			if GameState.guitar_location != GameState.GuitarLocation.STUDIO_BENCH:
+				GameState.move_guitar(GameState.GuitarLocation.STUDIO_BENCH)
+				_refresh_guitar_props(GameState.purchased_guitar, true)
 			if GameState.mission2_stage < 2:
 				GameState.mission2_stage = 2
 				GameState.save_game()
 				GameState.state_changed.emit()
-			var gear: Dictionary = GameState.purchased_guitar.get("gear", {})
+			var gear := GameState.instrument_gear()
 			_player.set_ui_locked(true)
 			_hud.open_tuner(GameState.purchased_guitar)
 			_thermo.mission2_start(gear)
@@ -1273,8 +1565,7 @@ func _build_upcoming_campus_buildings() -> void:
 	var slate := _mat(Color(0.32, 0.38, 0.46), 0.84, 0.0)
 
 	# Thermal Engineering & Cryo Lab (South-Center) + Katrina (Cryo Specialist, female)
-	_static_box("ThermalLabBldg", Vector3(11.0, 5.2, 8.5), Vector3(-5.5, 2.6, 20.5), slate)
-	_add_sign(Vector3(-5.5, 3.2, 16.1), "THERMAL & CRYO LAB\n[Upcoming Missions 3-4]", Color(0.85, 0.92, 1.0)).rotation_degrees = Vector3(0, 180, 0)
+	_build_lab_shell("thermal", Vector3(-5.5, 0, 20.5), Vector2(11.0, 8.5), slate, "THERMAL & CRYO LAB", Color("#b6e9f2"))
 
 	_katrina_char = StylizedCharacter.new()
 	_katrina_char.name = "KatrinaNPC"
@@ -1299,18 +1590,16 @@ func _build_upcoming_campus_buildings() -> void:
 		"[E] Speak with Katrina (Cryo Specialist)",
 		func(_actor: Node) -> void:
 			_open_dialogue("Katrina — Cryo Specialist", [
-				"Brrr! Hey %s, I'm Katrina. Once you finish Dr. Penkova's tuning lab in the Teaching Studio, our Cryogenic Vault will open right here!" % GameState.player_name,
-				"We cool instruments down to -10°C so you can watch how string thermal contraction races ahead of neck contraction."
+				"Finish Dr. Penkova's tuning lesson, then bring your guitar to the cryo cradle just inside.",
+				"Pluck it cold. Once the air warms it, measure the outer strings and the neck to see which recovers first."
 			], _katrina_char)
 	)
 
 	# Materials Science & Luthiery Forge (South-West)
-	_static_box("MaterialsBldg", Vector3(10.0, 4.8, 8.5), Vector3(-19.5, 2.4, 20.5), _mat(Color(0.42, 0.44, 0.40), 0.86, 0.0))
-	_add_sign(Vector3(-19.5, 3.0, 16.1), "MATERIALS SCIENCE LAB\n[Upcoming Mission 8]", Color(0.90, 0.92, 0.85)).rotation_degrees = Vector3(0, 180, 0)
+	_build_lab_shell("materials", Vector3(-19.5, 0, 20.5), Vector2(10.0, 8.5), _mat(Color(.33, .38, .36), .86, 0.0), "MATERIALS SCIENCE LAB", Color("#d9e8b4"))
 
 	# Acoustics & Performance Venue (South-East) + Stephanie (Thermal & Orbital Engineer, female)
-	_static_box("VenueBldg", Vector3(10.0, 5.4, 8.5), Vector3(24.5, 2.7, 20.5), _mat(Color(0.24, 0.26, 0.32), 0.82, 0.0))
-	_add_sign(Vector3(24.5, 3.2, 16.1), "ACOUSTIC PERFORMANCE HALL\n[Upcoming Mission 6]", Color(0.98, 0.84, 0.52)).rotation_degrees = Vector3(0, 180, 0)
+	_build_lab_shell("venue", Vector3(24.5, 0, 20.5), Vector2(10.0, 8.5), _mat(Color(.30, .28, .36), .86, 0.0), "ACOUSTIC PERFORMANCE HALL", Color("#f4ce91"))
 
 	_stephanie_char = StylizedCharacter.new()
 	_stephanie_char.name = "StephanieNPC"
@@ -1336,7 +1625,7 @@ func _build_upcoming_campus_buildings() -> void:
 		func(_actor: Node) -> void:
 			_open_dialogue("Stephanie — Thermal & Orbital Engineer", [
 				"Hi %s! I'm Stephanie. We test extreme +50°C desert heat, spotlight transients, and radiative T^4 orbital vacuum heating!" % GameState.player_name,
-				"Complete Mission 2 with Dr. Penkova first, and bring a customized low-CTE guitar when our thermal chambers open!"
+				"The stage lights do more than illuminate the guitar. Pluck a sound-check note, then tune during the warm-up before the encore."
 			], _stephanie_char)
 	)
 
@@ -1346,8 +1635,130 @@ func _build_upcoming_campus_buildings() -> void:
 	_static_box("CampusPillarS", Vector3(1.1, 4.5, 1.1), gate + Vector3(0, 2.25, 2.8), brick)
 	_static_box("CampusArch", Vector3(0.9, 0.9, 6.8), gate + Vector3(0, 4.75, 0), stone)
 	_add_sign(gate + Vector3(-0.55, 4.75, 0), "USC ENGINEERING CAMPUS", Color(0.98, 0.84, 0.38)).rotation_degrees = Vector3(0, -90, 0)
-	_static_box("AerospaceWing", Vector3(6.5, 6.0, 12.0), gate + Vector3(4.5, 3.0, 0), slate)
-	_add_sign(gate + Vector3(1.1, 3.5, 0), "AEROSPACE & ORBITAL WING\n[Upcoming Missions 7 & 9]", Color(0.82, 0.92, 1.0)).rotation_degrees = Vector3(0, -90, 0)
+	_build_lab_shell("aero", Vector3(35.5, 0, 6.5), Vector2(6.5, 12.0), slate, "AEROSPACE & ORBITAL WING", Color("#bfd5f2"), true)
+	for entry: Dictionary in GameState.THERMAL_STATIONS.values():
+		_build_lab_cradle(entry)
+
+
+func _build_lab_shell(key: String, center: Vector3, size: Vector2, mat: Material, label: String, accent: Color, west_entry: bool = false) -> void:
+	var width := size.y if west_entry else size.x
+	var depth := size.x if west_entry else size.y
+	var turn := Basis(Vector3.UP, PI * .5) if west_entry else Basis.IDENTITY
+	var slab := func(tag: String, dimensions: Vector3, offset: Vector3, material: Material) -> void:
+		var dimensions_world := dimensions
+		if west_entry:
+			dimensions_world = Vector3(dimensions.z, dimensions.y, dimensions.x)
+		_static_box(key + tag, dimensions_world, center + turn * offset, material)
+
+	slab.call("Floor", Vector3(width, .12, depth), Vector3(0, .06, 0), _mat(Color(.21, .24, .27), .87, .0))
+	slab.call("Roof", Vector3(width, .20, depth), Vector3(0, 3.48, 0), mat)
+	slab.call("Back", Vector3(width, 3.35, .20), Vector3(0, 1.79, depth * .5 - .1), mat)
+	for side in [-1, 1]:
+		slab.call("Side", Vector3(.20, 3.35, depth), Vector3(side * (width * .5 - .10), 1.79, 0), mat)
+		var front_width := (width - 3.7) * .5
+		slab.call("Front", Vector3(front_width, 3.35, .20), Vector3(side * (width - front_width) * .5, 1.79, -depth * .5 + .10), mat)
+	slab.call("Lintel", Vector3(3.70, .72, .20), Vector3(0, 3.02, -depth * .5 + .10), mat)
+	var sign := _add_sign(center + turn * Vector3(0, 3.05, -depth * .5 - .08), label, accent)
+	sign.rotation.y = (PI * .5 if west_entry else 0.0) + PI
+	sign.pixel_size = .0039
+	var light := OmniLight3D.new()
+	light.position = center + Vector3(0, 2.94, 0)
+	light.light_color = accent.lerp(Color.WHITE, .75)
+	light.omni_range = 9
+	light.light_energy = 1.0
+	add_child(light)
+	_campus_lab_bounds[key] = {"center": center, "size": size, "entry": center + turn * Vector3(0, .15, -depth * .5 - .30)}
+
+
+func _build_lab_cradle(mission: Dictionary) -> void:
+	var id := int(mission["id"])
+	var pos: Vector3 = mission["pos"]
+	var west: bool = mission["building"] == "aero"
+	var table := Vector3(1.08, .86, 2.14) if west else Vector3(2.14, .86, 1.08)
+	_static_box("ThermalTable%d" % id, table, pos + Vector3.UP * .43, _invisible_mat())
+	var cradle := Node3D.new()
+	cradle.position = pos + Vector3.UP * .90
+	cradle.rotation_degrees.y = -90 if west else 180
+	add_child(cradle)
+	_thermal_anchors[id] = cradle
+	var station_color: Color = [Color("#65cde7"), Color("#ef9c58"), Color("#7ccbd8"),
+		Color("#eea682"), Color("#9daff8"), Color("#a2d18a"), Color("#a8b7fc")][id - 3]
+	_furnish_lab_bench(cradle, station_color, id)
+	var sign_pos := pos + (Vector3(.38, 1.16, 0) if west else Vector3(0, 1.16, .38))
+	var nameplate := _add_sign(sign_pos, "M%d  %s" % [id, mission["title"]], Color("#b3e1eb"))
+	nameplate.rotation_degrees.y = -90 if west else 180
+	nameplate.pixel_size = .0019
+	var point := pos + (Vector3(-.34, 1.02, 0) if west else Vector3(0, 1.02, -.34))
+	var size := Vector3(.49, .79, 1.93) if west else Vector3(1.93, .79, .49)
+	_make_interact_box("CampusMission%d" % id, size, point, "[E] Mount Guitar · M%d" % id,
+		func(_actor: Node) -> void: _open_campus_mission(id))
+
+
+func _furnish_lab_bench(cradle: Node3D, accent: Color, id: int) -> void:
+	var metal := _mat(Color("#333e49"), .43, .52)
+	var deck := _mat(Color("#283744"), .70, .12)
+	var rubber := _mat(Color("#192630"), .92, .0)
+	var indicator := _mat(accent, .35, .10)
+	indicator.emission_enabled = true
+	indicator.emission = accent
+	indicator.emission_energy_multiplier = .45
+	_lab_mesh(cradle, Vector3(2.14, .085, 1.08), Vector3(0, -.085, 0), metal)
+	_lab_mesh(cradle, Vector3(1.74, .026, .68), Vector3(0, -.032, .045), deck)
+	_lab_mesh(cradle, Vector3(2.07, .032, .025), Vector3(0, -.066, .549), indicator)
+	for x in [-.83, .83]:
+		for z in [-.40, .40]:
+			_lab_mesh(cradle, Vector3(.078, .75, .078), Vector3(x, -.48, z), metal)
+		_lab_mesh(cradle, Vector3(.096, .065, .78), Vector3(x, -.61, 0), metal)
+	for x in [-.40, .40]:
+		_lab_mesh(cradle, Vector3(.20, .065, .37), Vector3(x, .020, .045), rubber)
+	_lab_mesh(cradle, Vector3(.57, .22, .19), Vector3(.58, .093, -.38), metal)
+	_lab_mesh(cradle, Vector3(.49, .13, .012), Vector3(.58, .119, -.278), deck)
+	var instrument := Label3D.new()
+	instrument.text = ["THERMOCOUPLE", "HEAT FLUX", "AIRFLOW", "STAGE MONITOR", "VACUUM", "ALLOY TRIAL", "SADDLE TRAVEL"][id - 3]
+	instrument.font_size = 34
+	instrument.pixel_size = .00085
+	instrument.modulate = accent
+	instrument.position = Vector3(.58, .119, -.269)
+	cradle.add_child(instrument)
+	if id in [3, 4, 5, 7]:
+		_lab_mesh(cradle, Vector3(.028, .31, .03), Vector3(-.82, .15, -.31), metal)
+		_lab_mesh(cradle, Vector3(.36, .026, .030), Vector3(-.66, .296, -.31), metal)
+		_lab_mesh(cradle, Vector3(.072, .063, .087), Vector3(-.49, .266, -.30), indicator)
+	elif id in [8, 9]:
+		for i in range(3):
+			_lab_mesh(cradle, Vector3(.24, .016, .061), Vector3(-.63 + .055 * i, .008 + .019 * i, -.36), indicator if i == 2 else rubber)
+
+
+func _lab_mesh(parent: Node3D, size: Vector3, offset: Vector3, material: Material) -> void:
+	var box := BoxMesh.new()
+	box.size = size
+	box.material = material
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = box
+	mesh.position = offset
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mesh)
+
+
+func _open_campus_mission(id: int) -> void:
+	if _handling_item or _mounted_lab != 0:
+		return
+	if not GameState.thermal_lab_unlocked(id):
+		_hud.show_notification("Finish Mission %d to unlock this guitar experiment." % (id - 1))
+		return
+	if GameState.guitar_location != GameState.GuitarLocation.CARRY_GUITAR or _guitar_prop == null:
+		var location := "Teaching Studio cradle" if GameState.guitar_location == GameState.GuitarLocation.STUDIO_BENCH else "apartment stand"
+		_hud.show_notification("Pick up your guitar from the %s and carry it here." % location)
+		return
+	_mounted_lab = id
+	_player.set_ui_locked(true)
+	var pose := Transform3D(Basis.from_euler(Vector3(-PI * .5, 0, -PI * .5)), Vector3(-.48, .080, 0))
+	_move_instrument(_guitar_prop, _thermal_anchors[id], pose, .48, .10, func() -> void:
+		var test_spec := GameState.purchased_guitar.duplicate(true)
+		test_spec["gear"] = GameState.instrument_gear()
+		_hud.open_thermal_lab(GameState.THERMAL_STATIONS[id], test_spec, _thermo.server_url)
+	)
+
 
 
 func _build_background_skyline() -> void:
@@ -1433,6 +1844,205 @@ func _add_sign(pos: Vector3, text: String, color: Color) -> Label3D:
 	lbl.outline_modulate = Color(0, 0, 0, 0.85)
 	add_child(lbl)
 	return lbl
+
+
+func _add_guitar_tag(pos: Vector3, rot_deg: Vector3, spec: Dictionary) -> void:
+	var gear: Dictionary = spec.get("gear", {})
+	var bridge_tag := str(gear.get("bridge", "tom")).to_upper()
+	if bridge_tag == "TOM":
+		bridge_tag = "TOM"
+	elif bridge_tag == "TELE_ASH":
+		bridge_tag = "ASHTRAY"
+	elif bridge_tag == "VINTAGE_TREM":
+		bridge_tag = "TREM"
+	elif bridge_tag == "FLOYD":
+		bridge_tag = "FLOYD"
+	elif str(spec.get("style", "")) == "acoustic":
+		bridge_tag = "ACOUSTIC"
+	var lbl := Label3D.new()
+	lbl.position = pos
+	lbl.rotation_degrees = rot_deg
+	lbl.text = "$%d · %s" % [int(spec.get("price", 0)), bridge_tag]
+	lbl.modulate = Color(0.98, 0.90, 0.60)
+	lbl.font_size = 24
+	lbl.pixel_size = 0.0022
+	lbl.outline_size = 6
+	lbl.outline_modulate = Color(0.05, 0.06, 0.08, 0.92)
+	add_child(lbl)
+
+
+func _setup_guide_beacon() -> void:
+	_guide_beacon = Node3D.new()
+	_guide_beacon.name = "WorldGuideBeacon"
+	_guide_beacon.visible = false
+	add_child(_guide_beacon)
+
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.34
+	tm.outer_radius = 0.44
+	tm.rings = 24
+	tm.ring_segments = 12
+	ring.mesh = tm
+	var rmat := StandardMaterial3D.new()
+	rmat.albedo_color = Color(0.32, 0.92, 1.0, 0.85)
+	rmat.emission_enabled = true
+	rmat.emission = Color(0.28, 0.88, 1.0)
+	rmat.emission_energy_multiplier = 1.65
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring.material_override = rmat
+	ring.name = "Ring"
+	_guide_beacon.add_child(ring)
+
+	var arrow := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(0.24, 0.28, 0.24)
+	arrow.mesh = pm
+	arrow.rotation_degrees = Vector3(180.0, 0.0, 0.0)
+	arrow.position = Vector3(0.0, 0.72, 0.0)
+	arrow.material_override = rmat
+	arrow.name = "Arrow"
+	_guide_beacon.add_child(arrow)
+
+	var glbl := Label3D.new()
+	glbl.name = "GuideText"
+	glbl.position = Vector3(0.0, 1.05, 0.0)
+	glbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	glbl.font_size = 28
+	glbl.pixel_size = 0.0032
+	glbl.modulate = Color(0.60, 0.96, 1.0)
+	glbl.outline_size = 7
+	glbl.outline_modulate = Color(0.02, 0.04, 0.08, 0.92)
+	_guide_beacon.add_child(glbl)
+
+
+func _building_for_pos(p: Vector3) -> String:
+	if p.x >= -15.5 and p.x <= -6.5 and p.z >= -9.5 and p.z <= -1.5:
+		return "apt"
+	if p.x >= 0.5 and p.x <= 20.5 and p.z >= -16.5 and p.z <= -1.5:
+		return "shop"
+	if p.x >= 5.5 and p.x <= 16.5 and p.z >= 16.0 and p.z <= 25.0:
+		return "studio"
+	for key: String in _campus_lab_bounds:
+		var lab: Dictionary = _campus_lab_bounds[key]
+		var center: Vector3 = lab["center"]
+		var size: Vector2 = lab["size"]
+		if absf(p.x - center.x) < size.x * .5 and absf(p.z - center.z) < size.y * .5:
+			return key
+	return ""
+
+
+func _doorway_pos(bldg: String) -> Vector3:
+	match bldg:
+		"apt": return Vector3(-11.0, 0.16, -1.62)
+		"shop": return Vector3(10.5, 0.16, -1.62)
+		"studio": return Vector3(11.0, 0.16, 16.12)
+	if _campus_lab_bounds.has(bldg):
+		return _campus_lab_bounds[bldg]["entry"]
+	return Vector3.ZERO
+
+
+func _update_world_guidance(delta: float) -> void:
+	if _guide_beacon == null or _player == null or _hud == null:
+		return
+	if not GameState.show_hints or _hud.is_modal_open() or _pause_panel.visible or _handling_item:
+		_guide_beacon.visible = false
+		return
+
+	var target_bldg := ""
+	var target_pos := Vector3.ZERO
+	var target_label := ""
+	var loc := GameState.guitar_location
+
+	if GameState.mission2_stage >= 3:
+		var goal := GameState.get_thermal_target()
+		if not goal.is_empty():
+			target_bldg = goal["building"]
+			target_pos = goal["pos"]
+			target_label = goal["label"]
+	elif GameState.mission1_stage == 0:
+		target_bldg = "shop"
+		target_pos = Vector3(10.5, 0.25, -2.5)
+		target_label = "Enter Guitar Store"
+	elif GameState.mission1_stage == 1:
+		target_bldg = "shop"
+		target_pos = Vector3(16.8, 0.25, -6.6)
+		target_label = "Talk to Andrew [E]"
+	elif GameState.mission1_stage == 2:
+		target_bldg = "shop"
+		target_pos = Vector3(10.5, 0.35, -14.2) if GameState.inspected_guitars.size() < 3 else Vector3(15.7, 1.15, -8.8)
+		target_label = "Inspect Showroom Guitars (%d/3)" % mini(GameState.inspected_guitars.size(), 3) if GameState.inspected_guitars.size() < 3 else "Buy Guitar or Custom Bench [E]"
+	elif loc == GameState.GuitarLocation.CHECKOUT:
+		target_bldg = "shop"
+		target_pos = Vector3(15.7, 1.25, -5.35)
+		target_label = "Pick Up Guitar Case [E]"
+	elif loc == GameState.GuitarLocation.CARRY_CASE:
+		target_bldg = "apt"
+		target_pos = Vector3(-8.45, 0.25, -6.95)
+		target_label = "Set Down Case [E]"
+	elif loc == GameState.GuitarLocation.OPEN_CASE:
+		target_bldg = "apt"
+		target_pos = Vector3(-8.45, 0.25, -6.95)
+		target_label = "Open Case [E]" if GameState.ownership_phase <= 2 else "Lift Guitar Out [E]"
+	elif loc == GameState.GuitarLocation.CARRY_GUITAR and GameState.mission1_stage == 3:
+		target_bldg = "apt"
+		target_pos = Vector3(-7.55, 0.25, -7.05)
+		target_label = "Place Guitar on Stand [E]"
+	elif GameState.mission1_stage >= 4 and GameState.mission2_stage < 2:
+		if loc == GameState.GuitarLocation.HOME_STAND and _building_for_pos(_player.global_position) == "apt":
+			target_bldg = "apt"
+			target_pos = Vector3(-7.55, 0.25, -7.05)
+			target_label = "Pick Up Guitar for Studio [E]"
+		else:
+			target_bldg = "studio"
+			target_pos = Vector3(9.2, 0.25, 22.8)
+			target_label = "Meet Dr. Penkova [E]"
+	elif GameState.mission2_stage == 2:
+		target_bldg = "studio"
+		if loc != GameState.GuitarLocation.STUDIO_BENCH:
+			target_pos = Vector3(12.8, 1.10, 22.8)
+			target_label = "Set Guitar in Studio Cradle [E]"
+		else:
+			target_pos = Vector3(11.8, 1.10, 22.6)
+			target_label = "Tune at Workbench [E]"
+
+	if target_bldg == "":
+		_guide_beacon.visible = false
+		return
+
+	var player_bldg := _building_for_pos(_player.global_position)
+	var final_pos := target_pos
+	var final_lbl := target_label
+	var at_doorway := false
+
+	if player_bldg != "" and player_bldg != target_bldg:
+		final_pos = _doorway_pos(player_bldg)
+		final_lbl = "Exit through the lab opening" if _campus_lab_bounds.has(player_bldg) else "Exit Doorway [E]"
+		at_doorway = true
+	elif player_bldg != target_bldg:
+		final_pos = _doorway_pos(target_bldg)
+		var entries := {"shop": "Enter Guitar Store [E]", "apt": "Enter Apartment [E]",
+			"studio": "Enter Teaching Studio [E]", "thermal": "Enter Thermal & Cryo Lab",
+			"materials": "Enter Materials Science Lab", "venue": "Enter Performance Hall",
+			"aero": "Enter Aerospace Wing"}
+		final_lbl = entries.get(target_bldg, "Enter lab")
+		at_doorway = true
+
+	_guide_phase += delta * 2.8
+	_guide_beacon.visible = true
+	_guide_beacon.global_position = final_pos
+	var s := 1.0 + 0.14 * sin(_guide_phase)
+	var ring := _guide_beacon.get_node_or_null("Ring") as MeshInstance3D
+	if ring != null:
+		ring.scale = Vector3(s, 1.0, s)
+	var arrow := _guide_beacon.get_node_or_null("Arrow") as MeshInstance3D
+	if arrow != null:
+		arrow.position.y = (1.15 if at_doorway else 0.72) + 0.10 * sin(_guide_phase * 1.4)
+		arrow.rotation_degrees.y = rad_to_deg(_guide_phase)
+	var glbl := _guide_beacon.get_node_or_null("GuideText") as Label3D
+	if glbl != null:
+		glbl.position.y = (1.55 if at_doorway else 1.12)
+		glbl.text = final_lbl
 
 
 func _mat(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:

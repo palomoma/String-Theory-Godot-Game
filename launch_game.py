@@ -8,7 +8,9 @@ the server on exit (if this launcher started it).
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import time
@@ -16,7 +18,6 @@ import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent
-VENV_PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
 PYTHON_LAB_DIR = ROOT / "python_lab"
 GODOT_PROJECT_DIR = ROOT / "godot_project"
 GODOT_EXE_CANDIDATES = [
@@ -32,12 +33,20 @@ def is_server_ready() -> tuple[bool, str]:
             if resp.status != 200:
                 return False, ""
             data = json.loads(resp.read().decode("utf-8"))
-            return bool(data.get("ok")), str(data.get("engine", ""))
+            return bool(data.get("ok")), "campaign" if data.get("guitar_campaign") else str(data.get("engine", ""))
     except (urllib.error.URLError, TimeoutError, ValueError, OSError):
         return False, ""
 
 
 def find_godot() -> Path | None:
+    configured = os.environ.get("STRING_THEORY_GODOT")
+    if configured:
+        path = Path(shutil.which(configured) or configured)
+        return path if path.is_file() else None
+    for executable in ("godot4", "godot"):
+        path = shutil.which(executable)
+        if path:
+            return Path(path)
     for candidate in GODOT_EXE_CANDIDATES:
         if candidate.is_file():
             return candidate
@@ -45,32 +54,30 @@ def find_godot() -> Path | None:
 
 
 def main() -> int:
-    if not VENV_PYTHON.is_file():
-        print(f"[ERROR] Python virtual environment not found at:\n  {VENV_PYTHON}")
-        print("Create it with: python -m venv .venv && .venv\\Scripts\\python.exe -m pip install -r python_lab\\requirements.txt")
-        return 1
-
     godot_exe = find_godot()
     if godot_exe is None:
-        print("[ERROR] Godot 4 executable not found at expected path:")
-        for c in GODOT_EXE_CANDIDATES:
-            print(f"  - {c}")
+        print("[ERROR] Godot 4 was not found. Add it to PATH or set STRING_THEORY_GODOT to its executable.")
         return 1
+    if not (GODOT_PROJECT_DIR / ".godot" / "global_script_class_cache.cfg").is_file():
+        args = [str(godot_exe), "--headless", "--path", str(GODOT_PROJECT_DIR), "--editor", "--import", "--quit"]
+        if subprocess.run(args, check=False).returncode != 0:
+            print("[ERROR] Godot could not import the project.")
+            return 1
 
     server_proc: subprocess.Popen[bytes] | None = None
     started_server = False
 
     ready, engine_tag = is_server_ready()
     if ready:
-        if engine_tag != "thermo_v18_py_m2":
-            print(f"[WARNING] Existing server on 127.0.0.1:8765 has older engine '{engine_tag}'. Restart it if Mission 2 endpoints fail.")
-        else:
-            print("[Launcher] Python thermo server already running on http://127.0.0.1:8765.")
+        if engine_tag != "campaign":
+            print("[ERROR] An older Python server is on port 8765. Close the old game or its server terminal and retry.")
+            return 1
+        print("[Launcher] Python thermo server already running on http://127.0.0.1:8765.")
     else:
         print("[Launcher] Starting Python thermo server...")
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         server_proc = subprocess.Popen(
-            [str(VENV_PYTHON), "-m", "thermo_engine.server", "--host", "127.0.0.1", "--port", "8765"],
+            [sys.executable, "-m", "thermo_engine.server", "--host", "127.0.0.1", "--port", "8765"],
             cwd=str(PYTHON_LAB_DIR),
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
