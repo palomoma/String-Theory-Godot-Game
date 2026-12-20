@@ -513,7 +513,8 @@ func _refresh_guitar_props(spec: Dictionary, animate: bool = false) -> void:
 		if loc == GameState.GuitarLocation.CARRY_GUITAR:
 			_set_interact_prompt(_studio_pickup, true, "[E] Set %s in Studio Cradle" % gname)
 		elif loc == GameState.GuitarLocation.STUDIO_BENCH and GameState.mission2_stage >= 2:
-			_set_interact_prompt(_studio_pickup, true, "[E] Pick Up %s (Take Home)" % gname)
+			var next_dest := "Carry to Next Lab" if GameState.mission2_stage >= 3 else "Carry"
+			_set_interact_prompt(_studio_pickup, true, "[E] Pick Up %s (%s)" % [gname, next_dest])
 		elif loc == GameState.GuitarLocation.HOME_STAND and GameState.mission1_stage >= 4:
 			_set_interact_prompt(_studio_pickup, true, "[E] Place %s in Studio Cradle" % gname)
 		else:

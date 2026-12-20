@@ -621,7 +621,7 @@ func open_thermal_lab(mission: Dictionary, spec: Dictionary, server_url: String)
 	_thermal_mode = true
 	_thermal_spec = spec.duplicate(true)
 	_shown_alloy = str(spec.get("gear", {}).get("str_mat", "nickel_steel"))
-	_header_title.text = "M%d · %s" % [mission["id"], mission["title"]]
+	_header_title.text = "M%d · %s" % [int(mission.get("id", 0)), str(mission.get("title", "Thermal Lab"))]
 	_close_btn.text = "Leave bench [Esc]"
 	_pred_box.hide()
 	_complete_btn.hide()
