@@ -34,6 +34,11 @@ const FINISHES: Array[Dictionary] = [
 	{"id": "dragon_emerald", "name": "Dragon Emerald Burl", "color": Color(0.10, 0.58, 0.42), "edge": Color(0.04, 0.10, 0.08), "tex": "burl", "rough": 0.15, "metal": 0.25, "cost": 55},
 	{"id": "sunset_rose", "name": "USC Cardinal Flame Burst", "color": Color(0.76, 0.18, 0.18), "edge": Color(0.22, 0.05, 0.06), "tex": "flame", "rough": 0.15, "metal": 0.20, "cost": 45},
 	{"id": "arctic_pearl", "name": "Arctic Frost Pearl", "color": Color(0.86, 0.92, 0.96), "edge": Color(0.56, 0.68, 0.78), "tex": "flame", "rough": 0.12, "metal": 0.42, "cost": 45},
+	{"id": "dark_matter", "name": "BO3 Dark Matter (Animated Mastery)", "color": Color(0.56, 0.14, 0.92), "edge": Color(0.05, 0.02, 0.12), "shader": "dark_matter", "rough": 0.10, "metal": 0.55, "cost": 180},
+	{"id": "orion_cosmic", "name": "Orion Cosmic (Animated Mastery)", "color": Color(0.24, 0.46, 0.98), "edge": Color(0.04, 0.03, 0.14), "shader": "orion_cosmic", "rough": 0.10, "metal": 0.60, "cost": 165},
+	{"id": "damascus_wave", "name": "Damascus Wave (Animated Mastery)", "color": Color(0.10, 0.58, 0.96), "edge": Color(0.88, 0.16, 0.34), "shader": "damascus_wave", "rough": 0.12, "metal": 0.78, "cost": 150},
+	{"id": "crimson_aether", "name": "Dark Aether Crimson (Animated Mastery)", "color": Color(0.92, 0.12, 0.24), "edge": Color(0.08, 0.02, 0.04), "shader": "crimson_aether", "rough": 0.12, "metal": 0.52, "cost": 170},
+	{"id": "solar_gold", "name": "Solar Diamond Gold (Animated Mastery)", "color": Color(1.00, 0.78, 0.18), "edge": Color(0.32, 0.16, 0.02), "shader": "solar_gold", "rough": 0.08, "metal": 0.94, "cost": 195},
 ]
 
 const PICKGUARDS: Array[Dictionary] = [
@@ -111,6 +116,142 @@ static func find_item(arr: Array[Dictionary], id: String) -> Dictionary:
 
 static var _finish_materials: Dictionary = {}
 static var _finish_textures: Dictionary = {}
+static var _mastery_shaders: Dictionary = {}
+
+
+static func _get_mastery_material(fin: Dictionary) -> ShaderMaterial:
+	var kind := str(fin.get("shader", ""))
+	if kind.is_empty():
+		return null
+	var fid := str(fin.get("id", kind))
+	if _mastery_shaders.has(fid):
+		return _mastery_shaders[fid] as ShaderMaterial
+
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+
+uniform vec3 color_a : source_color = vec3(0.55, 0.12, 0.95);
+uniform vec3 color_b : source_color = vec3(0.06, 0.02, 0.14);
+uniform vec3 color_accent : source_color = vec3(0.95, 0.22, 0.85);
+uniform int mode = 0;
+uniform float metal_val = 0.58;
+uniform float rough_val = 0.10;
+varying vec3 obj_pos;
+
+float hash21(vec2 p) {
+	p = fract(p * vec2(234.34, 435.345));
+	p += dot(p, p + 34.23);
+	return fract(p.x * p.y);
+}
+
+float wave_noise(vec2 p, float t) {
+	float v = 0.0;
+	v += sin(p.x * 2.1 + t * 0.9 + sin(p.y * 1.7 - t * 0.6) * 1.6);
+	v += cos(p.y * 2.6 - t * 0.7 + sin(p.x * 1.9 + t * 0.5) * 1.4);
+	v += sin((p.x + p.y) * 3.1 + t * 1.1) * 0.6;
+	return v * 0.2 + 0.5;
+}
+
+void vertex() {
+	obj_pos = VERTEX;
+}
+
+void fragment() {
+	float t = TIME;
+	vec2 p = obj_pos.xy * 7.5 + obj_pos.yz * 2.4;
+	vec3 col = color_b;
+	vec3 glow = vec3(0.0);
+
+	if (mode == 0) {
+		// BO3 Dark Matter: swirling cosmic violet/magenta nebula + bright plasma veins + starfield
+		float n1 = wave_noise(p, t * 0.85);
+		float n2 = wave_noise(p * 1.9 + vec2(3.7, -2.1), -t * 1.05);
+		float swirl = clamp(n1 * 0.62 + n2 * 0.48, 0.0, 1.0);
+		float vein = smoothstep(0.66, 0.90, swirl);
+		float star = smoothstep(0.982, 0.999, hash21(floor(p * 14.0 + vec2(0.0, floor(t * 0.4)))));
+		float pulse = 0.78 + 0.22 * sin(t * 2.4 + n1 * 4.0);
+		col = mix(color_b, color_a, smoothstep(0.18, 0.82, swirl));
+		col = mix(col, color_accent, vein * 0.85);
+		glow = col * (0.65 + vein * 1.35) * pulse + vec3(0.75, 0.92, 1.0) * star * 2.2;
+	} else if (mode == 1) {
+		// Orion Cosmic: deep indigo nebula with flowing cyan/magenta/gold rivers & twinkling stars
+		float n1 = wave_noise(p * 1.1, t * 0.6);
+		float n2 = wave_noise(p * 2.2 - vec2(1.4, 2.8), -t * 0.75);
+		vec3 neb = mix(vec3(0.06, 0.25, 0.95), vec3(0.86, 0.16, 0.82), smoothstep(0.25, 0.75, n1));
+		neb = mix(neb, vec3(0.12, 0.92, 0.96), smoothstep(0.62, 0.92, n2) * 0.75);
+		float star = smoothstep(0.978, 0.998, hash21(floor(p * 16.0)));
+		col = mix(color_b, neb, smoothstep(0.22, 0.85, n1 * 0.7 + n2 * 0.35));
+		glow = col * 0.9 + vec3(1.0, 0.96, 0.85) * star * (1.5 + 0.9 * sin(t * 4.0 + p.x * 5.0));
+	} else if (mode == 2) {
+		// Damascus Wave: flowing electric blue/crimson/teal topographic steel ripples
+		float n = wave_noise(p * 1.35, t * 0.45);
+		float bands = sin(n * 22.0 + t * 1.2) * 0.5 + 0.5;
+		float thin = smoothstep(0.74, 0.95, bands);
+		col = mix(vec3(0.05, 0.12, 0.28), color_a, smoothstep(0.15, 0.85, bands));
+		col = mix(col, color_b, thin * 0.78);
+		glow = col * (0.28 + thin * 0.55);
+	} else if (mode == 3) {
+		// Dark Aether Crimson: obsidian crystal with pulsing ruby/amber energy cracks
+		float n1 = wave_noise(p * 1.5, t * 0.7);
+		float n2 = wave_noise(p * 2.7, -t * 0.9);
+		float crack = smoothstep(0.62, 0.88, abs(n1 - n2) * 2.1);
+		float pulse = 0.72 + 0.28 * sin(t * 3.1 + n1 * 3.0);
+		col = mix(color_b, color_a, crack);
+		col = mix(col, vec3(1.0, 0.52, 0.12), smoothstep(0.78, 0.98, crack) * 0.75);
+		glow = col * (0.45 + crack * 1.45) * pulse;
+	} else {
+		// Solar Diamond Gold: gleaming molten gold diamond facets with moving sheen
+		vec2 cell = floor(p * 5.5);
+		float rnd = hash21(cell);
+		float glint = smoothstep(0.42, 0.98, sin(t * 2.8 + rnd * 12.0 + p.x * 1.8) * 0.5 + 0.5);
+		col = mix(color_b, color_a, 0.45 + 0.55 * rnd);
+		col = mix(col, vec3(1.0, 0.96, 0.75), glint * 0.65);
+		glow = col * (0.35 + glint * 0.85);
+	}
+
+	float fresnel = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 3.0);
+	ALBEDO = col;
+	METALLIC = metal_val;
+	ROUGHNESS = rough_val;
+	EMISSION = glow + color_accent * fresnel * 0.55;
+}
+"""
+	var smat := ShaderMaterial.new()
+	smat.shader = sh
+	var mode_idx := 0
+	match kind:
+		"dark_matter":
+			mode_idx = 0
+			smat.set_shader_parameter("color_a", Color(0.56, 0.12, 0.94))
+			smat.set_shader_parameter("color_b", Color(0.04, 0.015, 0.10))
+			smat.set_shader_parameter("color_accent", Color(0.96, 0.24, 0.88))
+		"orion_cosmic":
+			mode_idx = 1
+			smat.set_shader_parameter("color_a", Color(0.22, 0.48, 0.98))
+			smat.set_shader_parameter("color_b", Color(0.03, 0.02, 0.12))
+			smat.set_shader_parameter("color_accent", Color(0.20, 0.92, 1.00))
+		"damascus_wave":
+			mode_idx = 2
+			smat.set_shader_parameter("color_a", Color(0.10, 0.62, 0.98))
+			smat.set_shader_parameter("color_b", Color(0.90, 0.14, 0.34))
+			smat.set_shader_parameter("color_accent", Color(0.20, 0.90, 0.96))
+		"crimson_aether":
+			mode_idx = 3
+			smat.set_shader_parameter("color_a", Color(0.92, 0.10, 0.22))
+			smat.set_shader_parameter("color_b", Color(0.07, 0.02, 0.04))
+			smat.set_shader_parameter("color_accent", Color(1.00, 0.36, 0.16))
+		"solar_gold":
+			mode_idx = 4
+			smat.set_shader_parameter("color_a", Color(1.00, 0.78, 0.18))
+			smat.set_shader_parameter("color_b", Color(0.32, 0.16, 0.02))
+			smat.set_shader_parameter("color_accent", Color(1.00, 0.94, 0.62))
+	smat.set_shader_parameter("mode", mode_idx)
+	smat.set_shader_parameter("metal_val", float(fin.get("metal", 0.58)))
+	smat.set_shader_parameter("rough_val", float(fin.get("rough", 0.10)))
+	_mastery_shaders[fid] = smat
+	return smat
 
 
 static func _get_finish_texture(fin: Dictionary) -> Texture2D:
@@ -203,6 +344,11 @@ static func _recurse_apply(
 				var roughness := base.roughness
 				var metallic := base.metallic
 				if mname.begins_with("BodyMat") or mname.begins_with("SpruceTop"):
+					if fin.has("shader"):
+						var mmat := _get_mastery_material(fin)
+						if mmat != null:
+							mi.set_surface_override_material(s, mmat)
+							continue
 					color = fin["color"]
 					roughness = float(fin["rough"])
 					metallic = float(fin["metal"])
@@ -321,6 +467,12 @@ static func build_shop_catalog() -> Array[Dictionary]:
 		["strat_frost", "Arctic Frost Pro Strat", "strat", "arctic_pearl", "pearl", "maple_fb", "chrome", "hss", "roasted", "trem", "roller_nut", "locking_tuners", "stainless", "9-42", 470, 246.94],
 		["tele_sunset", "USC Cardinal Flame Tele", "tele", "sunset_rose", "black_pg", "ebony", "gold", "hss", "roasted", "hardtail", "roller_nut", "locking_tuners", "titanium", "10-46", 480, 220.00],
 		["v_burl", "Cerulean Burl Aerospace V", "flyingv", "cerulean_burl", "black_pg", "ebony", "black", "hh_active", "carbon", "floyd", "locking_nut", "locking_tuners", "invar", "10-46", 610, 329.63],
+		# Row 6: Mastery Camo Vault (BO3 Dark Matter, Orion, Damascus, Crimson Aether, Solar Diamond)
+		["dm_rg1070", "RG1070PBZ Dark Matter", "superstrat", "dark_matter", "black_pg", "ebony", "black", "hh_active", "carbon", "floyd", "locking_nut", "locking_tuners", "invar", "9-42", 795, 293.66],
+		["orion_v", "Orion Cosmic Flying V", "flyingv", "orion_cosmic", "black_pg", "ebony", "chrome", "hh_active", "carbon", "floyd", "locking_nut", "locking_tuners", "invar", "9-42", 780, 329.63],
+		["damascus_strat", "Damascus Wave Pro Strat", "strat", "damascus_wave", "black_pg", "ebony", "black", "hss", "roasted", "trem", "roller_nut", "locking_tuners", "titanium", "9-42", 720, 246.94],
+		["aether_lp", "Crimson Aether LP Custom", "lp", "crimson_aether", "black_pg", "ebony", "gold", "hh_active", "carbon", "tom", "roller_nut", "locking_tuners", "titanium", "10-46", 760, 196.00],
+		["solar_tele", "Solar Diamond Telecaster", "tele", "solar_gold", "black_pg", "maple_fb", "gold", "hss", "roasted", "hardtail", "roller_nut", "locking_tuners", "stainless", "10-46", 825, 220.00],
 	]
 
 	var out: Array[Dictionary] = []

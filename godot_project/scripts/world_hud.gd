@@ -56,6 +56,7 @@ const OPEN_STRING_HZ: Array[float] = [329.6276, 246.9417, 195.9977, 146.8324, 11
 
 var _tuner_ui: TunerStationUI
 var _customizer_ui: GuitarCustomizerUI
+var _rhythm_ui: RhythmGigUI
 var _notebook_panel: PanelContainer
 var _notebook_body: Label
 var _notebook_eq: EquationCard
@@ -211,7 +212,7 @@ func _ready() -> void:
 	hint_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_row.add_theme_constant_override("separation", 6)
 	tl_box.add_child(hint_row)
-	for pair in [["WASD", "Move"], ["E", "Use"], ["N", "Notes"], ["G", "Guide"], ["Tab", "Map"], ["H", "Help"], ["Esc", "Pause"]]:
+	for pair in [["WASD", "Move"], ["E", "Use"], ["P", "Gig"], ["N", "Notes"], ["Tab", "Map"], ["H", "Help"], ["Esc", "Pause"]]:
 		var chip := PanelContainer.new()
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.add_theme_stylebox_override("panel", AcademyTheme.chip_style(Color(0.09, 0.14, 0.22, 0.90), Color(0.30, 0.48, 0.68, 0.42), 5, 5, 1))
@@ -344,6 +345,13 @@ func _ready() -> void:
 		custom_setup_applied.emit(spec)
 	)
 	add_child(_customizer_ui)
+
+	_rhythm_ui = RhythmGigUI.new()
+	_rhythm_ui.visible = false
+	_rhythm_ui.closed.connect(func() -> void:
+		inspection_closed.emit()
+	)
+	add_child(_rhythm_ui)
 
 	GameState.state_changed.connect(refresh_objective)
 	GameState.notification_pushed.connect(show_notification)
@@ -1002,12 +1010,23 @@ func _on_buy_pressed() -> void:
 		guitar_purchased.emit(_inspect_spec)
 
 
+func open_stage_gig() -> void:
+	_prompt_label.text = ""
+	_prompt_pill.visible = false
+	_rhythm_ui.open_stage()
+
+
+func close_stage_gig() -> void:
+	if _rhythm_ui.visible:
+		_rhythm_ui.close_stage()
+
+
 func is_modal_open() -> bool:
-	return _dialogue_open or _inspect_open or _tuner_ui.visible or _customizer_ui.visible or _full_map_panel.visible or _help_panel.visible or _notebook_panel.visible
+	return _dialogue_open or _inspect_open or _tuner_ui.visible or _customizer_ui.visible or _rhythm_ui.visible or _full_map_panel.visible or _help_panel.visible or _notebook_panel.visible
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _tuner_ui.visible or _customizer_ui.visible:
+	if _tuner_ui.visible or _customizer_ui.visible or _rhythm_ui.visible:
 		return
 
 	if _notebook_panel.visible:
@@ -1062,6 +1081,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			GameState.show_minimap = not GameState.show_minimap
 			refresh_objective()
 			GameState.save_game()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_P:
+			open_stage_gig()
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_N:
 			_refresh_notebook()

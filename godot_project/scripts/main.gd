@@ -1545,6 +1545,32 @@ func _build_guitar_store() -> void:
 				_open_guitar_inspect(uspec)
 		)
 
+	# Upstairs Mastery Camo Vault along the glass atrium overlook (visible from Floor 1 & Floor 2!)
+	var vault_lbl := _add_sign(origin + Vector3(-3.4, mez_y + 2.35, 0.85), "MASTERY CAMO VAULT  ·  DARK MATTER EDITION", Color(0.84, 0.42, 1.0))
+	vault_lbl.pixel_size = 0.0028
+	var vault_x := [-6.8, -5.1, -3.4, -1.7, 0.0]
+	for vi in range(mini(5, maxi(0, _shop_catalog.size() - 46))):
+		var vspec: Dictionary = _shop_catalog[46 + vi]
+		var vx: float = vault_x[vi]
+		var vz := 0.55
+		_deco_box(Vector3(1.1, 0.14, 0.9), origin + Vector3(vx, mez_y + 0.07, vz), _mat(Color(0.08, 0.06, 0.14), 0.25, 0.65))
+		var vstand := _spawn_glb("res://assets/models/guitar_stand.glb", origin + Vector3(vx, mez_y + 0.14, vz), Vector3(0.0, 180.0, 0.0))
+		if vstand != null:
+			add_child(vstand)
+			var vg := _spawn_glb(str(vspec["glb"]), Vector3(0.0, 0.076, 0.090), Vector3(-12.0, 0.0, 0.0))
+			if vg != null:
+				GuitarCatalog.apply_visual_spec(vg, vspec)
+				vstand.add_child(vg)
+		_add_guitar_tag(origin + Vector3(vx, mez_y + 0.42, vz - 0.42), Vector3(-24.0, 180.0, 0.0), vspec)
+		_make_interact_box(
+			"InspectVault_" + str(vspec["id"]),
+			Vector3(1.0, 1.5, 0.95),
+			origin + Vector3(vx, mez_y + 0.85, vz - 0.25),
+			"[E] Inspect %s ($%d)" % [str(vspec["name"]), int(vspec["price"])],
+			func(_actor: Node) -> void:
+				_open_guitar_inspect(vspec)
+		)
+
 	# Upstairs Audition Lounge bench + guitar audition stools EVERYWHERE (both Floor 1 & Floor 2!)
 	_deco_box(Vector3(2.8, 0.44, 0.65), origin + Vector3(5.6, mez_y + 0.22, -2.5), counter_mat)
 	for st_pos in [
@@ -2099,6 +2125,24 @@ func _build_lab_shell(key: String, center: Vector3, size: Vector2, mat: Material
 		for ax in [-3.4, -1.7, 0.0, 1.7, 3.4]:
 			deco.call(Vector3(1.1, 1.75, 0.08), Vector3(ax, 1.92, depth * 0.5 - 0.26), _mat(Color(0.22, 0.18, 0.26), 0.92, 0.0))
 			deco.call(Vector3(0.18, 0.18, 0.24), Vector3(ax, 2.82, depth * 0.5 - 2.9), _mat(Color(0.98, 0.80, 0.36), 0.3, 0.0))
+		# Playable Concert Gig Microphone Stand on the raised stage!
+		var mic_base := _mat(Color(0.12, 0.14, 0.18), 0.35, 0.85)
+		var mic_glow := _mat(Color(0.84, 0.32, 1.0), 0.2, 0.0)
+		mic_glow.emission_enabled = true
+		mic_glow.emission = Color(0.84, 0.32, 1.0)
+		mic_glow.emission_energy_multiplier = 2.0
+		deco.call(Vector3(0.36, 0.05, 0.36), Vector3(0.0, 0.36, depth * 0.5 - 1.55), mic_base)
+		deco.call(Vector3(0.04, 1.48, 0.04), Vector3(0.0, 1.12, depth * 0.5 - 1.55), mic_base)
+		deco.call(Vector3(0.14, 0.14, 0.22), Vector3(0.0, 1.88, depth * 0.5 - 1.55), mic_glow)
+		var gig_pos := center + turn * Vector3(0.0, 1.05, depth * 0.5 - 1.55)
+		_make_interact_box(
+			"PlayStageGig",
+			Vector3(1.6, 2.1, 1.6),
+			gig_pos,
+			"[E] Play Live Stage Gig (Earn $$$)",
+			func(_actor: Node) -> void:
+				_hud.open_stage_gig()
+		)
 	elif key == "aero":
 		# Cleanroom gold-foil vacuum chamber shroud + solar-array wall panel + orbital telemetry screens
 		var gold_foil := _mat(Color(0.92, 0.72, 0.22), 0.28, 0.88)

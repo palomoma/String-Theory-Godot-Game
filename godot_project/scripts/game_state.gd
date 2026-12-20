@@ -51,6 +51,8 @@ var purchased_guitar_id: String = ""
 var purchased_guitar: Dictionary = {}
 var selected_amp_id: String = "clean_combo"
 var thermal_results: Dictionary = {}
+var gigs_played: int = 0
+var high_score_gig: int = 0
 
 
 func _ready() -> void:
@@ -69,6 +71,8 @@ func reset_new_game() -> void:
 	purchased_guitar_id = ""
 	purchased_guitar = {}
 	thermal_results.clear()
+	gigs_played = 0
+	high_score_gig = 0
 	save_game()
 	state_changed.emit()
 
@@ -248,6 +252,28 @@ func complete_mission2() -> void:
 		state_changed.emit()
 
 
+func add_credits(amount: int, reason: String = "") -> void:
+	if amount <= 0:
+		return
+	credits += amount
+	var msg := "+$%d earned!" % amount if reason.is_empty() else "+$%d — %s" % [amount, reason]
+	notification_pushed.emit(msg)
+	save_game()
+	state_changed.emit()
+
+
+func record_gig(score: int, payout: int, song_name: String) -> void:
+	gigs_played += 1
+	var is_pb := score > high_score_gig
+	if is_pb:
+		high_score_gig = score
+	credits += maxi(payout, 0)
+	var tag := " (NEW PB!)" if is_pb else ""
+	notification_pushed.emit("Gig Complete: %s%s  +$%d" % [song_name, tag, maxi(payout, 0)])
+	save_game()
+	state_changed.emit()
+
+
 func save_game() -> void:
 	var payload := {
 		"settings": {
@@ -280,6 +306,8 @@ func save_game() -> void:
 			"purchased_guitar_id": purchased_guitar_id,
 			"purchased_guitar": purchased_guitar,
 			"selected_amp_id": selected_amp_id,
+			"gigs_played": gigs_played,
+			"high_score_gig": high_score_gig,
 		},
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -333,6 +361,8 @@ func load_game() -> void:
 			inspected_guitars.append(str(item))
 		purchased_guitar_id = str(p.get("purchased_guitar_id", ""))
 		selected_amp_id = str(p.get("selected_amp_id", "clean_combo"))
+		gigs_played = int(p.get("gigs_played", 0))
+		high_score_gig = int(p.get("high_score_gig", 0))
 		if typeof(p.get("purchased_guitar")) == TYPE_DICTIONARY:
 			purchased_guitar = p["purchased_guitar"]
 		if p.has("guitar_location"):
