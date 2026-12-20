@@ -1357,22 +1357,60 @@ func _build_guitar_store() -> void:
 		add_child(acc_shelf)
 	_static_box("AccCol", Vector3(0.42, 1.85, 1.10), origin + Vector3(8.7, 1.04, -3.2), _invisible_mat())
 
-	# ===== 2ND STORY MEZZANINE, WALKABLE STAIRCASE & UPSTAIRS AMP GALLERY =====
+	# ===== TRUE FULL 2ND FLOOR, WORKING ELEVATOR, STAIRCASE & PACKED GALLERIES =====
 	var mez_y := 3.62
-	_static_box("ShopMezzanine", Vector3(19.6, 0.18, 5.3), origin + Vector3(0.0, mez_y - 0.09, -4.65), floor_wood)
-	# Balcony safety railings (glass + steel) leaving clear stair opening at x in [1.4, 3.7]
-	_static_box("MezRailColL", Vector3(11.1, 1.05, 0.12), origin + Vector3(-4.25, mez_y + 0.52, -2.06), _invisible_mat())
-	_deco_box(Vector3(11.1, 0.07, 0.09), origin + Vector3(-4.25, mez_y + 1.02, -2.06), shop_gold)
-	_deco_box(Vector3(11.1, 0.88, 0.04), origin + Vector3(-4.25, mez_y + 0.50, -2.06), _glass_mat())
-	_static_box("MezRailColR", Vector3(6.0, 1.05, 0.12), origin + Vector3(6.70, mez_y + 0.52, -2.06), _invisible_mat())
-	_deco_box(Vector3(6.0, 0.07, 0.09), origin + Vector3(6.70, mez_y + 1.02, -2.06), shop_gold)
-	_deco_box(Vector3(6.0, 0.88, 0.04), origin + Vector3(6.70, mez_y + 0.50, -2.06), _glass_mat())
+	var mez_front_z := 1.50
+	_static_box("ShopMezzanine", Vector3(19.6, 0.18, 8.85), origin + Vector3(0.0, mez_y - 0.09, -2.92), floor_wood)
+	# Balcony safety railings (glass + gold) along z=+1.50, leaving stair gap x in [1.45, 3.65] & elevator landing x in [-9.1, -6.9]
+	_static_box("MezRailColM", Vector3(8.35, 1.05, 0.12), origin + Vector3(-2.72, mez_y + 0.52, mez_front_z - 0.06), _invisible_mat())
+	_deco_box(Vector3(8.35, 0.07, 0.09), origin + Vector3(-2.72, mez_y + 1.02, mez_front_z - 0.06), shop_gold)
+	_deco_box(Vector3(8.35, 0.88, 0.04), origin + Vector3(-2.72, mez_y + 0.50, mez_front_z - 0.06), _glass_mat())
+	_static_box("MezRailColR", Vector3(6.15, 1.05, 0.12), origin + Vector3(6.72, mez_y + 0.52, mez_front_z - 0.06), _invisible_mat())
+	_deco_box(Vector3(6.15, 0.07, 0.09), origin + Vector3(6.72, mez_y + 1.02, mez_front_z - 0.06), shop_gold)
+	_deco_box(Vector3(6.15, 0.88, 0.04), origin + Vector3(6.72, mez_y + 0.50, mez_front_z - 0.06), _glass_mat())
 
-	# Walkable wide staircase rising smoothly from z=+4.6 (y=0.12) up to z=-2.0 (y=3.62) at x=2.55
+	# REAL WORKING GLASS & STEEL ELEVATOR (West atrium corner: x=-8.0, z=2.55)
+	var elev_x := -8.0
+	var elev_z := 2.55
+	var elev_m := _mat(Color(0.14, 0.17, 0.22), 0.38, 0.72)
+	for ex in [-1.02, 1.02]:
+		_deco_box(Vector3(0.14, 7.25, 0.14), origin + Vector3(elev_x + ex, 3.74, elev_z - 0.95), elev_m)
+		_deco_box(Vector3(0.14, 7.25, 0.14), origin + Vector3(elev_x + ex, 3.74, elev_z + 0.95), elev_m)
+	_deco_box(Vector3(2.15, 7.25, 0.08), origin + Vector3(elev_x, 3.74, elev_z - 0.95), _glass_mat())
+	_deco_box(Vector3(0.08, 7.25, 1.95), origin + Vector3(elev_x - 1.02, 3.74, elev_z), _glass_mat())
+	_deco_box(Vector3(0.08, 7.25, 1.95), origin + Vector3(elev_x + 1.02, 3.74, elev_z), _glass_mat())
+	_deco_box(Vector3(2.22, 0.22, 2.08), origin + Vector3(elev_x, 7.28, elev_z), shop_gold)
+	_add_sign(origin + Vector3(elev_x, 3.15, elev_z + 1.08), "ELEVATOR · 2F GUITARS & AMPS", Color(0.45, 0.92, 1.0)).pixel_size = 0.0028
+	_add_sign(origin + Vector3(elev_x, mez_y + 2.85, elev_z - 1.08), "ELEVATOR · 1F MAIN SHOWROOM", Color(0.45, 0.92, 1.0)).pixel_size = 0.0028
+	# Illuminated Elevator Call Buttons (Floor 1 -> Floor 2, Floor 2 -> Floor 1)
+	_deco_box(Vector3(0.18, 0.36, 0.08), origin + Vector3(elev_x + 1.18, 1.35, elev_z + 0.92), elev_m)
+	_deco_box(Vector3(0.10, 0.10, 0.09), origin + Vector3(elev_x + 1.18, 1.38, elev_z + 0.93), _mat(Color(0.32, 0.92, 1.0), 0.2, 0.0))
+	_make_interact_box(
+		"ShopElevatorUp",
+		Vector3(1.5, 2.2, 1.4),
+		origin + Vector3(elev_x, 1.25, elev_z + 1.25),
+		"[E] Take Elevator to 2nd Floor (Boutique Guitars & Amps)",
+		func(_actor: Node) -> void:
+			AudioManager.play_click()
+			_player.unstuck_to(origin + Vector3(elev_x, mez_y + 0.14, elev_z - 1.85), 180.0)
+			_hud.show_notification("2nd Floor — Boutique Guitar Wall, Amp Gallery & Audition Lounge!")
+	)
+	_make_interact_box(
+		"ShopElevatorDown",
+		Vector3(1.5, 2.2, 1.4),
+		origin + Vector3(elev_x, mez_y + 1.15, elev_z - 1.25),
+		"[E] Take Elevator to 1st Floor (Main Showroom)",
+		func(_actor: Node) -> void:
+			AudioManager.play_click()
+			_player.unstuck_to(origin + Vector3(elev_x, 0.24, elev_z + 1.85), 0.0)
+			_hud.show_notification("1st Floor — Main Showroom & Checkout!")
+	)
+
+	# Walkable wide staircase rising smoothly from z=+6.05 (y=0.12) up to z=+1.50 (y=3.62) at x=2.55
 	var stair_x := 2.55
 	var stair_w := 2.15
-	var z_start := 4.6
-	var z_end := -2.0
+	var z_start := 6.05
+	var z_end := mez_front_z
 	var rise := mez_y - 0.12
 	var run := z_start - z_end
 	var slope_len := sqrt(run * run + rise * rise)
@@ -1387,7 +1425,6 @@ func _build_guitar_store() -> void:
 	rcol.shape = rsh
 	ramp.add_child(rcol)
 	add_child(ramp)
-	# 16 visible wooden treads + side steel stringers & handrails
 	var steps_n := 16
 	for si in range(steps_n):
 		var u := (float(si) + 0.5) / float(steps_n)
@@ -1401,7 +1438,6 @@ func _build_guitar_store() -> void:
 		rail_bar.position = origin + Vector3(stair_x + sx, 0.12 + rise * 0.5 + 0.92, (z_start + z_end) * 0.5)
 		rail_bar.rotation.x = slope_ang
 		add_child(rail_bar)
-		# Dark steel structural stringer beam underneath treads so stairs look solidly grounded
 		var str_bar := MeshInstance3D.new()
 		var sbm := BoxMesh.new()
 		sbm.size = Vector3(0.10, 0.24, slope_len + 0.10)
@@ -1410,17 +1446,18 @@ func _build_guitar_store() -> void:
 		str_bar.position = origin + Vector3(stair_x + sx * 0.86, 0.12 + rise * 0.5 - 0.12, (z_start + z_end) * 0.5)
 		str_bar.rotation.x = slope_ang
 		add_child(str_bar)
-	_add_sign(origin + Vector3(stair_x, 2.55, 4.45), "↑ UPSTAIRS AMP GALLERY", Color(0.98, 0.84, 0.42)).pixel_size = 0.0032
+	_add_sign(origin + Vector3(stair_x, 2.55, 5.85), "↑ 2ND FLOOR GUITARS & AMPS", Color(0.98, 0.84, 0.42)).pixel_size = 0.0030
 
 	# Upstairs lighting & Amp Gallery Signage
 	for lx in [-6.0, 0.0, 6.0]:
-		var ul := OmniLight3D.new()
-		ul.position = origin + Vector3(lx, 6.95, -4.4)
-		ul.light_color = Color(1.0, 0.93, 0.82)
-		ul.light_energy = 0.95
-		ul.omni_range = 10.5
-		add_child(ul)
-	_add_sign(origin + Vector3(-2.5, 6.55, -7.20), "UPSTAIRS AMP GALLERY & AUDITION LOUNGE", Color(0.98, 0.84, 0.42))
+		for lz in [-4.5, -0.5]:
+			var ul := OmniLight3D.new()
+			ul.position = origin + Vector3(lx, 6.95, lz)
+			ul.light_color = Color(1.0, 0.93, 0.82)
+			ul.light_energy = 0.88
+			ul.omni_range = 10.5
+			add_child(ul)
+	_add_sign(origin + Vector3(-1.5, 6.55, -7.20), "2ND FLOOR · BOUTIQUE GUITARS, AMPS & AUDITION LOUNGE", Color(0.98, 0.84, 0.42))
 
 	# 5 Interactive Boutique Amps along upper back wall!
 	var amp_defs := [
@@ -1454,17 +1491,43 @@ func _build_guitar_store() -> void:
 				_hud.show_notification("Active amp set to %s!" % aname)
 		)
 
-	# Upstairs Audition Lounge rug & viewing bench (positioned cleanly along balcony, clear of stands!)
-	_deco_box(Vector3(4.6, 0.02, 2.8), origin + Vector3(-4.2, mez_y + 0.01, -4.2), _mat(Color(0.24, 0.18, 0.22), 0.95, 0.0))
-	_deco_box(Vector3(2.2, 0.44, 0.62), origin + Vector3(-4.2, mez_y + 0.22, -2.65), counter_mat)
-	# Upstairs Boutique & Shred Guitar Gallery (10 exotic burl/flame models on floor stands incl. Ibanez RG1070PBZ!)
+	# Upstairs slat-wood feature walls + 12 extra wall-mounted guitars (West & East galleries!)
+	_deco_box(Vector3(0.06, 2.7, 8.2), origin + Vector3(-9.72, mez_y + 1.65, -3.0), dark_slat)
+	_deco_box(Vector3(0.06, 2.7, 8.2), origin + Vector3(9.72, mez_y + 1.65, -3.0), slat_wood)
+	for wi in range(6):
+		var gz := -6.1 + float(wi) * 1.32
+		var wspec: Dictionary = _shop_catalog[(36 + wi) % _shop_catalog.size()]
+		var wmnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(-9.68, mez_y + 2.38, gz), Vector3(0, 90, 0))
+		if wmnt != null:
+			add_child(wmnt)
+		var wg := _spawn_glb(str(wspec["glb"]), origin + Vector3(-9.54, mez_y + 1.34, gz), Vector3(0, 90, 0))
+		if wg != null:
+			GuitarCatalog.apply_visual_spec(wg, wspec)
+			add_child(wg)
+		_add_guitar_tag(origin + Vector3(-9.48, mez_y + 1.00, gz), Vector3(0, 90, 0), wspec)
+		_make_interact_box("Inspect2W_%d" % wi, Vector3(0.95, 1.50, 1.05), origin + Vector3(-9.20, mez_y + 1.6, gz), "[E] Inspect %s ($%d)" % [str(wspec["name"]), int(wspec["price"])], func(_actor: Node) -> void: _open_guitar_inspect(wspec))
+
+		var espec: Dictionary = _shop_catalog[(40 + wi) % _shop_catalog.size()]
+		var emnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(9.68, mez_y + 2.38, gz), Vector3(0, -90, 0))
+		if emnt != null:
+			add_child(emnt)
+		var eg := _spawn_glb(str(espec["glb"]), origin + Vector3(9.54, mez_y + 1.34, gz), Vector3(0, -90, 0))
+		if eg != null:
+			GuitarCatalog.apply_visual_spec(eg, espec)
+			add_child(eg)
+		_add_guitar_tag(origin + Vector3(9.48, mez_y + 1.00, gz), Vector3(0, -90, 0), espec)
+		_make_interact_box("Inspect2E_%d" % wi, Vector3(0.95, 1.50, 1.05), origin + Vector3(9.20, mez_y + 1.6, gz), "[E] Inspect %s ($%d)" % [str(espec["name"]), int(espec["price"])], func(_actor: Node) -> void: _open_guitar_inspect(espec))
+
+	# Upstairs Center Boutique Floor Islands (all 10 exotic burl/flame guitars incl. Ibanez RG1070PBZ!)
 	var bq_lbl := _add_sign(origin + Vector3(-4.5, mez_y + 2.38, -7.12), "BOUTIQUE & BURL COLLECTION (RG1070PBZ)", Color(0.45, 0.90, 1.0))
 	bq_lbl.pixel_size = 0.0026
-	var up_x := [-8.6, -7.2, -5.8, -4.4, -3.0, -1.6, -0.2, 4.4, 5.8, 7.2]
+	_deco_box(Vector3(14.5, 0.02, 4.4), origin + Vector3(-0.2, mez_y + 0.01, -2.5), _mat(Color(0.22, 0.17, 0.21), 0.95, 0.0))
+	var up_x := [-7.0, -5.5, -4.0, -2.5, -1.0, -7.0, -5.5, -4.0, -2.5, -1.0]
+	var up_z := [-3.4, -3.4, -3.4, -3.4, -3.4, -1.2, -1.2, -1.2, -1.2, -1.2]
 	for ui in range(mini(10, _shop_catalog.size() - 36)):
 		var uspec: Dictionary = _shop_catalog[36 + ui]
 		var ux: float = up_x[ui]
-		var uz := -4.85 if ui >= 7 else -3.85
+		var uz: float = up_z[ui]
 		var ustand := _spawn_glb("res://assets/models/guitar_stand.glb", origin + Vector3(ux, mez_y, uz), Vector3.ZERO)
 		if ustand != null:
 			add_child(ustand)
@@ -1481,6 +1544,22 @@ func _build_guitar_store() -> void:
 			func(_actor: Node) -> void:
 				_open_guitar_inspect(uspec)
 		)
+
+	# Upstairs Audition Lounge bench + guitar audition stools EVERYWHERE (both Floor 1 & Floor 2!)
+	_deco_box(Vector3(2.8, 0.44, 0.65), origin + Vector3(5.6, mez_y + 0.22, -2.5), counter_mat)
+	for st_pos in [
+		# Floor 1 audition stools around racks, amps, acoustics & showroom floor
+		Vector3(-6.4, 0.12, -2.5), Vector3(-3.8, 0.12, -0.5), Vector3(-1.2, 0.12, -0.5),
+		Vector3(-7.5, 0.12, 4.6), Vector3(-7.5, 0.12, 6.0), Vector3(7.8, 0.12, -1.6),
+		Vector3(7.8, 0.12, 0.8), Vector3(3.8, 0.12, -5.2),
+		# Floor 2 audition stools throughout Boutique Gallery, Amp Wall & Lounge
+		Vector3(-6.2, mez_y, -4.7), Vector3(-3.2, mez_y, -4.7), Vector3(-0.2, mez_y, -4.7),
+		Vector3(5.2, mez_y, -4.6), Vector3(7.8, mez_y, -4.6), Vector3(-5.8, mez_y, 0.1),
+		Vector3(-2.6, mez_y, 0.1), Vector3(6.2, mez_y, -0.6),
+	]:
+		var stl := _spawn_glb("res://assets/models/lab_stool.glb", origin + st_pos, Vector3.ZERO)
+		if stl != null:
+			add_child(stl)
 	for cz in [1.2, 1.8, 2.4]:
 		var gc := _spawn_glb("res://assets/models/guitar_case.glb", origin + Vector3(8.5, 0.12, cz), Vector3(0, -90, 0))
 		if gc != null:
