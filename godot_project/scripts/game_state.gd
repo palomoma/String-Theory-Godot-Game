@@ -15,6 +15,7 @@ const THERMAL_STATIONS := {
 	7: {"id": 7, "title": "Radiation in a Vacuum", "building": "aero", "pos": Vector3(35.5, .12, 4.7)},
 	8: {"id": 8, "title": "String Alloy A/B Test", "building": "materials", "pos": Vector3(-19.5, .12, 21.05)},
 	9: {"id": 9, "title": "Passive Stability & Orbital Synthesis", "building": "aero", "pos": Vector3(35.5, .12, 9.1)},
+	10: {"id": 10, "title": "Zero-Tool Thermal Lock Design", "building": "materials", "pos": Vector3(-19.5, .12, 23.8)},
 }
 
 
@@ -28,6 +29,7 @@ var show_minimap: bool = true
 var show_hints: bool = true
 var hud_minimized: bool = false
 var realism_mode: bool = true
+var hyper_real: bool = false
 var sandbox_mode: bool = false
 
 # Character Profile
@@ -89,7 +91,7 @@ func enable_sandbox_mode() -> void:
 	mission2_stage = 3
 	guitar_location = GuitarLocation.HOME_STAND
 	ownership_phase = 5
-	for i in range(3, 10):
+	for i in range(3, 11):
 		if not thermal_results.has(str(i)):
 			thermal_results[str(i)] = {"sandbox": true, "score": 100}
 	if purchased_guitar.is_empty():
@@ -184,7 +186,7 @@ func instrument_gear() -> Dictionary:
 func next_thermal_mission() -> int:
 	if mission2_stage < 3:
 		return 0
-	for id in range(3, 10):
+	for id in range(3, 11):
 		if not thermal_results.has(str(id)):
 			return id
 	return 0
@@ -331,6 +333,7 @@ func save_game() -> void:
 			"show_hints": show_hints,
 			"realism_mode": realism_mode,
 			"realism_v2": true,
+			"hyper_real": hyper_real,
 		},
 		"character": {
 			"name": player_name,
@@ -389,6 +392,7 @@ func load_game() -> void:
 		else:
 			# Upgrade older saves automatically so players see realistic PBR textures by default
 			realism_mode = true
+		hyper_real = bool(s.get("hyper_real", false))
 	if d.has("character") and typeof(d["character"]) == TYPE_DICTIONARY:
 		var c: Dictionary = d["character"]
 		player_name = str(c.get("name", player_name))

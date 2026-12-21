@@ -456,6 +456,15 @@ func _build_settings_panel() -> void:
 	)
 	sv.add_child(real_chk)
 
+	var hyper_chk := CheckButton.new()
+	hyper_chk.text = "Experimental: Hyper-Real (Astra Glow + Filmic, GPU Heavy)"
+	hyper_chk.button_pressed = GameState.hyper_real
+	hyper_chk.toggled.connect(func(on: bool) -> void:
+		GameState.hyper_real = on
+		GameState.save_game()
+	)
+	sv.add_child(hyper_chk)
+
 	_hints_check = CheckButton.new()
 	_hints_check.text = "Navigation Guidance & Educational Hints"
 	_hints_check.button_pressed = GameState.show_hints

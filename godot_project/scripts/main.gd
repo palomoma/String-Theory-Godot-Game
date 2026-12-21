@@ -724,6 +724,16 @@ func _build_pause_menu() -> void:
 	bob.button_pressed = GameState.head_bob_enabled
 	sv.add_child(bob)
 
+	var hyper_chk := CheckButton.new()
+	hyper_chk.text = "Experimental: Hyper-Real (Astra Glow)"
+	hyper_chk.button_pressed = GameState.hyper_real
+	hyper_chk.toggled.connect(func(on: bool) -> void:
+		GameState.hyper_real = on
+		GameState.save_game()
+		_hud.show_notification("Hyper-Real %s — reload scene to apply." % ("ON" if on else "OFF"))
+	)
+	sv.add_child(hyper_chk)
+
 	var real_chk := CheckButton.new()
 	real_chk.text = "Realism Mode (PBR Micro-Textures)"
 	real_chk.button_pressed = GameState.realism_mode
@@ -800,6 +810,12 @@ func _setup_lighting() -> void:
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.82, 0.87, 0.92)
 	e.fog_density = 0.0028
+	if GameState.hyper_real:
+		e.tonemap_mode = Environment.TONE_MAPPER_ACES
+		e.tonemap_exposure = 1.06
+		e.glow_enabled = true
+		e.glow_intensity = 0.42
+		e.glow_bloom = 0.18
 	env.environment = e
 	add_child(env)
 
@@ -1365,10 +1381,10 @@ func _build_guitar_store() -> void:
 			func(_actor: Node) -> void: _open_guitar_inspect(spec)
 		)
 
-	# 2) WEST CUSTOM & METAL GALLERY (indices 12..19)
+	# 2) WEST CUSTOM & METAL GALLERY (indices 12..19) — cleanly clear of the elevator (z=1.6..3.5)!
 	for i in range(8):
 		var spec: Dictionary = _shop_catalog[12 + i]
-		var gz := -5.40 + float(i) * 1.32
+		var gz := -5.90 + float(i) * 0.88
 		var mnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(-9.68, 2.45, gz), Vector3(0, 90, 0))
 		if mnt != null:
 			add_child(mnt)
@@ -1464,20 +1480,37 @@ func _build_guitar_store() -> void:
 	_deco_box(Vector3(0.08, 7.25, 1.95), origin + Vector3(elev_x - 1.02, 3.74, elev_z), _glass_mat())
 	_deco_box(Vector3(0.08, 7.25, 1.95), origin + Vector3(elev_x + 1.02, 3.74, elev_z), _glass_mat())
 	_deco_box(Vector3(2.22, 0.22, 2.08), origin + Vector3(elev_x, 7.28, elev_z), shop_gold)
+	# Animated Sliding Glass Elevator Doors (Floor 1 South & Floor 2 North)
+	var ed_f1_l := _deco_box(Vector3(0.96, 2.45, 0.05), origin + Vector3(elev_x - 0.48, 1.35, elev_z + 0.95), _glass_mat())
+	var ed_f1_r := _deco_box(Vector3(0.96, 2.45, 0.05), origin + Vector3(elev_x + 0.48, 1.35, elev_z + 0.95), _glass_mat())
+	var ed_f2_l := _deco_box(Vector3(0.96, 2.45, 0.05), origin + Vector3(elev_x - 0.48, mez_y + 1.24, elev_z - 0.95), _glass_mat())
+	var ed_f2_r := _deco_box(Vector3(0.96, 2.45, 0.05), origin + Vector3(elev_x + 0.48, mez_y + 1.24, elev_z - 0.95), _glass_mat())
 	_add_sign(origin + Vector3(elev_x, 3.15, elev_z + 1.08), "ELEVATOR · 2F GUITARS & AMPS", Color(0.45, 0.92, 1.0)).pixel_size = 0.0028
 	_add_sign(origin + Vector3(elev_x, mez_y + 2.85, elev_z - 1.08), "ELEVATOR · 1F MAIN SHOWROOM", Color(0.45, 0.92, 1.0)).pixel_size = 0.0028
 	# Illuminated Elevator Call Buttons (Floor 1 -> Floor 2, Floor 2 -> Floor 1)
 	_deco_box(Vector3(0.18, 0.36, 0.08), origin + Vector3(elev_x + 1.18, 1.35, elev_z + 0.92), elev_m)
 	_deco_box(Vector3(0.10, 0.10, 0.09), origin + Vector3(elev_x + 1.18, 1.38, elev_z + 0.93), _mat(Color(0.32, 0.92, 1.0), 0.2, 0.0))
+	var slide_doors := func(dl: Node3D, dr: Node3D, on_done: Callable) -> void:
+		var lx0 := origin.x + elev_x - 0.48
+		var rx0 := origin.x + elev_x + 0.48
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(dl, "position:x", lx0 - 0.46, 0.24)
+		tw.tween_property(dr, "position:x", rx0 + 0.46, 0.24)
+		tw.chain().tween_callback(on_done)
+		tw.chain().tween_interval(0.35)
+		tw.chain().tween_property(dl, "position:x", lx0, 0.28)
+		tw.parallel().tween_property(dr, "position:x", rx0, 0.28)
 	_make_interact_box(
 		"ShopElevatorUp",
 		Vector3(1.5, 2.2, 1.4),
 		origin + Vector3(elev_x, 1.25, elev_z + 1.25),
 		"[E] Take Elevator to 2nd Floor (Boutique Guitars & Amps)",
 		func(_actor: Node) -> void:
-			AudioManager.play_click()
-			_player.unstuck_to(origin + Vector3(elev_x, mez_y + 0.14, elev_z - 1.85), 180.0)
-			_hud.show_notification("2nd Floor — Boutique Guitar Wall, Amp Gallery & Audition Lounge!")
+			AudioManager.play_door()
+			slide_doors.call(ed_f1_l, ed_f1_r, func() -> void:
+				_player.unstuck_to(origin + Vector3(elev_x, mez_y + 0.14, elev_z - 1.85), 180.0)
+				_hud.show_notification("2nd Floor — Tim Henson TOD10, Mastery Vault & Amps!")
+			)
 	)
 	_make_interact_box(
 		"ShopElevatorDown",
@@ -1485,9 +1518,11 @@ func _build_guitar_store() -> void:
 		origin + Vector3(elev_x, mez_y + 1.15, elev_z - 1.25),
 		"[E] Take Elevator to 1st Floor (Main Showroom)",
 		func(_actor: Node) -> void:
-			AudioManager.play_click()
-			_player.unstuck_to(origin + Vector3(elev_x, 0.24, elev_z + 1.85), 0.0)
-			_hud.show_notification("1st Floor — Main Showroom & Checkout!")
+			AudioManager.play_door()
+			slide_doors.call(ed_f2_l, ed_f2_r, func() -> void:
+				_player.unstuck_to(origin + Vector3(elev_x, 0.24, elev_z + 1.85), 0.0)
+				_hud.show_notification("1st Floor — Main Showroom & Checkout!")
+			)
 	)
 
 	# Sleek floating staircase tucked flush along the EAST wall (x=+8.65) — clear of elevator & wide open lobby!
@@ -1630,13 +1665,13 @@ func _build_guitar_store() -> void:
 				_open_guitar_inspect(uspec)
 		)
 
-	# Wall-Hung Mastery Camo Vault on the open 2nd-floor North velvet slat wall (x=-0.25..4.55, ZERO counter/amp overlap!)
+	# Wall-Hung Signature & Mastery Camo Vault on the open 2nd-floor North velvet slat wall (Tim Henson TOD10 + 5 Camos)
 	var vault_velvet := _mat(Color(0.08, 0.06, 0.13), 0.72, 0.15)
-	_deco_box(Vector3(6.2, 2.75, 0.08), origin + Vector3(2.15, mez_y + 1.65, -7.24), vault_velvet)
-	var vault_lbl := _add_sign(origin + Vector3(2.15, mez_y + 2.86, -7.12), "MASTERY CAMO VAULT  ·  DARK MATTER & EVERTUNE", Color(0.84, 0.42, 1.0))
+	_deco_box(Vector3(6.6, 2.75, 0.08), origin + Vector3(2.10, mez_y + 1.65, -7.24), vault_velvet)
+	var vault_lbl := _add_sign(origin + Vector3(2.10, mez_y + 2.86, -7.12), "SIGNATURE & MASTERY VAULT  ·  TOD10 & DARK MATTER", Color(0.84, 0.42, 1.0))
 	vault_lbl.pixel_size = 0.0025
-	var vault_x := [-0.25, 0.95, 2.15, 3.35, 4.55]
-	for vi in range(mini(5, maxi(0, _shop_catalog.size() - 46))):
+	var vault_x := [-0.65, 0.45, 1.55, 2.65, 3.75, 4.85]
+	for vi in range(mini(6, maxi(0, _shop_catalog.size() - 46))):
 		var vspec: Dictionary = _shop_catalog[46 + vi]
 		var vx: float = vault_x[vi]
 		var mnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(vx, mez_y + 2.28, -7.16), Vector3.ZERO)
@@ -1659,13 +1694,13 @@ func _build_guitar_store() -> void:
 	# Upstairs Audition Lounge bench + guitar audition stools EVERYWHERE (both Floor 1 & Floor 2!)
 	_deco_box(Vector3(2.8, 0.44, 0.65), origin + Vector3(5.6, mez_y + 0.22, -2.5), counter_mat)
 	for st_pos in [
-		# Floor 1 audition stools around racks, amps, acoustics & showroom floor
+		# Floor 1 audition stools around racks, amps, acoustics & showroom floor (clear of elevator doors!)
 		Vector3(-6.4, 0.12, -2.5), Vector3(-3.8, 0.12, -0.5), Vector3(-1.2, 0.12, -0.5),
-		Vector3(-7.5, 0.12, 4.6), Vector3(-7.5, 0.12, 6.0), Vector3(7.8, 0.12, -1.6),
+		Vector3(-5.2, 0.12, 4.6), Vector3(-5.2, 0.12, 6.0), Vector3(7.8, 0.12, -1.6),
 		Vector3(7.8, 0.12, 0.8), Vector3(3.8, 0.12, -5.2),
-		# Floor 2 audition stools throughout Boutique Gallery, Amp Wall & Lounge
+		# Floor 2 audition stools throughout Boutique Gallery, Amp Wall & Lounge (clear of elevator!)
 		Vector3(-6.2, mez_y, -4.7), Vector3(-3.2, mez_y, -4.7), Vector3(-0.2, mez_y, -4.7),
-		Vector3(5.2, mez_y, -4.6), Vector3(7.8, mez_y, -4.6), Vector3(-5.8, mez_y, 0.1),
+		Vector3(5.2, mez_y, -4.6), Vector3(7.8, mez_y, -4.6), Vector3(-4.6, mez_y, -0.4),
 		Vector3(-2.6, mez_y, 0.1), Vector3(6.2, mez_y, -0.6),
 	]:
 		var stl := _spawn_glb("res://assets/models/lab_stool.glb", origin + st_pos, Vector3.ZERO)
@@ -2257,6 +2292,25 @@ func _build_lab_shell(key: String, center: Vector3, size: Vector2, mat: Material
 		deco.call(Vector3(0.14, 2.0, 0.14), Vector3(width * 0.26 - 0.55, 1.12, depth * 0.5 - 0.65), lab_steel)
 		deco.call(Vector3(0.14, 2.0, 0.14), Vector3(width * 0.26 + 0.55, 1.12, depth * 0.5 - 0.65), lab_steel)
 		deco.call(Vector3(1.25, 0.18, 0.24), Vector3(width * 0.26, 2.12, depth * 0.5 - 0.65), lab_accent)
+		# Final Mission 10: Zero-Tool Thermal Stability Lock Design Bench!
+		var m10_glow := _mat(Color(0.32, 0.92, 0.78), 0.22, 0.2)
+		m10_glow.emission_enabled = true
+		m10_glow.emission = Color(0.28, 0.88, 0.74)
+		m10_glow.emission_energy_multiplier = 1.6
+		deco.call(Vector3(1.15, 0.08, 0.72), Vector3(-width * 0.18, 0.96, depth * 0.16), m10_glow)
+		_make_interact_box(
+			"Mission10_LockDesign",
+			Vector3(1.5, 1.8, 1.5),
+			center + turn * Vector3(-width * 0.18, 1.15, depth * 0.16),
+			"[E] Mission 10: Design Zero-Tool Thermal Lock",
+			func(_actor: Node) -> void:
+				GameState.thermal_results["10"] = {"design": "Zero-Tool Cam-Lever + Spring Saddle", "max_drift_cents": 1.1, "score": 100}
+				GameState.add_credits(250, "M10 Zero-Tool Thermal Lock Grant")
+				_open_dialogue("Dr. Anita Penkova", [
+					"Brilliant engineering, %s! Your Zero-Tool Cam-Lever Nut + Spring-Tension Saddle locks strings tool-free and holds +/-1.1 cents from -10 C to +45 C!" % GameState.player_name,
+					"You have completed the full USC AME 310 String Theory campaign—combining mechanical wave physics, transient conduction, radiation, and passive thermal stability!"
+				], _penkova_char)
+		)
 	var sign := _add_sign(center + turn * Vector3(0, 3.05, -depth * .5 - .08), label, accent)
 	sign.rotation.y = (PI * .5 if west_entry else 0.0) + PI
 	sign.pixel_size = .0039
@@ -2280,8 +2334,9 @@ func _build_lab_cradle(mission: Dictionary) -> void:
 	cradle.rotation_degrees.y = -90 if west else 180
 	add_child(cradle)
 	_thermal_anchors[id] = cradle
-	var station_color: Color = [Color("#65cde7"), Color("#ef9c58"), Color("#7ccbd8"),
-		Color("#eea682"), Color("#9daff8"), Color("#a2d18a"), Color("#a8b7fc")][id - 3]
+	var station_colors := [Color("#65cde7"), Color("#ef9c58"), Color("#7ccbd8"),
+		Color("#eea682"), Color("#9daff8"), Color("#a2d18a"), Color("#a8b7fc"), Color("#52e8c0")]
+	var station_color: Color = station_colors[clampi(id - 3, 0, station_colors.size() - 1)]
 	_furnish_lab_bench(cradle, station_color, id)
 	var sign_pos := pos + (Vector3(.38, 1.16, 0) if west else Vector3(0, 1.16, .38))
 	var nameplate := _add_sign(sign_pos, "M%d  %s" % [id, mission["title"]], Color("#b3e1eb"))
@@ -2313,7 +2368,8 @@ func _furnish_lab_bench(cradle: Node3D, accent: Color, id: int) -> void:
 	_lab_mesh(cradle, Vector3(.57, .22, .19), Vector3(.58, .093, -.38), metal)
 	_lab_mesh(cradle, Vector3(.49, .13, .012), Vector3(.58, .119, -.278), deck)
 	var instrument := Label3D.new()
-	instrument.text = ["THERMOCOUPLE", "HEAT FLUX", "AIRFLOW", "STAGE MONITOR", "VACUUM", "ALLOY TRIAL", "SADDLE TRAVEL"][id - 3]
+	var labels := ["THERMOCOUPLE", "HEAT FLUX", "AIRFLOW", "STAGE MONITOR", "VACUUM", "ALLOY TRIAL", "SADDLE TRAVEL", "ZERO-TOOL LOCK"]
+	instrument.text = labels[clampi(id - 3, 0, labels.size() - 1)]
 	instrument.font_size = 34
 	instrument.pixel_size = .00085
 	instrument.modulate = accent
@@ -2882,9 +2938,6 @@ func _build_epstein_family_plaza() -> void:
 		_build_3d_grass_patch(center + Vector3(lx, 0.13, 0.0), Vector2(5.4, 4.4), 1800)
 		_deco_box(Vector3(6.4, 0.06, 0.24), center + Vector3(lx, 0.105, -2.65), stone)
 		_deco_box(Vector3(6.4, 0.06, 0.24), center + Vector3(lx, 0.105, 2.65), stone)
-	# Lush 3D grass parkway strips along University Ave
-	_build_3d_grass_patch(Vector3(-12.5, 0.11, 1.0), Vector2(4.2, 2.4), 700)
-	_build_3d_grass_patch(Vector3(24.5, 0.11, 1.0), Vector2(5.0, 2.4), 800)
 	_deco_box(Vector3(16.0, 0.06, 6.2), center + Vector3(0, 0.09, 0), red_brick)
 	_deco_box(Vector3(16.5, 0.05, 0.36), center + Vector3(0, 0.10, -3.15), stone)
 	_deco_box(Vector3(16.5, 0.05, 0.36), center + Vector3(0, 0.10, 3.15), stone)

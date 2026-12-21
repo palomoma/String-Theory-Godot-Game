@@ -11,6 +11,7 @@ const BODIES: Array[Dictionary] = [
 	{"id": "strat", "name": "Strat Double-Cut (25.50\")", "glb": "res://assets/models/guitar_strat.glb", "scale": "25.50\" (0.648 m)", "style": "strat", "cost": 0, "freq": 246.94},
 	{"id": "tele", "name": "Telecaster Single-Cut (25.50\")", "glb": "res://assets/models/guitar_tele.glb", "scale": "25.50\" (0.648 m)", "style": "tele", "cost": 0, "freq": 220.00},
 	{"id": "superstrat", "name": "Modern Superstrat (25.50\")", "glb": "res://assets/models/guitar_superstrat.glb", "scale": "25.50\" (0.648 m)", "style": "superstrat", "cost": 40, "freq": 293.66},
+	{"id": "tod10", "name": "Tim Henson AZ Signature (25.50\")", "glb": "res://assets/models/guitar_tod10.glb", "scale": "25.50\" (0.648 m)", "style": "tod10", "cost": 160, "freq": 293.66},
 	{"id": "flyingv", "name": "Arrowhead Flying V (24.75\")", "glb": "res://assets/models/guitar_v.glb", "scale": "24.75\" (0.629 m)", "style": "flyingv", "cost": 60, "freq": 329.63},
 ]
 
@@ -19,6 +20,7 @@ const FINISHES: Array[Dictionary] = [
 	{"id": "lake_placid", "name": "Lake Placid Blue Metallic", "color": Color(0.16, 0.42, 0.72), "tex": "flake", "rough": 0.14, "metal": 0.62, "cost": 0},
 	{"id": "butterscotch", "name": "Butterscotch Blonde", "color": Color(0.86, 0.66, 0.24), "edge": Color(0.68, 0.46, 0.14), "tex": "grain", "rough": 0.18, "metal": 0.04, "cost": 0},
 	{"id": "olympic_white", "name": "Olympic White", "color": Color(0.92, 0.90, 0.84), "rough": 0.16, "metal": 0.04, "cost": 0},
+	{"id": "classic_silver", "name": "Classic Metallic Silver (TOD10)", "color": Color(0.78, 0.80, 0.84), "tex": "flake", "rough": 0.12, "metal": 0.78, "cost": 55},
 	{"id": "black_quilt", "name": "Black Quilted Burst", "color": Color(0.24, 0.26, 0.30), "edge": Color(0.05, 0.06, 0.08), "tex": "burl", "rough": 0.12, "metal": 0.18, "cost": 0},
 	{"id": "emerald_burst", "name": "Emerald Flame Burst", "color": Color(0.12, 0.56, 0.42), "edge": Color(0.04, 0.14, 0.10), "tex": "flame", "rough": 0.13, "metal": 0.20, "cost": 0},
 	{"id": "nebula_violet", "name": "Cosmic Violet Quilt", "color": Color(0.46, 0.24, 0.70), "edge": Color(0.10, 0.04, 0.18), "tex": "burl", "rough": 0.13, "metal": 0.28, "cost": 40},
@@ -477,7 +479,8 @@ static func build_shop_catalog() -> Array[Dictionary]:
 		["strat_frost", "Arctic Frost Pro Strat", "strat", "arctic_pearl", "pearl", "maple_fb", "chrome", "hss", "roasted", "trem", "roller_nut", "locking_tuners", "stainless", "9-42", 790, 246.94],
 		["tele_sunset", "USC Cardinal Flame Tele", "tele", "sunset_rose", "black_pg", "ebony", "gold", "hss", "roasted", "hardtail", "roller_nut", "locking_tuners", "titanium", "10-46", 810, 220.00],
 		["v_burl", "Cerulean Burl Aerospace V", "flyingv", "cerulean_burl", "black_pg", "ebony", "black", "hh_active", "carbon", "floyd", "locking_nut", "locking_tuners", "invar", "10-46", 1120, 329.63],
-		# Row 6: Mastery Camo Vault (BO3 Dark Matter, Orion, Damascus, Crimson Aether, Solar Diamond)
+		# Row 6: Mastery Camo & Signature Vault (Tim Henson TOD10, BO3 Dark Matter, Orion, Damascus, Crimson Aether, Solar Diamond)
+		["tod10_henson", "Tim Henson Signature TOD10", "tod10", "classic_silver", "black_pg", "ebony", "chrome", "hh_active", "roasted", "trem", "roller_nut", "locking_tuners", "stainless", "9-42", 1290, 293.66],
 		["dm_rg1070", "RG1070PBZ Dark Matter", "superstrat", "dark_matter", "black_pg", "ebony", "black", "hh_active", "carbon", "floyd", "locking_nut", "locking_tuners", "invar", "9-42", 1450, 293.66],
 		["orion_v", "Orion Cosmic Flying V", "flyingv", "orion_cosmic", "black_pg", "ebony", "chrome", "hh_active", "carbon", "floyd", "locking_nut", "locking_tuners", "invar", "9-42", 1390, 329.63],
 		["damascus_strat", "Damascus Wave Pro Strat", "strat", "damascus_wave", "black_pg", "ebony", "black", "hss", "roasted", "trem", "roller_nut", "locking_tuners", "titanium", "9-42", 1180, 246.94],
@@ -491,7 +494,9 @@ static func build_shop_catalog() -> Array[Dictionary]:
 		var is_ac := (style_id == "acoustic")
 		var py_body := "lp" if is_ac else ("flyingv" if style_id == "flyingv" else style_id)
 		var glb := "res://assets/models/guitar_acoustic.glb" if is_ac else (
-			"res://assets/models/guitar_v.glb" if style_id == "flyingv" else "res://assets/models/guitar_%s.glb" % style_id
+			"res://assets/models/guitar_v.glb" if style_id == "flyingv" else (
+				"res://assets/models/guitar_tod10.glb" if style_id == "tod10" else "res://assets/models/guitar_%s.glb" % style_id
+			)
 		)
 		var fin := find_item(FINISHES, str(c[3]))
 		var pg := find_item(PICKGUARDS, str(c[4]))

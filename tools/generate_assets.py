@@ -209,7 +209,7 @@ def build_electric_guitar(
     black = make_mat("BlackHW", (0.07, 0.08, 0.09, 1.0), roughness=0.42, metallic=0.20)
     cream = make_mat("Cream", (0.94, 0.91, 0.84, 1.0), roughness=0.36, metallic=0.0)
 
-    scale_len = 0.6477 if style in ("strat", "tele", "superstrat") else 0.62865
+    scale_len = 0.6477 if style in ("strat", "tele", "superstrat", "tod10") else 0.62865
     thickness = 0.044
     y_front = -thickness * 0.5
     bridge_z = 0.175  # bottom of body sits cleanly at z = 0.0
@@ -234,8 +234,8 @@ def build_electric_guitar(
         ]
         build_extruded_xz("Body", catmull_rom_closed(ctrl, 4), thickness, body_mat, bevel=0.005)
         front_z_off = 0.0
-    elif style in ("strat", "superstrat"):
-        horn_x = -0.128 if style == "superstrat" else -0.118
+    elif style in ("strat", "superstrat", "tod10"):
+        horn_x = -0.128 if style == "superstrat" else (-0.120 if style == "tod10" else -0.118)
         ctrl = [
             (0.0, 0.002), (0.102, 0.015), (0.156, 0.082), (0.154, 0.165),
             (0.108, 0.245), (0.098, 0.305), (0.112, 0.385), (0.104, 0.430),
@@ -244,7 +244,7 @@ def build_electric_guitar(
             (-0.100, 0.285), (-0.132, 0.218), (-0.160, 0.145), (-0.152, 0.072),
             (-0.098, 0.014),
         ]
-        build_extruded_xz("Body", catmull_rom_closed(ctrl, 4), thickness, body_mat, bevel=0.010 if style == "strat" else 0.006)
+        build_extruded_xz("Body", catmull_rom_closed(ctrl, 4), thickness, body_mat, bevel=0.010 if style in ("strat", "tod10") else 0.006)
         front_z_off = 0.0
     else:  # flyingv (bottom tips sit at z = 0.0)
         bridge_z = 0.265
@@ -288,6 +288,17 @@ def build_electric_guitar(
         add_box("Pickup_Neck", (0.064, 0.009, 0.018), (0.0, y_surf - 0.005, bridge_z + 0.175), hw_mat, bevel=0.002)
         for i in range(2):
             add_cyl(f"Knob_{i}", 0.010, 0.014, (0.105, y_surf - 0.007, bridge_z - 0.010 + i * 0.045), hw_mat, rot=(math.radians(90.0), 0.0, 0.0))
+    elif style == "tod10":
+        # Tim Henson Signature TOD10: Dual Fishman Fluence soapbars, 5-way blade switch, 2 Gotoh knobs, NO pickguard!
+        fluence_mat = make_mat("FishmanFluence", (0.12, 0.13, 0.16, 1.0), 0.24, 0.55)
+        for i, dz in enumerate([0.055, 0.162]):
+            add_box(f"Pickup_{i}", (0.072, 0.011, 0.036), (0.0, y_surf - 0.006, bridge_z + dz), fluence_mat, bevel=0.002)
+            for r_off in (-0.008, 0.008):
+                add_box(f"Blade_{i}_{r_off}", (0.064, 0.002, 0.0025), (0.0, y_surf - 0.012, bridge_z + dz + r_off), hw_mat)
+        for i in range(2):
+            add_cyl(f"Knob_{i}", 0.011, 0.014, (0.076 + i * 0.022, y_surf - 0.007, bridge_z - 0.025 - i * 0.038), hw_mat, rot=(math.radians(90.0), 0.0, 0.0))
+        add_box("SwitchSlot", (0.004, 0.003, 0.032), (0.088, y_surf - 0.002, bridge_z - 0.088), black)
+        add_box("SwitchBlade", (0.004, 0.012, 0.008), (0.088, y_surf - 0.008, bridge_z - 0.082), hw_mat, rot=(math.radians(22.0), 0.0, 0.0))
     else:
         for i, dz in enumerate([0.055, 0.158]):
             add_box(f"PickupRing_{i}", (0.086, 0.005, 0.044), (0.0, y_surf - 0.002, bridge_z + dz), black, bevel=0.001)
@@ -334,32 +345,73 @@ def build_electric_guitar(
     add_box("Fretboard", (0.050, 0.006, fb_len), (0.0, y_surf - 0.005, fb_start_z + fb_len * 0.5), fb_mat, bevel=0.001)
     add_box("Nut", (0.047, 0.007, 0.006), (0.0, y_surf - 0.008, nut_z), cream, bevel=0.001)
 
-    for n in range(1, 23):
+    max_frets = 25 if style in ("superstrat", "tod10") else 23
+    for n in range(1, max_frets):
         fz = bridge_z + scale_len * (1.0 - 2.0 ** (-n / 12.0))
         add_box(f"Fret_{n}", (0.049, 0.0022, 0.0018), (0.0, y_surf - 0.0088, fz), hw_mat)
-    # Fretboard inlay dots (3, 5, 7, 9, 12, 15, 17, 19, 21)
-    for fret_dot in (3, 5, 7, 9, 15, 17, 19, 21):
-        f_prev = bridge_z + scale_len * (1.0 - 2.0 ** (-(fret_dot - 1) / 12.0))
-        f_curr = bridge_z + scale_len * (1.0 - 2.0 ** (-fret_dot / 12.0))
-        add_cyl(f"Inlay_{fret_dot}", 0.0026, 0.0015, (0.0, y_surf - 0.0082, 0.5 * (f_prev + f_curr)), cream, rot=(math.radians(90.0), 0.0, 0.0), segs=10)
+    # Authentic Fretboard Inlays per Guitar Design!
+    if style == "tod10":
+        # Iconic Tim Henson "Tree of Death" winding abalone/pearloid vine & thorn-leaves up the ebony fretboard!
+        inlay_mat = make_mat("TreeOfDeathInlay", (0.88, 0.93, 0.96, 1.0), 0.20, 0.22)
+        for n in range(1, 22):
+            f_prev = bridge_z + scale_len * (1.0 - 2.0 ** (-(n - 1) / 12.0))
+            f_curr = bridge_z + scale_len * (1.0 - 2.0 ** (-n / 12.0))
+            zc = 0.5 * (f_prev + f_curr)
+            vx = math.sin(n * 0.72) * 0.0085
+            add_cyl(f"TOD_Stem_{n}", 0.0014, (f_curr - f_prev) * 1.08, (vx, y_surf - 0.0082, zc), inlay_mat, rot=(0.0, 0.0, math.sin(n * 0.72) * 0.28), segs=6)
+            if n in (2, 3, 5, 7, 9, 12, 15, 17, 19, 21):
+                side_dir = 1.0 if n % 2 == 0 else -1.0
+                add_box(f"TOD_Leaf_{n}", (0.011, 0.0014, 0.0042), (vx + side_dir * 0.007, y_surf - 0.0082, zc), inlay_mat, rot=(0.0, math.radians(side_dir * 28.0), 0.0))
+            if n == 12:
+                add_box("TOD_Bloom_12", (0.016, 0.0016, 0.0075), (0.0, y_surf - 0.0083, zc), inlay_mat, rot=(0.0, math.radians(18.0), 0.0))
+    elif style in ("lp", "v", "flyingv"):
+        inlay_mat = make_mat("TrapezoidInlay", (0.94, 0.92, 0.87, 1.0), 0.24, 0.08)
+        for fret_dot in (3, 5, 7, 9, 12, 15, 17, 19, 21):
+            f_prev = bridge_z + scale_len * (1.0 - 2.0 ** (-(fret_dot - 1) / 12.0))
+            f_curr = bridge_z + scale_len * (1.0 - 2.0 ** (-fret_dot / 12.0))
+            tw = 0.020 if fret_dot < 12 else 0.016
+            th = max(0.005, (f_curr - f_prev) * 0.42)
+            add_box(f"Inlay_{fret_dot}", (tw, 0.0014, th), (0.0, y_surf - 0.0082, 0.5 * (f_prev + f_curr)), inlay_mat, bevel=0.0004)
+    else:
+        for fret_dot in (3, 5, 7, 9, 15, 17, 19, 21):
+            f_prev = bridge_z + scale_len * (1.0 - 2.0 ** (-(fret_dot - 1) / 12.0))
+            f_curr = bridge_z + scale_len * (1.0 - 2.0 ** (-fret_dot / 12.0))
+            add_cyl(f"Inlay_{fret_dot}", 0.0026, 0.0015, (0.0, y_surf - 0.0082, 0.5 * (f_prev + f_curr)), cream, rot=(math.radians(90.0), 0.0, 0.0), segs=10)
+        for dbl in (12, 24) if style == "superstrat" else (12,):
+            f_prev = bridge_z + scale_len * (1.0 - 2.0 ** (-(dbl - 1) / 12.0))
+            f_curr = bridge_z + scale_len * (1.0 - 2.0 ** (-dbl / 12.0))
+            zc = 0.5 * (f_prev + f_curr)
+            for dx in (-0.010, 0.010):
+                add_cyl(f"Inlay_{dbl}_{dx}", 0.0025, 0.0015, (dx, y_surf - 0.0082, zc), cream, rot=(math.radians(90.0), 0.0, 0.0), segs=10)
 
-    # Sculpted Contoured Headstocks (Open-Book 3+3, Curved Strat/Tele Scroll, Arrowhead V)
-    tilt = math.radians(11.0) if style in ("lp", "v", "flyingv") else math.radians(3.5)
+    # Accurate Distinct Headstock Shapes per Guitar Family!
+    tilt = math.radians(11.0) if style in ("lp", "v", "flyingv") else math.radians(4.0)
     head_y_base = y_surf + 0.003
     if style == "lp":
         hs_ctrl = [
-            (-0.024, 0.0), (0.024, 0.0), (0.040, 0.035), (0.037, 0.145),
-            (0.020, 0.165), (0.0, 0.156), (-0.020, 0.165), (-0.037, 0.145), (-0.040, 0.035),
+            (-0.024, 0.0), (0.024, 0.0), (0.041, 0.036), (0.038, 0.146),
+            (0.020, 0.166), (0.0, 0.154), (-0.020, 0.166), (-0.038, 0.146), (-0.041, 0.036),
         ]
     elif style in ("v", "flyingv"):
         hs_ctrl = [
             (-0.024, 0.0), (0.024, 0.0), (0.042, 0.065), (0.028, 0.168),
-            (0.0, 0.195), (-0.028, 0.168), (-0.042, 0.065),
+            (0.0, 0.196), (-0.028, 0.168), (-0.042, 0.065),
         ]
-    else:  # Strat / Tele / Superstrat 6-in-line scroll silhouette
+    elif style == "tele":
         hs_ctrl = [
-            (-0.024, 0.0), (0.024, 0.0), (0.026, 0.060), (0.022, 0.125),
-            (0.030, 0.165), (0.012, 0.184), (-0.018, 0.175), (-0.032, 0.140),
+            (-0.022, 0.0), (0.022, 0.0), (0.020, 0.068), (0.016, 0.135),
+            (0.020, 0.168), (0.004, 0.178), (-0.018, 0.164), (-0.024, 0.120),
+            (-0.025, 0.042),
+        ]
+    elif style in ("superstrat", "tod10"):
+        hs_ctrl = [
+            (-0.023, 0.0), (0.023, 0.0), (0.024, 0.055), (0.018, 0.120),
+            (0.012, 0.188), (-0.008, 0.175), (-0.026, 0.132), (-0.030, 0.046),
+        ]
+    else:
+        hs_ctrl = [
+            (-0.024, 0.0), (0.024, 0.0), (0.026, 0.058), (0.022, 0.120),
+            (0.034, 0.162), (0.016, 0.186), (-0.018, 0.178), (-0.033, 0.142),
             (-0.032, 0.045),
         ]
     hs_pts = [(x, nut_z + z) for (x, z) in catmull_rom_closed(hs_ctrl, 3)]
@@ -375,7 +427,7 @@ def build_electric_guitar(
     # 6 Tuning Machines: fixed GearHousing/Bushing + PegBtn_i pivot right on the shaft axis!
     peg_posts: list[tuple[float, float, float]] = []
     for i in range(6):
-        if style in ("strat", "tele", "superstrat"):
+        if style in ("strat", "tele", "superstrat", "tod10"):
             side = -1.0
             pz = nut_z + 0.024 + i * 0.023
             post_x = -0.016 + i * 0.001
@@ -714,6 +766,7 @@ def main() -> None:
     build_electric_guitar("strat", (0.18, 0.44, 0.72, 1.0), (0.84, 0.71, 0.50, 1.0), (0.28, 0.16, 0.11, 1.0), "guitar_strat.glb")
     build_electric_guitar("tele", (0.86, 0.66, 0.24, 1.0), (0.85, 0.72, 0.50, 1.0), (0.85, 0.72, 0.50, 1.0), "guitar_tele.glb", pickguard_rgba=(0.09, 0.09, 0.10, 1.0))
     build_electric_guitar("superstrat", (0.12, 0.52, 0.42, 1.0), (0.58, 0.40, 0.22, 1.0), (0.10, 0.10, 0.12, 1.0), "guitar_superstrat.glb")
+    build_electric_guitar("tod10", (0.78, 0.80, 0.84, 1.0), (0.62, 0.44, 0.25, 1.0), (0.08, 0.08, 0.10, 1.0), "guitar_tod10.glb")
     build_electric_guitar("v", (0.16, 0.18, 0.22, 1.0), (0.18, 0.20, 0.24, 1.0), (0.10, 0.10, 0.12, 1.0), "guitar_v.glb")
     build_acoustic_guitar()
     build_guitar_stand()

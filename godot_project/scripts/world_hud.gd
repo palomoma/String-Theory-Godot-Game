@@ -33,6 +33,10 @@ var _dialogue_body: Label
 var _dialogue_lines: Array[String] = []
 var _dialogue_index: int = 0
 var _dialogue_open: bool = false
+var _dialogue_full_text: String = ""
+var _dialogue_char_f: float = 0.0
+var _dialogue_blip_cd: float = 0.0
+var _dialogue_voice_hz: float = 360.0
 
 # 3D Full-Framed Guitar Inspection Modal
 var _inspect_panel: PanelContainer
@@ -736,9 +740,18 @@ func show_notification(text: String) -> void:
 	_toast_panel.visible = true
 	_toast_panel.modulate.a = 1.0
 	_toast_timer = 3.5
+	if text.contains("Penkova") or text.contains("Katrina") or text.contains("Stephanie") or text.contains("Andrew"):
+		AudioManager.play_voice_blip(420.0 if not text.contains("Andrew") else 240.0)
 
 
 func _process(delta: float) -> void:
+	if _dialogue_open and _dialogue_full_text.length() > 0 and int(_dialogue_char_f) < _dialogue_full_text.length():
+		_dialogue_char_f = minf(float(_dialogue_full_text.length()), _dialogue_char_f + delta * 46.0)
+		_dialogue_body.text = _dialogue_full_text.substr(0, int(_dialogue_char_f))
+		_dialogue_blip_cd -= delta
+		if _dialogue_blip_cd <= 0.0:
+			_dialogue_blip_cd = 0.068
+			AudioManager.play_voice_blip(_dialogue_voice_hz)
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		if _toast_timer < 0.65:
@@ -869,7 +882,12 @@ func open_dialogue(speaker: String, lines: Array[String]) -> void:
 	_dialogue_panel.visible = true
 	_prompt_label.text = ""
 	_prompt_pill.visible = false
-	_dialogue_body.text = _dialogue_lines[0] if _dialogue_lines.size() > 0 else ""
+	var s_low := speaker.to_lower()
+	_dialogue_voice_hz = 235.0 if ("andrew" in s_low) else (430.0 if ("penkova" in s_low or "katrina" in s_low or "stephanie" in s_low) else 330.0)
+	_dialogue_full_text = _dialogue_lines[0] if _dialogue_lines.size() > 0 else ""
+	_dialogue_char_f = 0.0
+	_dialogue_blip_cd = 0.0
+	_dialogue_body.text = ""
 
 
 func close_dialogue() -> void:
@@ -1073,12 +1091,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			close_dialogue()
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("interact") or event.is_action_pressed("jump") or (event is InputEventMouseButton and event.pressed):
+			if int(_dialogue_char_f) < _dialogue_full_text.length():
+				_dialogue_char_f = float(_dialogue_full_text.length())
+				_dialogue_body.text = _dialogue_full_text
+				get_viewport().set_input_as_handled()
+				return
 			AudioManager.play_click()
 			_dialogue_index += 1
 			if _dialogue_index >= _dialogue_lines.size():
 				close_dialogue()
 			else:
-				_dialogue_body.text = _dialogue_lines[_dialogue_index]
+				_dialogue_full_text = _dialogue_lines[_dialogue_index]
+				_dialogue_char_f = 0.0
+				_dialogue_blip_cd = 0.0
+				_dialogue_body.text = ""
 			get_viewport().set_input_as_handled()
 		return
 

@@ -131,6 +131,12 @@ func play_click() -> void:
 	_push_tone(620.0, 0.035, 0.18, false)
 
 
+func play_voice_blip(base_hz: float = 340.0) -> void:
+	# Animal Crossing-style warm pitched vocal chirp
+	var jitter := randf_range(0.92, 1.14)
+	_push_tone(base_hz * jitter, 0.042, 0.16, false)
+
+
 func play_purchase() -> void:
 	_push_chord([329.63, 415.30, 493.88, 659.25], 0.36, 0.22)
 
