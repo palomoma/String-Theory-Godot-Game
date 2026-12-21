@@ -123,21 +123,11 @@ func _ready() -> void:
 	_highlight_mat_cyan.emission = Color(0.22, 0.78, 0.98)
 	_highlight_mat_cyan.emission_energy_multiplier = 1.4
 
-	var style := StyleBoxFlat.new()
-	style.bg_color = AcademyTheme.PANEL
-	style.corner_radius_top_left = 12
-	style.corner_radius_top_right = 12
-	style.corner_radius_bottom_left = 12
-	style.corner_radius_bottom_right = 12
+	var style := AcademyTheme.glass_panel(AcademyTheme.PANEL, AcademyTheme.GOLD, 1, 16, 20, 16, 0.65, 28)
 	style.border_width_top = 2
-	style.border_width_bottom = 2
-	style.border_width_left = 2
-	style.border_width_right = 2
-	style.border_color = AcademyTheme.GOLD
-	style.content_margin_left = 18
-	style.content_margin_right = 18
-	style.content_margin_top = 14
-	style.content_margin_bottom = 14
+	style.border_width_bottom = 1
+	style.border_width_left = 1
+	style.border_width_right = 1
 	add_theme_stylebox_override("panel", style)
 
 	var main_v := VBoxContainer.new()

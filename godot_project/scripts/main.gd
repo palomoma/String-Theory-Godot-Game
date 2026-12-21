@@ -41,6 +41,7 @@ var _fountain_jet: MeshInstance3D = null
 var _fp_arms: Node3D = null
 var _pbr_cache: Dictionary = {}
 var _water_shader_mat: ShaderMaterial = null
+var _nav_dots: Array[MeshInstance3D] = []
 
 func _stand_pose() -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(-12.0), 0.0, 0.0)), Vector3(0.0, 0.076, 0.090))
@@ -596,7 +597,7 @@ func _apply_graphics_preset() -> void:
 		_sun.shadow_enabled = q >= 1
 	var vp := get_viewport()
 	if vp != null:
-		vp.msaa_3d = Viewport.MSAA_DISABLED if q == 0 else (Viewport.MSAA_2X if q == 1 else Viewport.MSAA_4X)
+		vp.msaa_3d = Viewport.MSAA_DISABLED if q <= 1 else Viewport.MSAA_2X
 
 
 func _build_pause_menu() -> void:
@@ -807,7 +808,8 @@ func _setup_lighting() -> void:
 	_sun.light_energy = 1.02
 	_sun.light_color = Color(1.0, 0.95, 0.86)
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 75.0
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_sun.directional_shadow_max_distance = 44.0
 	add_child(_sun)
 
 
@@ -1294,13 +1296,14 @@ func _build_guitar_store() -> void:
 	_deco_box(Vector3(8.6, 0.85, 0.18), origin + Vector3(0, 3.72, 7.58), _mat(Color(0.08, 0.12, 0.18), 0.4, 0.2))
 	_add_sign(origin + Vector3(0, 3.72, 7.72), "THERMAL FRET & LUTHIERY", Color(0.98, 0.82, 0.42))
 
-	for lx in [-5.4, 0.0, 5.4]:
-		for lz in [-3.6, 2.8]:
+	for lx in [-5.0, 5.0]:
+		for lz in [-3.5, 2.5]:
 			var sl := OmniLight3D.new()
 			sl.position = origin + Vector3(lx, 3.80, lz)
 			sl.light_color = Color(1.0, 0.94, 0.84)
 			sl.light_energy = 1.65
-			sl.omni_range = 11.5
+			sl.omni_range = 14.5
+			sl.shadow_enabled = false
 			add_child(sl)
 
 	# Section Signage inside Showroom
@@ -1532,14 +1535,15 @@ func _build_guitar_store() -> void:
 	add_child(str_bar)
 	_add_sign(origin + Vector3(stair_x - 0.1, 2.45, 6.25), "↑ 2ND FLOOR GUITARS & AMPS", Color(0.98, 0.84, 0.42)).pixel_size = 0.0024
 
-	# Upstairs lighting & Amp Gallery Signage
-	for lx in [-6.0, 0.0, 6.0]:
-		for lz in [-4.5, -0.5]:
+	# Upstairs lighting (optimized 2x2 non-shadowed fills for fast GPU perf)
+	for lx in [-5.0, 5.0]:
+		for lz in [-4.5, 0.0]:
 			var ul := OmniLight3D.new()
 			ul.position = origin + Vector3(lx, 6.95, lz)
 			ul.light_color = Color(1.0, 0.93, 0.82)
-			ul.light_energy = 0.88
-			ul.omni_range = 10.5
+			ul.light_energy = 1.05
+			ul.omni_range = 14.0
+			ul.shadow_enabled = false
 			add_child(ul)
 	_add_sign(origin + Vector3(-4.2, 6.82, -7.20), "2ND FLOOR · BOUTIQUE GUITARS & AMP GALLERY", Color(0.98, 0.84, 0.42)).pixel_size = 0.0028
 
@@ -2481,7 +2485,60 @@ func _spawn_glb(res_path: String, pos: Vector3, rot_deg: Vector3) -> Node3D:
 	if inst != null:
 		inst.position = pos
 		inst.rotation_degrees = rot_deg
+		if "guitar" in res_path or "lab_stool" in res_path or "wall_mount" in res_path or "tube_amp" in res_path:
+			_optimize_prop(inst, 32.0)
+		if GameState.realism_mode and ("palm_tree" in res_path or "street_tree" in res_path or "planter_shrub" in res_path):
+			_apply_foliage_pbr(inst)
 	return inst
+
+
+func _optimize_prop(node: Node, vis_end: float) -> void:
+	if node is GeometryInstance3D:
+		var gi := node as GeometryInstance3D
+		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gi.visibility_range_end = vis_end
+	for c in node.get_children():
+		_optimize_prop(c, vis_end)
+
+
+func _apply_foliage_pbr(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			for s_idx in range(mi.mesh.get_surface_count()):
+				var mat := mi.get_active_material(s_idx) as StandardMaterial3D
+				if mat == null:
+					continue
+				var mname := str(mat.resource_name).to_lower()
+				var kind := ""
+				var uv_sc := 1.8
+				if "leaf" in mname or "frond" in mname or "shrub" in mname:
+					kind = "leaf"
+					uv_sc = 2.4
+				elif "bark" in mname:
+					kind = "bark"
+					uv_sc = 1.6
+				elif "stone" in mname or "rim" in mname:
+					kind = "concrete"
+					uv_sc = 0.8
+				if kind.is_empty():
+					continue
+				var key := "fol|%s|%.2f|%.2f|%.2f" % [kind, mat.albedo_color.r, mat.albedo_color.g, mat.albedo_color.b]
+				if not _mat_cache.has(key):
+					var dup := mat.duplicate() as StandardMaterial3D
+					var pbr := _get_pbr_pair(kind)
+					dup.albedo_texture = pbr["albedo"] as Texture2D
+					dup.normal_enabled = true
+					dup.normal_texture = pbr["normal"] as Texture2D
+					dup.normal_scale = 0.85 if kind == "leaf" else 0.70
+					dup.uv1_triplanar = true
+					dup.uv1_scale = Vector3(uv_sc, uv_sc, uv_sc)
+					dup.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+					dup.roughness = 0.78 if kind == "leaf" else 0.90
+					_mat_cache[key] = dup
+				mi.set_surface_override_material(s_idx, _mat_cache[key] as Material)
+	for c in node.get_children():
+		_apply_foliage_pbr(c)
 
 
 func _make_interact_box(node_name: String, size: Vector3, pos: Vector3, prompt: String, callback: Callable) -> StaticBody3D:
@@ -2529,6 +2586,7 @@ func _deco_box(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	bm.size = size
 	mi.mesh = bm
 	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos
 	add_child(mi)
 	return mi
@@ -2650,6 +2708,7 @@ func _update_world_guidance(delta: float) -> void:
 		return
 	if not GameState.show_hints or _hud.is_modal_open() or _pause_panel.visible or _handling_item:
 		_guide_beacon.visible = false
+		_hide_nav_trail()
 		return
 
 	var target_bldg := ""
@@ -2657,12 +2716,10 @@ func _update_world_guidance(delta: float) -> void:
 	var target_label := ""
 	var loc := GameState.guitar_location
 
-	if GameState.mission2_stage >= 3:
-		var goal := GameState.get_thermal_target()
-		if not goal.is_empty():
-			target_bldg = goal["building"]
-			target_pos = goal["pos"]
-			target_label = goal["label"]
+	if GameState.sandbox_mode:
+		target_bldg = "shop" if GameState.purchased_guitar.is_empty() else "venue"
+		target_pos = Vector3(10.5, 0.25, -2.5) if GameState.purchased_guitar.is_empty() else Vector3(25.0, 0.35, 25.4)
+		target_label = "Browse Guitar Store [E]" if GameState.purchased_guitar.is_empty() else "Viterbi Stage Gig [E]"
 	elif GameState.mission1_stage == 0:
 		target_bldg = "shop"
 		target_pos = Vector3(10.5, 0.25, -2.5)
@@ -2673,8 +2730,14 @@ func _update_world_guidance(delta: float) -> void:
 		target_label = "Talk to Andrew [E]"
 	elif GameState.mission1_stage == 2:
 		target_bldg = "shop"
-		target_pos = Vector3(10.5, 0.35, -14.2) if GameState.inspected_guitars.size() < 3 else Vector3(15.7, 1.15, -8.8)
-		target_label = "Inspect Showroom Guitars (%d/3)" % mini(GameState.inspected_guitars.size(), 3) if GameState.inspected_guitars.size() < 3 else "Buy Guitar or Custom Bench [E]"
+		target_pos = Vector3(10.5, 0.35, -14.2)
+		target_label = "Inspect & Buy Any Guitar [E]"
+	elif GameState.mission2_stage >= 3:
+		var goal := GameState.get_thermal_target()
+		if not goal.is_empty():
+			target_bldg = goal["building"]
+			target_pos = goal["pos"]
+			target_label = goal["label"]
 	elif loc == GameState.GuitarLocation.CHECKOUT:
 		target_bldg = "shop"
 		target_pos = Vector3(15.7, 1.25, -5.35)
@@ -2711,6 +2774,7 @@ func _update_world_guidance(delta: float) -> void:
 
 	if target_bldg == "":
 		_guide_beacon.visible = false
+		_hide_nav_trail()
 		return
 
 	var player_bldg := _building_for_pos(_player.global_position)
@@ -2746,6 +2810,56 @@ func _update_world_guidance(delta: float) -> void:
 	if glbl != null:
 		glbl.position.y = (1.55 if at_doorway else 1.12)
 		glbl.text = final_lbl
+	_update_nav_trail(_player.global_position, final_pos)
+
+
+func _hide_nav_trail() -> void:
+	for d in _nav_dots:
+		if d != null:
+			d.visible = false
+
+
+func _update_nav_trail(from_pos: Vector3, to_pos: Vector3) -> void:
+	if _nav_dots.is_empty():
+		var dot_mat := StandardMaterial3D.new()
+		dot_mat.albedo_color = AcademyTheme.CYAN
+		dot_mat.emission_enabled = true
+		dot_mat.emission = AcademyTheme.CYAN
+		dot_mat.emission_energy_multiplier = 2.0
+		dot_mat.roughness = 0.2
+		dot_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		for i in range(14):
+			var mi := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.18, 0.025, 0.48)
+			mi.mesh = bm
+			mi.material_override = dot_mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visible = false
+			add_child(mi)
+			_nav_dots.append(mi)
+
+	var flat_from := Vector3(from_pos.x, 0.0, from_pos.z)
+	var flat_to := Vector3(to_pos.x, 0.0, to_pos.z)
+	var delta_v := flat_to - flat_from
+	var total_dist := delta_v.length()
+	if total_dist < 2.2:
+		_hide_nav_trail()
+		return
+	var dir := delta_v / total_dist
+	var yaw := atan2(dir.x, dir.z)
+	var floor_y := maxf(0.15, from_pos.y + 0.04)
+	var spacing := 1.45
+	var offset_wave := fmod(_guide_phase * 0.65, spacing)
+	for i in range(_nav_dots.size()):
+		var d := _nav_dots[i]
+		var step_dist := 1.6 + float(i) * spacing + offset_wave
+		if step_dist >= total_dist - 0.9:
+			d.visible = false
+		else:
+			d.visible = true
+			d.global_position = Vector3(flat_from.x + dir.x * step_dist, floor_y, flat_from.z + dir.z * step_dist)
+			d.rotation.y = yaw
 
 
 func _build_epstein_family_plaza() -> void:
@@ -2922,7 +3036,7 @@ void fragment() {
 func _get_pbr_pair(kind: String) -> Dictionary:
 	if _pbr_cache.has(kind):
 		return _pbr_cache[kind] as Dictionary
-	var sz := 128
+	var sz := 256
 	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 	var hmap := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 	var rng := RandomNumberGenerator.new()
@@ -2933,46 +3047,69 @@ func _get_pbr_pair(kind: String) -> Dictionary:
 			var v := float(y) / float(sz)
 			var val := 0.92
 			var h := 0.5
+			# Multi-octave seamless wave noise for authentic organic/material detail
+			var n_macro := sin(u * TAU * 2.0 + sin(v * TAU * 2.0) * 1.4) * 0.5 + 0.5
+			var n_mid := sin(u * TAU * 6.0 + cos(v * TAU * 5.0) * 1.7) * 0.5 + 0.5
+			var n_fine := (rng.randf() - 0.5)
 			if kind == "wood":
-				# Rich hardwood oak planks with staggered end seams & wood grain
-				var plank_row := int(y / 16)
-				var plank_x := (x + (plank_row % 2) * 48) % 96
-				var seam := (y % 16 == 0) or (plank_x == 0)
-				var plank_tint := 0.90 + float((plank_row * 37 + int((x + (plank_row % 2) * 48) / 96) * 19) % 11) * 0.018
-				var grain := sin(v * 82.0 + sin(u * 14.0 + float(plank_row)) * 2.2) * 0.055 + (rng.randf() - 0.5) * 0.04
-				val = (0.64 if seam else clampf(plank_tint + grain, 0.72, 1.08))
-				h = (0.18 if seam else clampf(0.55 + grain * 2.0, 0.25, 0.85))
+				# 256px Hardwood oak planks with staggered end seams, knots & grain
+				var plank_row := int(y / 32)
+				var plank_x := (x + (plank_row % 2) * 96) % 192
+				var seam := (y % 32 <= 1) or (plank_x <= 1)
+				var plank_tint := 0.88 + float((plank_row * 37 + int((x + (plank_row % 2) * 96) / 192) * 19) % 13) * 0.016
+				var grain := sin(v * 150.0 + sin(u * 20.0 + float(plank_row)) * 2.6) * 0.06 + n_fine * 0.04
+				val = (0.58 if seam else clampf(plank_tint + grain, 0.70, 1.08))
+				h = (0.14 if seam else clampf(0.55 + grain * 2.2, 0.22, 0.88))
 			elif kind == "brick":
-				# Staggered running-bond USC red brick masonry + crisp mortar courses
-				var row := int(y / 16)
-				var bx := (x + (row % 2) * 16) % 32
-				var mortar := (y % 16 < 2) or (bx < 2)
-				var brick_var := 0.86 + float((row * 29 + int((x + (row % 2) * 16) / 32) * 13) % 13) * 0.020
-				var grit := (rng.randf() - 0.5) * 0.07
-				val = (0.66 + grit * 0.4) if mortar else clampf(brick_var + grit, 0.70, 1.08)
-				h = 0.15 if mortar else clampf(0.75 + grit * 1.4, 0.45, 0.95)
+				# 256px Rich staggered USC red brick masonry + porous clay pitting + sandy mortar
+				var row := int(y / 24)
+				var bx := (x + (row % 2) * 32) % 64
+				var mortar := (y % 24 < 3) or (bx < 3)
+				var b_id := row * 31 + int((x + (row % 2) * 32) / 64) * 17
+				var brick_var := 0.80 + float(b_id % 17) * 0.020 + (n_macro - 0.5) * 0.08
+				var clay_pit := n_fine * 0.11 + (n_mid - 0.5) * 0.06
+				val = (0.60 + n_fine * 0.05) if mortar else clampf(brick_var + clay_pit, 0.62, 1.10)
+				h = 0.12 if mortar else clampf(0.76 + clay_pit * 1.3, 0.40, 0.96)
 			elif kind == "concrete":
-				# Brushed sidewalk concrete slabs + expansion joints + aggregate
-				var joint := (x % 64 < 2) or (y % 64 < 2)
-				var speck := (rng.randf() - 0.5) * 0.11 + sin(u * 18.0) * 0.02
-				val = 0.70 if joint else clampf(0.95 + speck, 0.76, 1.08)
-				h = 0.20 if joint else clampf(0.55 + speck * 1.8, 0.25, 0.85)
+				# 256px Real-life weathered sidewalk concrete: slabs, expansion seams, aggregate grit & stains
+				var joint := (x % 128 < 2) or (y % 128 < 2)
+				var weather := (n_macro - 0.5) * 0.10 + (n_mid - 0.5) * 0.06
+				var grit := n_fine * 0.14
+				var hairline := absf(sin(u * TAU * 3.0 + v * TAU * 2.0 + n_mid)) < 0.015 and n_macro > 0.65
+				val = (0.64 if joint else (0.74 if hairline else clampf(0.95 + weather + grit, 0.72, 1.09)))
+				h = (0.16 if joint else (0.28 if hairline else clampf(0.55 + grit * 1.8 + weather * 0.6, 0.22, 0.88)))
 			elif kind == "asphalt":
-				# Coarse roadway asphalt aggregate
-				var agg := (rng.randf() - 0.5) * 0.22
-				val = clampf(0.92 + agg, 0.65, 1.12)
-				h = clampf(0.50 + agg * 2.1, 0.10, 0.95)
+				# 256px Coarse roadway asphalt aggregate & tire-wear variation
+				var agg := n_fine * 0.24 + (n_mid - 0.5) * 0.08
+				val = clampf(0.90 + agg, 0.60, 1.14)
+				h = clampf(0.50 + agg * 2.0, 0.10, 0.96)
+			elif kind == "leaf":
+				# 256px Organic overlapping foliage leaves with midrib veins & sunlit depth
+				var lx := fmod(u * 6.0 + v * 1.5, 1.0) - 0.5
+				var ly := fmod(v * 6.0 - u * 1.2, 1.0) - 0.5
+				var leaf_dist := sqrt(lx * lx * 2.2 + ly * ly)
+				var vein := exp(-absf(lx) * 28.0) * 0.16
+				var rim := smoothstep(0.42, 0.22, leaf_dist)
+				val = clampf(0.76 + rim * 0.28 + vein + n_fine * 0.08 + (n_macro - 0.5) * 0.10, 0.58, 1.14)
+				h = clampf(0.32 + rim * 0.45 + vein * 1.2 + n_fine * 0.12, 0.15, 0.95)
+			elif kind == "bark":
+				# 256px Vertical fibrous bark ridges
+				var ridge := sin(u * TAU * 14.0 + sin(v * TAU * 4.0) * 1.8) * 0.14
+				val = clampf(0.88 + ridge + n_fine * 0.10, 0.58, 1.10)
+				h = clampf(0.52 + ridge * 2.4 + n_fine * 0.15, 0.12, 0.95)
 			else:
-				# "stucco": warm architectural plaster/stucco walls (subtle relief, never flat!)
-				var stipple := (rng.randf() - 0.5) * 0.10 + sin(u * 26.0 + v * 19.0) * 0.025
-				val = clampf(0.96 + stipple, 0.82, 1.08)
-				h = clampf(0.52 + stipple * 2.4, 0.20, 0.88)
+				# 256px "stucco": chippy/crisp California architectural trowel plaster relief
+				var trowel := (n_mid - 0.5) * 0.12 + sin(u * TAU * 11.0 + v * TAU * 9.0) * 0.04
+				var chip := n_fine * 0.15
+				val = clampf(0.95 + trowel + chip, 0.75, 1.10)
+				h = clampf(0.52 + trowel * 1.8 + chip * 2.2, 0.14, 0.94)
 			img.set_pixel(x, y, Color(val, val, val, 1.0))
 			hmap.set_pixel(x, y, Color(h, h, h, 1.0))
 
+	img.generate_mipmaps()
 	# Convert heightmap into tangent-space normal map
 	var nmap := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
-	var strength := 2.4 if kind in ["brick", "wood"] else 1.5
+	var strength := 2.8 if kind in ["brick", "wood", "leaf"] else 2.0
 	for y in range(sz):
 		for x in range(sz):
 			var hl := hmap.get_pixel((x - 1 + sz) % sz, y).r
@@ -2981,6 +3118,7 @@ func _get_pbr_pair(kind: String) -> Dictionary:
 			var hd := hmap.get_pixel(x, (y + 1) % sz).r
 			var nvec := Vector3((hl - hr) * strength, (hu - hd) * strength, 1.0).normalized()
 			nmap.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
+	nmap.generate_mipmaps()
 
 	var pair := {
 		"albedo": ImageTexture.create_from_image(img),
@@ -2999,11 +3137,13 @@ func _mat(color: Color, roughness: float, metallic: float) -> StandardMaterial3D
 	m.roughness = roughness
 	m.metallic = metallic
 	var is_foliage_or_lawn := (color.g > color.r * 1.18 and color.g > color.b * 1.18)
-	if GameState.realism_mode and roughness >= 0.42 and metallic < 0.4 and not is_foliage_or_lawn:
+	if GameState.realism_mode and roughness >= 0.42 and metallic < 0.4:
 		var kind := "stucco"
 		var uv_sc := 0.55
-		# Classify surface accurately: true red brick vs warm oak wood vs asphalt vs concrete vs plaster/stucco!
-		if color.r > color.g * 1.65 and color.r < 0.72 and color.g < 0.42:
+		if is_foliage_or_lawn:
+			kind = "leaf"
+			uv_sc = 1.15
+		elif color.r > color.g * 1.65 and color.r < 0.72 and color.g < 0.42:
 			kind = "brick"
 			uv_sc = 0.65
 		elif color.r >= 0.30 and color.r <= 0.75 and color.g >= 0.20 and color.g <= 0.56 and color.b < color.g * 0.85:
@@ -3014,12 +3154,14 @@ func _mat(color: Color, roughness: float, metallic: float) -> StandardMaterial3D
 			uv_sc = 0.90
 		elif absf(color.r - color.g) < 0.07 and absf(color.g - color.b) < 0.08 and color.r >= 0.50 and color.r <= 0.82:
 			kind = "concrete"
-			uv_sc = 0.50
+			uv_sc = 0.45
 		var pbr := _get_pbr_pair(kind)
 		m.albedo_texture = pbr["albedo"] as Texture2D
-		m.normal_enabled = true
-		m.normal_texture = pbr["normal"] as Texture2D
-		m.normal_scale = 0.65 if kind in ["brick", "wood"] else 0.40
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		if kind in ["brick", "wood", "concrete"]:
+			m.normal_enabled = true
+			m.normal_texture = pbr["normal"] as Texture2D
+			m.normal_scale = 0.68 if kind in ["brick", "wood"] else 0.45
 		m.uv1_triplanar = true
 		m.uv1_scale = Vector3(uv_sc, uv_sc, uv_sc)
 		m.roughness = clampf(roughness * 0.90, 0.18, 0.98)

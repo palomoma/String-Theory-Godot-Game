@@ -120,6 +120,8 @@ func _ready() -> void:
 
 func open_stage() -> void:
 	visible = true
+	if _stage_vp != null:
+		_stage_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_rebuild_performer()
 	_show_select()
@@ -128,6 +130,8 @@ func open_stage() -> void:
 func close_stage() -> void:
 	_mode = "select"
 	visible = false
+	if _stage_vp != null:
+		_stage_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	closed.emit()
 
 
@@ -145,7 +149,7 @@ func _build_3d_stage() -> void:
 	_stage_vp.size = Vector2i(1280, 720)
 	_stage_vp.own_world_3d = true
 	_stage_vp.msaa_3d = Viewport.MSAA_DISABLED
-	_stage_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_stage_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	vp_ctrl.add_child(_stage_vp)
 
 	var env := Environment.new()
@@ -851,6 +855,11 @@ func _draw_highway() -> void:
 		c.draw_circle(Vector2(nx, y), nr + 6.0, Color(col.r, col.g, col.b, 0.28))
 		c.draw_circle(Vector2(nx, y), nr, col)
 		c.draw_circle(Vector2(nx, y - nr * 0.22), nr * 0.42, Color(1.0, 1.0, 1.0, 0.65))
+
+	# Intuitive live controls hint during first 7 seconds of song
+	if _song_time < 7.5:
+		var ha := clampf(1.0 - maxf(0.0, _song_time - 5.5) / 2.0, 0.0, 1.0)
+		c.draw_string(ThemeDB.fallback_font, Vector2(cx - 210, top_y - 46), "PRESS  [A]  [S]  [D]  [F]  WHEN NOTES HIT THE RINGS", HORIZONTAL_ALIGNMENT_CENTER, 420, 14, Color(0.92, 0.96, 1.0, ha))
 
 	# Hit judgement callout
 	if _feedback_timer > 0.0:
