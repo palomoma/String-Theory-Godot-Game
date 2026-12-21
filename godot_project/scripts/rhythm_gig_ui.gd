@@ -579,6 +579,9 @@ func _start_song(song: Dictionary) -> void:
 	_select_panel.visible = false
 	_results_panel.visible = false
 	_hud_top.visible = true
+	var f := get_viewport().gui_get_focus_owner()
+	if f != null:
+		f.release_focus()
 
 	var bpm := float(song["bpm"])
 	_song_len = float(song["duration"])
@@ -716,7 +719,7 @@ func _process(delta: float) -> void:
 	_highway.queue_redraw()
 
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:

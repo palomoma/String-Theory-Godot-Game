@@ -38,6 +38,7 @@ func _ready() -> void:
 	add_child(col)
 
 	_camera = Camera3D.new()
+	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_camera.position = Vector3(0.0, _base_cam_y, 0.0)
 	_camera.fov = GameState.fov
 	_camera.current = true
