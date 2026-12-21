@@ -1,14 +1,16 @@
 class_name AcademyTheme
 extends RefCounted
 
-const GOLD := Color("#f5cd6d")
-const CYAN := Color("#4fd8ff")
-const EMERALD := Color("#3ee6a0")
-const TEXT := Color("#f2f6fc")
-const MUTED := Color("#8ea6c4")
-const PANEL := Color(0.038, 0.056, 0.092, 0.88)
-const CARD := Color(0.072, 0.104, 0.165, 0.92)
-const EDGE := Color(0.28, 0.42, 0.58, 0.48)
+# Refined Studio Palette inspired by String Theory Classic Lab
+const GOLD := Color("#e8bd7b")      # Signature champagne gold
+const CYAN := Color("#84c7df")      # Studio ice-blue
+const EMERALD := Color("#8ed8c7")   # Mint sage accent
+const LAVENDER := Color("#ad88d7")  # Classic Lab royal lavender
+const TEXT := Color("#f1eee7")      # Warm ivory text
+const MUTED := Color("#a9b5c1")     # Muted slate-silver
+const PANEL := Color(0.063, 0.082, 0.106, 0.92) # #10151b
+const CARD := Color(0.094, 0.122, 0.157, 0.95)  # #181f28
+const EDGE := Color(0.188, 0.235, 0.286, 0.78)  # #303c49
 static var _theme: Theme
 static var _glow: StyleBoxFlat
 static var _glow_hover: StyleBoxFlat

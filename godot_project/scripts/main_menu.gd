@@ -30,12 +30,12 @@ func _ready() -> void:
 	theme = AcademyTheme.shared_theme()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
-	# 1. Deep studio gradient backdrop
+	# 1. Classic Lab inspired studio obsidian-slate gradient backdrop (#202c38 -> #10151b)
 	var bg := TextureRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	var grad := Gradient.new()
-	grad.colors = PackedColorArray([Color("#1c2b42"), Color("#080c13")])
+	grad.colors = PackedColorArray([Color("#202c38"), Color("#10151b")])
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad
 	tex.fill = GradientTexture2D.FILL_RADIAL
@@ -181,6 +181,11 @@ func _ready() -> void:
 	set_btn.custom_minimum_size = Vector2(124, 40)
 	set_btn.add_theme_font_size_override("font_size", 14)
 	row_btns.add_child(set_btn)
+
+	var classic_btn := _menu_btn("Classic Lab (HTML / WebGL)", _on_classic_lab, 38)
+	classic_btn.add_theme_font_size_override("font_size", 13)
+	classic_btn.add_theme_color_override("font_color", AcademyTheme.LAVENDER)
+	left_col.add_child(classic_btn)
 
 	var quit_btn := _menu_btn("Quit Game", _on_quit, 36)
 	quit_btn.add_theme_font_size_override("font_size", 13)
@@ -503,7 +508,21 @@ func _on_sandbox() -> void:
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
+func _on_classic_lab() -> void:
+	var rel := ProjectSettings.globalize_path("res://../legacy/String_Theory_Classic_Lab_Floyd_Rose.html")
+	var abs_path := ProjectSettings.globalize_path(rel).simplify_path()
+	if not FileAccess.file_exists(abs_path):
+		abs_path = "C:/Users/andre/New folder/String_Theory_Classic_Lab_Floyd_Rose.html"
+	if FileAccess.file_exists(abs_path):
+		OS.shell_open("file:///" + abs_path.replace("\\", "/"))
+		_status_lbl.text = "Opened Classic Lab (HTML / WebGL) in your browser."
+	else:
+		_status_lbl.text = "Classic Lab HTML file not found."
+
+
 func _on_continue() -> void:
+	if GameState.sandbox_mode:
+		GameState.exit_sandbox_mode()
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 

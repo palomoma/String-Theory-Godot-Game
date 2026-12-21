@@ -98,14 +98,24 @@ func enable_sandbox_mode() -> void:
 				purchased_guitar = g.duplicate(true)
 				purchased_guitar_id = "dm_rg1070"
 				break
-	notification_pushed.emit("SANDBOX MODE ACTIVE — Unlimited Budget & All Missions Unlocked!")
-	save_game()
+	notification_pushed.emit("SANDBOX MODE ACTIVE — Career save is SAFE (changes are not saved to disk).")
+	state_changed.emit()
+
+
+func exit_sandbox_mode() -> void:
+	sandbox_mode = false
+	thermal_results.clear()
+	inspected_guitars.clear()
+	purchased_guitar_id = ""
+	purchased_guitar = {}
+	load_game()
+	notification_pushed.emit("Exited Sandbox Mode — restored your real career save.")
 	state_changed.emit()
 
 
 func get_objective_text() -> String:
 	if sandbox_mode:
-		return "SANDBOX MODE · Unlimited Budget ($%d) · All Labs & Guitars Unlocked" % credits
+		return "SANDBOX (Career Save Safe) · $%d · All Labs & Guitars Unlocked" % credits
 	if mission1_stage < 4:
 		match mission1_stage:
 			0:
@@ -307,6 +317,9 @@ func record_gig(score: int, payout: int, song_name: String) -> void:
 
 
 func save_game() -> void:
+	# Never overwrite the player's real career save while in Sandbox Mode!
+	if sandbox_mode:
+		return
 	var payload := {
 		"settings": {
 			"mouse_sensitivity": mouse_sensitivity,

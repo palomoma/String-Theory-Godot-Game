@@ -307,7 +307,8 @@ func _held_case_pose() -> Transform3D:
 
 
 func _held_guitar_pose() -> Transform3D:
-	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(14.0), deg_to_rad(-35.0), deg_to_rad(26.0))).scaled(Vector3.ONE * 0.46), Vector3(-0.04, -0.24, 0.0))
+	# Natural on-stage playing angle across the player's torso view
+	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(-12.0), deg_to_rad(18.0), deg_to_rad(-62.0))).scaled(Vector3.ONE * 0.56), Vector3(-0.08, -0.22, -0.05))
 
 
 func _ensure_props(spec: Dictionary) -> void:
@@ -510,10 +511,7 @@ func _refresh_guitar_props(spec: Dictionary, animate: bool = false) -> void:
 	if loc == GameState.GuitarLocation.CARRY_GUITAR:
 		_set_interact_prompt(_home_stand_interact, true, "[E] Place %s on Stand" % gname)
 	elif loc == GameState.GuitarLocation.HOME_STAND:
-		if GameState.mission1_stage >= 4:
-			_set_interact_prompt(_home_stand_interact, true, "[E] Pick Up %s (Carry to Studio)" % gname)
-		else:
-			_set_interact_prompt(_home_stand_interact, true, "[E] Strum %s" % gname)
+		_set_interact_prompt(_home_stand_interact, true, "[E] Pick Up & Hold %s" % gname)
 	else:
 		_set_interact_prompt(_home_stand_interact, true, "[E] Guitar Stand (%s Elsewhere)" % gname)
 
@@ -576,11 +574,15 @@ func _build_pause_menu() -> void:
 		_pause_panel.visible = false
 		_pause_settings_panel.visible = true
 	)
-	_add_pause_btn(pv, "Sandbox Mode (All Unlocked)", func() -> void:
-		GameState.enable_sandbox_mode()
+	_add_pause_btn(pv, "Sandbox Mode (Safe, No Save Overwrite)", func() -> void:
+		if GameState.sandbox_mode:
+			GameState.exit_sandbox_mode()
+			_hud.show_notification("Exited Sandbox — career save restored.")
+		else:
+			GameState.enable_sandbox_mode()
+			_hud.show_notification("SANDBOX ON — career save will NOT be overwritten!")
 		_pause_panel.visible = false
 		_player.set_ui_locked(false)
-		_hud.show_notification("SANDBOX MODE: Unlimited $999,999 & all labs unlocked!")
 	)
 	_add_pause_btn(pv, "Return to Apartment (Unstuck)", func() -> void:
 		_pause_panel.visible = false
@@ -1089,14 +1091,11 @@ func _build_apartment() -> void:
 					_refresh_guitar_props(GameState.purchased_guitar, true)
 					_hud.show_notification("Set your %s onto your apartment stand." % str(GameState.purchased_guitar.get("name", "guitar")))
 			elif loc == GameState.GuitarLocation.HOME_STAND:
-				if GameState.mission1_stage >= 4 and GameState.mission2_stage < 3:
-					GameState.move_guitar(GameState.GuitarLocation.CARRY_GUITAR)
-					AudioManager.play_guitar_pluck(float(GameState.purchased_guitar.get("freq", 220.0)), float(GameState.purchased_guitar.get("brightness", 0.5)))
-					_refresh_guitar_props(GameState.purchased_guitar, true)
-					_hud.show_notification("Carrying %s! Head across University Ave to the Teaching Studio." % str(GameState.purchased_guitar.get("name", "guitar")))
-				else:
-					AudioManager.play_guitar_pluck(float(GameState.purchased_guitar.get("freq", 220.0)), float(GameState.purchased_guitar.get("brightness", 0.5)))
-					_hud.show_notification("Strummed your %s!" % str(GameState.purchased_guitar.get("name", "guitar")))
+				# Always pick up & physically hold the guitar (never stuck only strumming!)
+				GameState.move_guitar(GameState.GuitarLocation.CARRY_GUITAR)
+				AudioManager.play_guitar_pluck(float(GameState.purchased_guitar.get("freq", 220.0)), float(GameState.purchased_guitar.get("brightness", 0.5)))
+				_refresh_guitar_props(GameState.purchased_guitar, true)
+				_hud.show_notification("Holding your %s! Place it back on the stand or carry it to any lab/stage [E]." % str(GameState.purchased_guitar.get("name", "guitar")))
 			else:
 				GameState.move_guitar(GameState.GuitarLocation.HOME_STAND)
 				_refresh_guitar_props(GameState.purchased_guitar, true)
