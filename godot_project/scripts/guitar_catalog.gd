@@ -273,7 +273,7 @@ static func _get_finish_texture(fin: Dictionary) -> Texture2D:
 	if _finish_textures.has(fid):
 		return _finish_textures[fid] as Texture2D
 
-	var sz := 256
+	var sz := 512
 	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 	var c_mid: Color = fin["color"]
 	var c_edge: Color = fin.get("edge", c_mid.darkened(0.65))
@@ -286,30 +286,37 @@ static func _get_finish_texture(fin: Dictionary) -> Texture2D:
 			var dx := (u - 0.5) * 2.1
 			var dy := (v - 0.5) * 1.9
 			var burst := clampf(sqrt(dx * dx + dy * dy), 0.0, 1.0)
-			burst = smoothstep(0.20, 0.96, burst)
+			burst = smoothstep(0.22, 0.95, burst)
 			var grain := 0.0
 			if kind == "burl":
-				var w1 := sin(u * 18.0 + sin(v * 11.0 + seed_off) * 2.2)
-				var w2 := cos(v * 23.0 + sin(u * 14.0 - seed_off) * 1.8)
-				var w3 := sin((u + v) * 28.0 + w1 * 1.4)
-				grain = 0.5 + 0.5 * ((w1 * 0.45 + w2 * 0.35 + w3 * 0.20))
+				var w1 := sin(u * 26.0 + sin(v * 16.0 + seed_off) * 2.6)
+				var w2 := cos(v * 34.0 + sin(u * 21.0 - seed_off) * 2.2)
+				var w3 := sin((u + v) * 44.0 + w1 * 1.8)
+				var ring := sin((w1 * 0.5 + w2 * 0.5) * 5.0)
+				grain = clampf(0.50 + 0.34 * (w1 * 0.45 + w2 * 0.35 + w3 * 0.20) + 0.20 * ring, 0.0, 1.0)
 			elif kind == "grain":
-				# Straight quartersawn spruce / ash wood grain lines
-				var plank := sin(u * 85.0 + sin(v * 7.0 + seed_off) * 1.2) * 0.38
-				var fine := sin(u * 170.0 + v * 12.0) * 0.14
-				grain = clampf(0.52 + plank + fine, 0.0, 1.0)
-				burst *= 0.35
+				# Crisp quartersawn spruce / ash wood grain lines + subtle medullary rays
+				var plank := sin(u * 120.0 + sin(v * 9.0 + seed_off) * 1.4) * 0.40
+				var fine := sin(u * 260.0 + v * 16.0) * 0.16
+				var cross_ray := sin(v * 90.0 + u * 8.0) * 0.06
+				grain = clampf(0.52 + plank + fine + cross_ray, 0.0, 1.0)
+				burst *= 0.30
 			elif kind == "flake":
-				# Fine metallic automotive lacquer sparkle
-				var hval := fmod(sin(u * 231.7 + v * 419.3 + seed_off) * 43758.54, 1.0)
-				grain = 0.42 + absf(hval) * 0.55
-				burst *= 0.18
+				# High-definition automotive metallic lacquer micro-flake
+				var gx := floorf(u * 240.0)
+				var gy := floorf(v * 240.0)
+				var hval := fmod(sin(gx * 12.9898 + gy * 78.233 + seed_off) * 43758.5453, 1.0)
+				var glint := smoothstep(0.72, 0.99, absf(hval))
+				grain = clampf(0.38 + absf(hval) * 0.42 + glint * 0.35, 0.0, 1.0)
+				burst *= 0.16
 			else:
-				var wave := sin(v * 46.0 + sin(u * 6.0 + seed_off) * 1.4)
-				var micro := sin(u * 19.0 + seed_off) * 0.18
-				grain = clampf(0.5 + 0.44 * wave + micro, 0.0, 1.0)
-			var fig_col := c_mid.darkened(0.28 * (1.0 - grain)).lightened(0.18 * grain)
-			var final_col := fig_col.lerp(c_edge, burst * 0.85)
+				# Crisp bookmatched flame maple stripes with fine vertical grain
+				var wave := sin(v * 68.0 + sin(u * 8.0 + seed_off) * 1.6)
+				var sharp_flame := signf(wave) * pow(absf(wave), 0.72)
+				var fine_v := sin(u * 140.0 + seed_off) * 0.14
+				grain = clampf(0.50 + 0.42 * sharp_flame + fine_v, 0.0, 1.0)
+			var fig_col := c_mid.darkened(0.34 * (1.0 - grain)).lightened(0.24 * grain)
+			var final_col := fig_col.lerp(c_edge, burst * 0.88)
 			img.set_pixel(x, y, final_col)
 	img.generate_mipmaps()
 	var tex := ImageTexture.create_from_image(img)
