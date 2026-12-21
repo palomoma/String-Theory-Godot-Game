@@ -3273,83 +3273,77 @@ func _get_pbr_pair(kind: String) -> Dictionary:
 		for x in range(sz):
 			var u := float(x) / float(sz)
 			var v := float(y) / float(sz)
-			var val := 0.92
+			var val := 0.96
 			var h := 0.5
 			var rgh := 0.82
-			var n_macro := sin(u * TAU * 2.0 + sin(v * TAU * 2.0) * 1.4) * 0.5 + 0.5
-			var n_mid := sin(u * TAU * 6.0 + cos(v * TAU * 5.0) * 1.7) * 0.5 + 0.5
-			var n_fine := (rng.randf() - 0.5)
+			var n_macro := sin(u * TAU * 2.0 + sin(v * TAU * 2.0) * 1.1) * 0.5 + 0.5
+			var n_mid := sin(u * TAU * 4.0 + cos(v * TAU * 3.0) * 1.3) * 0.5 + 0.5
+			var n_soft := cos(u * TAU * 5.0 - v * TAU * 4.0) * 0.5 + 0.5
+			var n_fine := (rng.randf() - 0.5) * 0.35
 			if kind == "wood":
-				var plank_row := int(y / 8)
-				var plank_x := (x + (plank_row * 47) % 128) % 128
-				var seam := (y % 8 == 0) or (plank_x == 0)
-				var plank_tint := 0.86 + float((plank_row * 37 + int((x + (plank_row * 47) % 128) / 128) * 19) % 13) * 0.018
-				var grain := sin(v * 110.0 + sin(u * 10.0 + float(plank_row) * 1.7) * 2.4) * 0.065 + n_fine * 0.035
-				val = (0.58 if seam else clampf(plank_tint + grain, 0.72, 1.08))
-				h = (0.20 if seam else clampf(0.58 + grain * 2.2, 0.28, 0.88))
-				rgh = (0.88 if seam else clampf(0.52 - grain * 1.3 + n_fine * 0.05, 0.38, 0.74))
+				var plank_row := int(y / 10)
+				var plank_x := (x + (plank_row * 53) % 128) % 128
+				var seam := (y % 10 == 0) or (plank_x == 0)
+				var plank_tint := 0.92 + float((plank_row * 37 + int((x + (plank_row * 53) % 128) / 128) * 19) % 9) * 0.012
+				var grain := sin(v * 64.0 + sin(u * 6.0 + float(plank_row) * 1.4) * 1.8) * 0.032 + n_fine * 0.02
+				val = (0.78 if seam else clampf(plank_tint + grain, 0.84, 1.04))
+				h = (0.34 if seam else clampf(0.56 + grain * 1.4, 0.38, 0.74))
+				rgh = (0.82 if seam else clampf(0.56 - grain * 0.8, 0.44, 0.68))
 			elif kind == "brick":
 				var row := int(y / 12)
 				var bx := (x + (row % 2) * 16) % 32
 				var mortar := (y % 12 < 2) or (bx < 2)
-				var brick_edge := not mortar and ((y % 12 == 2) or (y % 12 == 11) or (bx == 2) or (bx == 31))
 				var b_id := row * 31 + int((x + (row % 2) * 16) / 32) * 17
-				var brick_var := 0.76 + float(b_id % 17) * 0.024 + (n_macro - 0.5) * 0.10
-				var clay_pit := n_fine * 0.13 + (n_mid - 0.5) * 0.08
-				val = (0.54 + n_fine * 0.06) if mortar else (clampf(brick_var * 0.84 + clay_pit * 0.5, 0.56, 0.92) if brick_edge else clampf(brick_var + clay_pit, 0.60, 1.12))
-				h = 0.08 if mortar else (0.48 if brick_edge else clampf(0.78 + clay_pit * 1.4, 0.42, 0.98))
-				rgh = 0.96 if mortar else clampf(0.76 - clay_pit * 0.6, 0.62, 0.92)
+				var brick_var := 0.88 + float(b_id % 11) * 0.014 + (n_macro - 0.5) * 0.05
+				var clay := n_fine * 0.04 + (n_mid - 0.5) * 0.03
+				val = (0.74 + n_fine * 0.02) if mortar else clampf(brick_var + clay, 0.80, 1.04)
+				h = 0.24 if mortar else clampf(0.70 + clay * 0.8, 0.52, 0.86)
+				rgh = 0.92 if mortar else clampf(0.76 - clay * 0.4, 0.68, 0.86)
 			elif kind == "concrete":
 				var joint := (x % 64 < 2) or (y % 64 < 2)
-				var j_chamfer := not joint and ((x % 64 == 2) or (y % 64 == 2) or (x % 64 == 63) or (y % 64 == 63))
-				var broom := sin(float(y) * 1.6 + n_macro * 1.2) * 0.022
-				var weather := (n_macro - 0.5) * 0.11 + (n_mid - 0.5) * 0.07
-				var grit := n_fine * 0.15
-				var hairline := absf(sin(u * TAU * 3.0 + v * TAU * 2.0 + n_mid)) < 0.018 and n_macro > 0.65
-				val = (0.58 if joint else (0.80 if j_chamfer else (0.68 if hairline else clampf(0.95 + weather + grit + broom, 0.70, 1.10))))
-				h = (0.12 if joint else (0.36 if j_chamfer else (0.22 if hairline else clampf(0.56 + grit * 1.9 + weather * 0.6 + broom * 2.0, 0.20, 0.90))))
-				rgh = (0.96 if joint else clampf(0.84 + grit * 0.4 - weather * 0.3, 0.70, 0.96))
+				var weather := (n_macro - 0.5) * 0.05 + (n_mid - 0.5) * 0.03 + (n_soft - 0.5) * 0.02
+				var grit := n_fine * 0.04
+				val = (0.78 if joint else clampf(0.96 + weather + grit, 0.88, 1.03))
+				h = (0.28 if joint else clampf(0.55 + grit * 0.9 + weather * 0.4, 0.38, 0.72))
+				rgh = (0.90 if joint else clampf(0.84 + grit * 0.2, 0.76, 0.92))
 			elif kind == "asphalt":
-				var speck := 0.16 if rng.randf() > 0.92 else 0.0
-				var agg := n_fine * 0.26 + (n_mid - 0.5) * 0.09 + speck
-				val = clampf(0.88 + agg, 0.56, 1.16)
-				h = clampf(0.50 + agg * 2.2, 0.08, 0.98)
-				rgh = clampf(0.82 - speck * 0.9 + n_fine * 0.14, 0.64, 0.96)
+				var agg := n_fine * 0.07 + (n_mid - 0.5) * 0.04 + (n_macro - 0.5) * 0.03
+				val = clampf(0.95 + agg, 0.86, 1.04)
+				h = clampf(0.50 + agg * 1.1, 0.32, 0.68)
+				rgh = clampf(0.84 + n_fine * 0.05, 0.76, 0.92)
 			elif kind == "leaf":
-				var lx := fmod(u * 6.0 + v * 1.5, 1.0) - 0.5
-				var ly := fmod(v * 6.0 - u * 1.2, 1.0) - 0.5
-				var leaf_dist := sqrt(lx * lx * 2.2 + ly * ly)
-				var vein := exp(-absf(lx) * 28.0) * 0.16
-				var rim := smoothstep(0.42, 0.22, leaf_dist)
-				val = clampf(0.76 + rim * 0.28 + vein + n_fine * 0.08 + (n_macro - 0.5) * 0.10, 0.58, 1.14)
-				h = clampf(0.32 + rim * 0.45 + vein * 1.2 + n_fine * 0.12, 0.15, 0.95)
-				rgh = clampf(0.68 - rim * 0.18 + n_fine * 0.08, 0.42, 0.85)
+				var lx := fmod(u * 5.0 + v * 1.2, 1.0) - 0.5
+				var ly := fmod(v * 5.0 - u * 1.1, 1.0) - 0.5
+				var leaf_dist := sqrt(lx * lx * 2.0 + ly * ly)
+				var rim := smoothstep(0.44, 0.20, leaf_dist)
+				val = clampf(0.86 + rim * 0.16 + n_fine * 0.03 + (n_macro - 0.5) * 0.06, 0.78, 1.06)
+				h = clampf(0.40 + rim * 0.30 + n_fine * 0.05, 0.25, 0.80)
+				rgh = clampf(0.68 - rim * 0.10, 0.52, 0.78)
 			elif kind == "bark":
-				var ridge := sin(u * TAU * 14.0 + sin(v * TAU * 4.0) * 1.8) * 0.17
-				val = clampf(0.86 + ridge + n_fine * 0.12, 0.52, 1.10)
-				h = clampf(0.52 + ridge * 2.6 + n_fine * 0.16, 0.08, 0.98)
-				rgh = clampf(0.90 - ridge * 0.3, 0.78, 0.98)
+				var ridge := sin(u * TAU * 10.0 + sin(v * TAU * 3.0) * 1.2) * 0.08
+				val = clampf(0.92 + ridge + n_fine * 0.04, 0.78, 1.04)
+				h = clampf(0.52 + ridge * 1.5 + n_fine * 0.06, 0.28, 0.78)
+				rgh = 0.88
 			elif kind == "fabric":
-				# Woven wool rug / upholstery herringbone weave (never brick!)
-				var weave := sin((u + v) * TAU * 28.0) * 0.06 + cos((u - v) * TAU * 28.0) * 0.06
-				val = clampf(0.92 + weave + n_fine * 0.08, 0.70, 1.06)
-				h = clampf(0.52 + weave * 2.4 + n_fine * 0.10, 0.18, 0.88)
-				rgh = 0.92
+				var weave := sin((u + v) * TAU * 20.0) * 0.028 + cos((u - v) * TAU * 20.0) * 0.028
+				val = clampf(0.95 + weave + n_fine * 0.03, 0.86, 1.04)
+				h = clampf(0.52 + weave * 1.3, 0.35, 0.68)
+				rgh = 0.90
 			else:
-				var trowel := (n_mid - 0.5) * 0.14 + sin(u * TAU * 11.0 + v * TAU * 9.0) * 0.05
-				var chip := n_fine * 0.17
-				val = clampf(0.95 + trowel + chip, 0.72, 1.12)
-				h = clampf(0.52 + trowel * 2.0 + chip * 2.4, 0.10, 0.96)
-				rgh = clampf(0.86 - trowel * 0.4 + n_fine * 0.08, 0.74, 0.96)
+				# Smooth, natural SoCal plaster / painted wall (zero harsh diagonal stripes!)
+				var plaster := (n_macro - 0.5) * 0.05 + (n_mid - 0.5) * 0.03 + (n_soft - 0.5) * 0.02
+				val = clampf(0.97 + plaster + n_fine * 0.025, 0.91, 1.03)
+				h = clampf(0.52 + plaster * 1.2 + n_fine * 0.04, 0.36, 0.68)
+				rgh = clampf(0.84 - plaster * 0.2, 0.76, 0.92)
 			img.set_pixel(x, y, Color(val, val, val, 1.0))
 			hmap.set_pixel(x, y, Color(h, h, h, 1.0))
 			rmap.set_pixel(x, y, Color(rgh, rgh, rgh, 1.0))
 
 	img.generate_mipmaps()
 	rmap.generate_mipmaps()
-	# Convert heightmap into tangent-space normal map
+	# Convert heightmap into gentle, cohesive tangent-space normal map
 	var nmap := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
-	var strength := 3.4 if kind in ["brick", "wood", "leaf", "bark"] else 2.5
+	var strength := 1.8 if kind in ["brick", "wood", "bark"] else 1.1
 	for y in range(sz):
 		for x in range(sz):
 			var hl := hmap.get_pixel((x - 1 + sz) % sz, y).r
@@ -3449,7 +3443,7 @@ func _mat_typed(kind: String, color: Color, roughness: float, metallic: float) -
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		m.normal_enabled = true
 		m.normal_texture = pbr["normal"] as Texture2D
-		m.normal_scale = 0.65
+		m.normal_scale = 0.34
 		if pbr.has("roughness"):
 			m.roughness_texture = pbr["roughness"] as Texture2D
 			m.roughness = clampf(roughness * 1.08, 0.55, 1.0)
@@ -3492,7 +3486,7 @@ func _mat(color: Color, roughness: float, metallic: float) -> StandardMaterial3D
 		if kind in ["brick", "wood", "concrete"]:
 			m.normal_enabled = true
 			m.normal_texture = pbr["normal"] as Texture2D
-			m.normal_scale = 0.78 if kind in ["brick", "wood"] else 0.58
+			m.normal_scale = 0.38 if kind in ["brick", "wood"] else 0.24
 		if pbr.has("roughness"):
 			m.roughness_texture = pbr["roughness"] as Texture2D
 		m.uv1_triplanar = true
