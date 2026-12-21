@@ -988,8 +988,8 @@ func _build_apartment() -> void:
 	apt_light.omni_range = 10.5
 	add_child(apt_light)
 
-	# Area rug in living space
-	_deco_box(Vector3(2.8, 0.015, 2.1), origin + Vector3(-1.4, 0.13, 1.15), _mat(Color(0.58, 0.34, 0.26), 0.95, 0.0))
+	# Area rug in living space (explicit woven fabric — never brick!)
+	_deco_box(Vector3(2.8, 0.015, 2.1), origin + Vector3(-1.4, 0.13, 1.15), _mat_typed("fabric", Color(0.58, 0.34, 0.26), 0.95, 0.0))
 
 	# Furniture (Blender GLBs with clean floor contact at y=0.12)
 	var bed := _spawn_glb("res://assets/models/bed_frame.glb", origin + Vector3(-3.15, 0.12, -2.55), Vector3.ZERO)
@@ -1314,7 +1314,7 @@ func _build_guitar_store() -> void:
 	# Slat wood paneling on Back, West, and East walls
 	_deco_box(Vector3(18.0, 2.8, 0.06), origin + Vector3(0.0, 1.85, -7.24), dark_slat)
 	_deco_box(Vector3(0.06, 2.8, 11.5), origin + Vector3(-9.72, 1.85, -0.8), dark_slat)
-	_deco_box(Vector3(0.06, 2.8, 11.5), origin + Vector3(9.72, 1.85, -0.8), slat_wood)
+	_deco_box(Vector3(0.06, 2.8, 7.8), origin + Vector3(9.72, 1.85, -2.65), slat_wood)
 
 	var rail := _mat(Color("#422d26"), .83, .0)
 	for i in range(12):
@@ -1386,10 +1386,10 @@ func _build_guitar_store() -> void:
 				_open_guitar_inspect(spec)
 		)
 
-	# 3) EAST ACOUSTIC GALLERY (indices 28..35)
+	# 3) EAST ACOUSTIC GALLERY (indices 28..35) — packed cleanly at z=-5.8..+0.5, completely clear of East Stairs!
 	for i in range(8):
 		var spec: Dictionary = _shop_catalog[28 + i]
-		var gz := -5.40 + float(i) * 1.32
+		var gz := -5.80 + float(i) * 0.90
 		var mnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(9.68, 2.45, gz), Vector3(0, -90, 0))
 		if mnt != null:
 			add_child(mnt)
@@ -1448,13 +1448,10 @@ func _build_guitar_store() -> void:
 	var mez_y := 3.62
 	var mez_front_z := 1.50
 	_static_box("ShopMezzanine", Vector3(19.6, 0.18, 8.85), origin + Vector3(0.0, mez_y - 0.09, -2.92), floor_wood)
-	# Balcony safety railings (glass + gold) along z=+1.50, leaving stair gap x in [1.45, 3.65] & elevator landing x in [-9.1, -6.9]
-	_static_box("MezRailColM", Vector3(8.35, 1.05, 0.12), origin + Vector3(-2.72, mez_y + 0.52, mez_front_z - 0.06), _invisible_mat())
-	_deco_box(Vector3(8.35, 0.07, 0.09), origin + Vector3(-2.72, mez_y + 1.02, mez_front_z - 0.06), shop_gold)
-	_deco_box(Vector3(8.35, 0.88, 0.04), origin + Vector3(-2.72, mez_y + 0.50, mez_front_z - 0.06), _glass_mat())
-	_static_box("MezRailColR", Vector3(6.15, 1.05, 0.12), origin + Vector3(6.72, mez_y + 0.52, mez_front_z - 0.06), _invisible_mat())
-	_deco_box(Vector3(6.15, 0.07, 0.09), origin + Vector3(6.72, mez_y + 1.02, mez_front_z - 0.06), shop_gold)
-	_deco_box(Vector3(6.15, 0.88, 0.04), origin + Vector3(6.72, mez_y + 0.50, mez_front_z - 0.06), _glass_mat())
+	# Balcony safety railings (glass + gold) along z=+1.50, leaving East Stair landing x in [7.75, 9.85] & Elevator landing x in [-9.1, -6.9] WIDE OPEN!
+	_static_box("MezRailColM", Vector3(14.65, 1.05, 0.12), origin + Vector3(0.425, mez_y + 0.52, mez_front_z - 0.06), _invisible_mat())
+	_deco_box(Vector3(14.65, 0.07, 0.09), origin + Vector3(0.425, mez_y + 1.02, mez_front_z - 0.06), shop_gold)
+	_deco_box(Vector3(14.65, 0.88, 0.04), origin + Vector3(0.425, mez_y + 0.50, mez_front_z - 0.06), _glass_mat())
 
 	# REAL WORKING GLASS & STEEL ELEVATOR (West atrium corner: x=-8.0, z=2.55)
 	var elev_x := -8.0
@@ -1674,8 +1671,8 @@ func _build_guitar_store() -> void:
 		var stl := _spawn_glb("res://assets/models/lab_stool.glb", origin + st_pos, Vector3.ZERO)
 		if stl != null:
 			add_child(stl)
-	for cz in [1.2, 1.8, 2.4]:
-		var gc := _spawn_glb("res://assets/models/guitar_case.glb", origin + Vector3(8.5, 0.12, cz), Vector3(0, -90, 0))
+	for cz in [-2.6, -2.0, -1.4]:
+		var gc := _spawn_glb("res://assets/models/guitar_case.glb", origin + Vector3(4.1, 0.12, cz), Vector3(0, 90, 0))
 		if gc != null:
 			add_child(gc)
 
@@ -2881,9 +2878,13 @@ func _build_epstein_family_plaza() -> void:
 	# Classic USC Viterbi Epstein Family Engineering Plaza (E-Quad): green grassy lawns, red-brick promenades & Pascal Fountain!
 	var lawn_m := _mat(Color(0.22, 0.44, 0.21), 0.94, 0.0)
 	for lx in [-6.8, 6.8]:
-		_deco_box(Vector3(6.2, 0.055, 5.2), center + Vector3(lx, 0.085, 0.0), lawn_m)
-		_deco_box(Vector3(6.4, 0.06, 0.24), center + Vector3(lx, 0.095, -2.65), stone)
-		_deco_box(Vector3(6.4, 0.06, 0.24), center + Vector3(lx, 0.095, 2.65), stone)
+		_deco_box(Vector3(6.2, 0.065, 5.2), center + Vector3(lx, 0.098, 0.0), lawn_m)
+		_build_3d_grass_patch(center + Vector3(lx, 0.13, 0.0), Vector2(5.4, 4.4), 1800)
+		_deco_box(Vector3(6.4, 0.06, 0.24), center + Vector3(lx, 0.105, -2.65), stone)
+		_deco_box(Vector3(6.4, 0.06, 0.24), center + Vector3(lx, 0.105, 2.65), stone)
+	# Lush 3D grass parkway strips along University Ave
+	_build_3d_grass_patch(Vector3(-12.5, 0.11, 1.0), Vector2(4.2, 2.4), 700)
+	_build_3d_grass_patch(Vector3(24.5, 0.11, 1.0), Vector2(5.0, 2.4), 800)
 	_deco_box(Vector3(16.0, 0.06, 6.2), center + Vector3(0, 0.09, 0), red_brick)
 	_deco_box(Vector3(16.5, 0.05, 0.36), center + Vector3(0, 0.10, -3.15), stone)
 	_deco_box(Vector3(16.5, 0.05, 0.36), center + Vector3(0, 0.10, 3.15), stone)
@@ -3095,6 +3096,11 @@ func _get_pbr_pair(kind: String) -> Dictionary:
 				var ridge := sin(u * TAU * 14.0 + sin(v * TAU * 4.0) * 1.8) * 0.14
 				val = clampf(0.88 + ridge + n_fine * 0.10, 0.58, 1.10)
 				h = clampf(0.52 + ridge * 2.4 + n_fine * 0.15, 0.12, 0.95)
+			elif kind == "fabric":
+				# Woven wool rug / upholstery herringbone weave (never brick!)
+				var weave := sin((u + v) * TAU * 28.0) * 0.05 + cos((u - v) * TAU * 28.0) * 0.05
+				val = clampf(0.92 + weave + n_fine * 0.08, 0.72, 1.06)
+				h = clampf(0.52 + weave * 2.2 + n_fine * 0.10, 0.20, 0.85)
 			else:
 				var trowel := (n_mid - 0.5) * 0.12 + sin(u * TAU * 11.0 + v * TAU * 9.0) * 0.04
 				var chip := n_fine * 0.15
@@ -3123,6 +3129,93 @@ func _get_pbr_pair(kind: String) -> Dictionary:
 	}
 	_pbr_cache[kind] = pair
 	return pair
+
+
+var _grass_mm_mat: ShaderMaterial = null
+var _grass_blade_mesh: ArrayMesh = null
+
+func _build_3d_grass_patch(patch_center: Vector3, patch_size: Vector2, count: int) -> void:
+	if _grass_blade_mesh == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# Tapered 2-segment curved 3D grass blade (root width 0.036 -> mid 0.022 -> tip 0.0)
+		var v0 := Vector3(-0.018, 0.0, 0.0)
+		var v1 := Vector3(0.018, 0.0, 0.0)
+		var v2 := Vector3(-0.011, 0.09, 0.012)
+		var v3 := Vector3(0.011, 0.09, 0.012)
+		var v4 := Vector3(0.0, 0.19, 0.032)
+		for tri in [[v0, v1, v3], [v0, v3, v2], [v2, v3, v4]]:
+			for p in tri:
+				st.set_uv(Vector2(0.5, p.y / 0.19))
+				st.set_normal(Vector3(0.0, 0.25, 0.97).normalized())
+				st.add_vertex(p)
+		_grass_blade_mesh = st.commit()
+
+	if _grass_mm_mat == null:
+		var sh := Shader.new()
+		sh.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, specular_schlick_ggx;
+varying float v_h;
+void vertex() {
+	v_h = UV.y;
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float sway = sin(TIME * 2.2 + w.x * 1.3 + w.z * 1.1) * 0.045 * v_h * v_h;
+	VERTEX.x += sway;
+	VERTEX.z += sway * 0.5;
+}
+void fragment() {
+	vec3 root_c = vec3(0.11, 0.26, 0.10);
+	vec3 tip_c = vec3(0.32, 0.56, 0.18);
+	ALBEDO = mix(root_c, tip_c, clamp(v_h, 0.0, 1.0));
+	ROUGHNESS = 0.78;
+}
+"""
+		_grass_mm_mat = ShaderMaterial.new()
+		_grass_mm_mat.shader = sh
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _grass_blade_mesh
+	mm.instance_count = count
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9001 + int(patch_center.x * 13.0)
+	for i in range(count):
+		var px := rng.randf_range(-patch_size.x * 0.5, patch_size.x * 0.5)
+		var pz := rng.randf_range(-patch_size.y * 0.5, patch_size.y * 0.5)
+		var yaw := rng.randf_range(0.0, TAU)
+		var sc := Vector3(rng.randf_range(0.85, 1.35), rng.randf_range(0.75, 1.45), 1.0)
+		var basis := Basis.from_euler(Vector3(rng.randf_range(-0.18, 0.18), yaw, 0.0)).scaled(sc)
+		mm.set_instance_transform(i, Transform3D(basis, Vector3(px, 0.0, pz)))
+
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = _grass_mm_mat
+	mmi.position = patch_center
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = 42.0
+	add_child(mmi)
+
+
+func _mat_typed(kind: String, color: Color, roughness: float, metallic: float) -> StandardMaterial3D:
+	var key := "typed|%s|%.3f|%.3f|%.3f|%.2f|%d" % [kind, color.r, color.g, color.b, roughness, int(GameState.realism_mode)]
+	if _mat_cache.has(key):
+		return _mat_cache[key] as StandardMaterial3D
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = roughness
+	m.metallic = metallic
+	if GameState.realism_mode:
+		var pbr := _get_pbr_pair(kind)
+		m.albedo_texture = pbr["albedo"] as Texture2D
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		m.normal_enabled = true
+		m.normal_texture = pbr["normal"] as Texture2D
+		m.normal_scale = 0.55
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3(1.2, 1.2, 1.2)
+	_mat_cache[key] = m
+	return m
 
 
 func _mat(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:

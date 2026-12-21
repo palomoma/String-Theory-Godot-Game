@@ -15,18 +15,18 @@ const BODIES: Array[Dictionary] = [
 ]
 
 const FINISHES: Array[Dictionary] = [
-	{"id": "cherry_sunburst", "name": "Heritage Cherry Sunburst", "color": Color(0.62, 0.14, 0.11), "rough": 0.18, "metal": 0.12, "cost": 0},
-	{"id": "lake_placid", "name": "Lake Placid Blue Metallic", "color": Color(0.16, 0.42, 0.72), "rough": 0.16, "metal": 0.48, "cost": 0},
-	{"id": "butterscotch", "name": "Butterscotch Blonde", "color": Color(0.86, 0.66, 0.24), "rough": 0.22, "metal": 0.06, "cost": 0},
-	{"id": "olympic_white", "name": "Olympic White", "color": Color(0.92, 0.90, 0.84), "rough": 0.20, "metal": 0.05, "cost": 0},
-	{"id": "black_quilt", "name": "Black Quilted Burst", "color": Color(0.13, 0.15, 0.19), "rough": 0.16, "metal": 0.18, "cost": 0},
-	{"id": "emerald_burst", "name": "Emerald Flame Burst", "color": Color(0.11, 0.50, 0.39), "rough": 0.18, "metal": 0.22, "cost": 0},
-	{"id": "nebula_violet", "name": "Cosmic Violet Quilt", "color": Color(0.42, 0.22, 0.64), "rough": 0.17, "metal": 0.28, "cost": 40},
-	{"id": "goldtop", "name": "Vintage Goldtop", "color": Color(0.80, 0.64, 0.28), "rough": 0.20, "metal": 0.65, "cost": 40},
-	{"id": "crimson_velvet", "name": "Crimson Metallic", "color": Color(0.56, 0.08, 0.16), "rough": 0.15, "metal": 0.52, "cost": 35},
-	{"id": "surf_green", "name": "SoCal Surf Green", "color": Color(0.48, 0.80, 0.70), "rough": 0.20, "metal": 0.08, "cost": 25},
+	{"id": "cherry_sunburst", "name": "Heritage Cherry Sunburst", "color": Color(0.68, 0.16, 0.10), "edge": Color(0.16, 0.04, 0.03), "tex": "flame", "rough": 0.12, "metal": 0.08, "cost": 0},
+	{"id": "lake_placid", "name": "Lake Placid Blue Metallic", "color": Color(0.16, 0.42, 0.72), "tex": "flake", "rough": 0.14, "metal": 0.62, "cost": 0},
+	{"id": "butterscotch", "name": "Butterscotch Blonde", "color": Color(0.86, 0.66, 0.24), "edge": Color(0.68, 0.46, 0.14), "tex": "grain", "rough": 0.18, "metal": 0.04, "cost": 0},
+	{"id": "olympic_white", "name": "Olympic White", "color": Color(0.92, 0.90, 0.84), "rough": 0.16, "metal": 0.04, "cost": 0},
+	{"id": "black_quilt", "name": "Black Quilted Burst", "color": Color(0.24, 0.26, 0.30), "edge": Color(0.05, 0.06, 0.08), "tex": "burl", "rough": 0.12, "metal": 0.18, "cost": 0},
+	{"id": "emerald_burst", "name": "Emerald Flame Burst", "color": Color(0.12, 0.56, 0.42), "edge": Color(0.04, 0.14, 0.10), "tex": "flame", "rough": 0.13, "metal": 0.20, "cost": 0},
+	{"id": "nebula_violet", "name": "Cosmic Violet Quilt", "color": Color(0.46, 0.24, 0.70), "edge": Color(0.10, 0.04, 0.18), "tex": "burl", "rough": 0.13, "metal": 0.28, "cost": 40},
+	{"id": "goldtop", "name": "Vintage Goldtop", "color": Color(0.82, 0.65, 0.28), "tex": "flake", "rough": 0.16, "metal": 0.72, "cost": 40},
+	{"id": "crimson_velvet", "name": "Crimson Metallic", "color": Color(0.58, 0.09, 0.16), "tex": "flake", "rough": 0.13, "metal": 0.62, "cost": 35},
+	{"id": "surf_green", "name": "SoCal Surf Green", "color": Color(0.48, 0.80, 0.70), "rough": 0.16, "metal": 0.06, "cost": 25},
 	{"id": "obsidian", "name": "Obsidian Mirror Satin", "color": Color(0.06, 0.07, 0.09), "rough": 0.12, "metal": 0.35, "cost": 45},
-	{"id": "natural_spruce", "name": "Natural Sitka Spruce", "color": Color(0.84, 0.66, 0.40), "rough": 0.28, "metal": 0.0, "cost": 0},
+	{"id": "natural_spruce", "name": "Natural Sitka Spruce", "color": Color(0.86, 0.68, 0.42), "edge": Color(0.70, 0.50, 0.26), "tex": "grain", "rough": 0.22, "metal": 0.0, "cost": 0},
 	{"id": "cerulean_burl", "name": "Cerulean Black Burst (Poplar Burl)", "color": Color(0.11, 0.48, 0.66), "edge": Color(0.05, 0.07, 0.11), "tex": "burl", "rough": 0.14, "metal": 0.26, "cost": 55},
 	{"id": "charcoal_burl", "name": "Charcoal Black Burst (Poplar Burl)", "color": Color(0.46, 0.48, 0.52), "edge": Color(0.06, 0.07, 0.09), "tex": "burl", "rough": 0.15, "metal": 0.24, "cost": 50},
 	{"id": "tiger_eye", "name": "Amber Tiger Eye Flame", "color": Color(0.86, 0.54, 0.16), "edge": Color(0.20, 0.08, 0.04), "tex": "flame", "rough": 0.14, "metal": 0.22, "cost": 50},
@@ -279,13 +279,22 @@ static func _get_finish_texture(fin: Dictionary) -> Texture2D:
 			burst = smoothstep(0.20, 0.96, burst)
 			var grain := 0.0
 			if kind == "burl":
-				# Swirling exotic poplar burl figure (inspired by Ibanez RG1070PBZ)
 				var w1 := sin(u * 18.0 + sin(v * 11.0 + seed_off) * 2.2)
 				var w2 := cos(v * 23.0 + sin(u * 14.0 - seed_off) * 1.8)
 				var w3 := sin((u + v) * 28.0 + w1 * 1.4)
 				grain = 0.5 + 0.5 * ((w1 * 0.45 + w2 * 0.35 + w3 * 0.20))
+			elif kind == "grain":
+				# Straight quartersawn spruce / ash wood grain lines
+				var plank := sin(u * 85.0 + sin(v * 7.0 + seed_off) * 1.2) * 0.38
+				var fine := sin(u * 170.0 + v * 12.0) * 0.14
+				grain = clampf(0.52 + plank + fine, 0.0, 1.0)
+				burst *= 0.35
+			elif kind == "flake":
+				# Fine metallic automotive lacquer sparkle
+				var hval := fmod(sin(u * 231.7 + v * 419.3 + seed_off) * 43758.54, 1.0)
+				grain = 0.42 + absf(hval) * 0.55
+				burst *= 0.18
 			else:
-				# Tight horizontal bookmatched flame maple stripes
 				var wave := sin(v * 46.0 + sin(u * 6.0 + seed_off) * 1.4)
 				var micro := sin(u * 19.0 + seed_off) * 0.18
 				grain = clampf(0.5 + 0.44 * wave + micro, 0.0, 1.0)
