@@ -594,7 +594,7 @@ func _refresh_guitar_props(spec: Dictionary, animate: bool = false) -> void:
 func _apply_graphics_preset() -> void:
 	var q := clampi(GameState.graphics_quality, 0, 2)
 	if _sun != null:
-		_sun.shadow_enabled = q >= 1
+		_sun.shadow_enabled = q >= 2
 	var vp := get_viewport()
 	if vp != null:
 		vp.msaa_3d = Viewport.MSAA_DISABLED if q <= 1 else Viewport.MSAA_2X
@@ -807,9 +807,9 @@ func _setup_lighting() -> void:
 	_sun.rotation_degrees = Vector3(-44.0, -28.0, 0.0)
 	_sun.light_energy = 1.02
 	_sun.light_color = Color(1.0, 0.95, 0.86)
-	_sun.shadow_enabled = true
+	_sun.shadow_enabled = (GameState.graphics_quality >= 2)
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	_sun.directional_shadow_max_distance = 44.0
+	_sun.directional_shadow_max_distance = 40.0
 	add_child(_sun)
 
 
@@ -2496,7 +2496,12 @@ func _optimize_prop(node: Node, vis_end: float) -> void:
 	if node is GeometryInstance3D:
 		var gi := node as GeometryInstance3D
 		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		gi.visibility_range_end = vis_end
+		var nlow := str(node.name).to_lower()
+		# Cull tiny micro-hardware (22 frets, 6 strings, pegs, knobs, saddles) beyond 9m; full body/neck at 18m!
+		if "fret" in nlow or "string" in nlow or "peg" in nlow or "tuner" in nlow or "knob" in nlow or "saddle" in nlow or "nut" in nlow or "pickup" in nlow or "bridge" in nlow or "inlay" in nlow or "dot" in nlow:
+			gi.visibility_range_end = minf(vis_end, 7.5)
+		else:
+			gi.visibility_range_end = minf(vis_end, 16.5)
 	for c in node.get_children():
 		_optimize_prop(c, vis_end)
 
@@ -2627,7 +2632,7 @@ func _add_guitar_tag(pos: Vector3, rot_deg: Vector3, spec: Dictionary) -> void:
 	lbl.pixel_size = 0.0022
 	lbl.outline_size = 6
 	lbl.outline_modulate = Color(0.05, 0.06, 0.08, 0.92)
-	lbl.visibility_range_end = 14.0
+	lbl.visibility_range_end = 9.0
 	lbl.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	add_child(lbl)
 
@@ -3036,7 +3041,7 @@ void fragment() {
 func _get_pbr_pair(kind: String) -> Dictionary:
 	if _pbr_cache.has(kind):
 		return _pbr_cache[kind] as Dictionary
-	var sz := 256
+	var sz := 128
 	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 	var hmap := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 	var rng := RandomNumberGenerator.new()
@@ -3047,44 +3052,38 @@ func _get_pbr_pair(kind: String) -> Dictionary:
 			var v := float(y) / float(sz)
 			var val := 0.92
 			var h := 0.5
-			# Multi-octave seamless wave noise for authentic organic/material detail
 			var n_macro := sin(u * TAU * 2.0 + sin(v * TAU * 2.0) * 1.4) * 0.5 + 0.5
 			var n_mid := sin(u * TAU * 6.0 + cos(v * TAU * 5.0) * 1.7) * 0.5 + 0.5
 			var n_fine := (rng.randf() - 0.5)
 			if kind == "wood":
-				# 256px Hardwood oak planks with staggered end seams, knots & grain
-				var plank_row := int(y / 32)
-				var plank_x := (x + (plank_row % 2) * 96) % 192
-				var seam := (y % 32 <= 1) or (plank_x <= 1)
-				var plank_tint := 0.88 + float((plank_row * 37 + int((x + (plank_row % 2) * 96) / 192) * 19) % 13) * 0.016
-				var grain := sin(v * 150.0 + sin(u * 20.0 + float(plank_row)) * 2.6) * 0.06 + n_fine * 0.04
+				var plank_row := int(y / 16)
+				var plank_x := (x + (plank_row % 2) * 48) % 96
+				var seam := (y % 16 == 0) or (plank_x == 0)
+				var plank_tint := 0.88 + float((plank_row * 37 + int((x + (plank_row % 2) * 48) / 96) * 19) % 13) * 0.016
+				var grain := sin(v * 82.0 + sin(u * 14.0 + float(plank_row)) * 2.6) * 0.06 + n_fine * 0.04
 				val = (0.58 if seam else clampf(plank_tint + grain, 0.70, 1.08))
 				h = (0.14 if seam else clampf(0.55 + grain * 2.2, 0.22, 0.88))
 			elif kind == "brick":
-				# 256px Rich staggered USC red brick masonry + porous clay pitting + sandy mortar
-				var row := int(y / 24)
-				var bx := (x + (row % 2) * 32) % 64
-				var mortar := (y % 24 < 3) or (bx < 3)
-				var b_id := row * 31 + int((x + (row % 2) * 32) / 64) * 17
+				var row := int(y / 12)
+				var bx := (x + (row % 2) * 16) % 32
+				var mortar := (y % 12 < 2) or (bx < 2)
+				var b_id := row * 31 + int((x + (row % 2) * 16) / 32) * 17
 				var brick_var := 0.80 + float(b_id % 17) * 0.020 + (n_macro - 0.5) * 0.08
 				var clay_pit := n_fine * 0.11 + (n_mid - 0.5) * 0.06
 				val = (0.60 + n_fine * 0.05) if mortar else clampf(brick_var + clay_pit, 0.62, 1.10)
 				h = 0.12 if mortar else clampf(0.76 + clay_pit * 1.3, 0.40, 0.96)
 			elif kind == "concrete":
-				# 256px Real-life weathered sidewalk concrete: slabs, expansion seams, aggregate grit & stains
-				var joint := (x % 128 < 2) or (y % 128 < 2)
+				var joint := (x % 64 < 2) or (y % 64 < 2)
 				var weather := (n_macro - 0.5) * 0.10 + (n_mid - 0.5) * 0.06
 				var grit := n_fine * 0.14
-				var hairline := absf(sin(u * TAU * 3.0 + v * TAU * 2.0 + n_mid)) < 0.015 and n_macro > 0.65
+				var hairline := absf(sin(u * TAU * 3.0 + v * TAU * 2.0 + n_mid)) < 0.018 and n_macro > 0.65
 				val = (0.64 if joint else (0.74 if hairline else clampf(0.95 + weather + grit, 0.72, 1.09)))
 				h = (0.16 if joint else (0.28 if hairline else clampf(0.55 + grit * 1.8 + weather * 0.6, 0.22, 0.88)))
 			elif kind == "asphalt":
-				# 256px Coarse roadway asphalt aggregate & tire-wear variation
 				var agg := n_fine * 0.24 + (n_mid - 0.5) * 0.08
 				val = clampf(0.90 + agg, 0.60, 1.14)
 				h = clampf(0.50 + agg * 2.0, 0.10, 0.96)
 			elif kind == "leaf":
-				# 256px Organic overlapping foliage leaves with midrib veins & sunlit depth
 				var lx := fmod(u * 6.0 + v * 1.5, 1.0) - 0.5
 				var ly := fmod(v * 6.0 - u * 1.2, 1.0) - 0.5
 				var leaf_dist := sqrt(lx * lx * 2.2 + ly * ly)
@@ -3093,12 +3092,10 @@ func _get_pbr_pair(kind: String) -> Dictionary:
 				val = clampf(0.76 + rim * 0.28 + vein + n_fine * 0.08 + (n_macro - 0.5) * 0.10, 0.58, 1.14)
 				h = clampf(0.32 + rim * 0.45 + vein * 1.2 + n_fine * 0.12, 0.15, 0.95)
 			elif kind == "bark":
-				# 256px Vertical fibrous bark ridges
 				var ridge := sin(u * TAU * 14.0 + sin(v * TAU * 4.0) * 1.8) * 0.14
 				val = clampf(0.88 + ridge + n_fine * 0.10, 0.58, 1.10)
 				h = clampf(0.52 + ridge * 2.4 + n_fine * 0.15, 0.12, 0.95)
 			else:
-				# 256px "stucco": chippy/crisp California architectural trowel plaster relief
 				var trowel := (n_mid - 0.5) * 0.12 + sin(u * TAU * 11.0 + v * TAU * 9.0) * 0.04
 				var chip := n_fine * 0.15
 				val = clampf(0.95 + trowel + chip, 0.75, 1.10)

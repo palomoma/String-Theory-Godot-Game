@@ -330,6 +330,7 @@ func save_game() -> void:
 			"show_minimap": show_minimap,
 			"show_hints": show_hints,
 			"realism_mode": realism_mode,
+			"realism_v2": true,
 		},
 		"character": {
 			"name": player_name,
@@ -383,7 +384,11 @@ func load_game() -> void:
 		graphics_quality = int(s.get("graphics_quality", graphics_quality))
 		show_minimap = bool(s.get("show_minimap", show_minimap))
 		show_hints = bool(s.get("show_hints", show_hints))
-		realism_mode = bool(s.get("realism_mode", realism_mode))
+		if bool(s.get("realism_v2", false)):
+			realism_mode = bool(s.get("realism_mode", true))
+		else:
+			# Upgrade older saves automatically so players see realistic PBR textures by default
+			realism_mode = true
 	if d.has("character") and typeof(d["character"]) == TYPE_DICTIONARY:
 		var c: Dictionary = d["character"]
 		player_name = str(c.get("name", player_name))

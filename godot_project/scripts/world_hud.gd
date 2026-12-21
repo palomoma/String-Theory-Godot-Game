@@ -66,6 +66,7 @@ var _help_panel: PanelContainer
 
 var _minimap_panel: PanelContainer
 var _minimap_canvas: Control
+var _minimap_timer: float = 0.0
 var _player_ref: Node3D = null
 var _markers: Array[Dictionary] = []
 
@@ -761,7 +762,10 @@ func _process(delta: float) -> void:
 		else:
 			_waypoint_label.text = ""
 	if GameState.show_minimap and _player_ref != null:
-		_minimap_canvas.queue_redraw()
+		_minimap_timer += delta
+		if _minimap_timer >= 0.08:
+			_minimap_timer = 0.0
+			_minimap_canvas.queue_redraw()
 	if _full_map_panel.visible and _player_ref != null:
 		_full_map_canvas.queue_redraw()
 
