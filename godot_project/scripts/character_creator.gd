@@ -252,4 +252,5 @@ func _on_begin() -> void:
 	var n := _name_edit.text.strip_edges()
 	GameState.player_name = n if not n.is_empty() else "Alex"
 	GameState.reset_new_game()
+	GameState.spawn_in_bed = true
 	get_tree().change_scene_to_file("res://scenes/main.tscn")

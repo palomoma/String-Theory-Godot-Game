@@ -2,6 +2,7 @@ class_name PlayerController
 extends CharacterBody3D
 
 signal interact_prompt_changed(prompt: String)
+signal bed_state_changed(in_bed: bool)
 
 @export var walk_speed: float = 4.6
 @export var sprint_speed: float = 7.4
@@ -22,6 +23,8 @@ var _ui_locked: bool = false
 var _hand_anchor: Node3D
 var _carried_node: Node3D = null
 var _carried_kind: String = "none"
+var _in_bed: bool = false
+var _bed_exit_pos: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
@@ -109,6 +112,35 @@ func set_ui_locked(locked: bool) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+func is_in_bed() -> bool:
+	return _in_bed
+
+
+func enter_bed_mode(pillow_pos: Vector3, exit_pos: Vector3) -> void:
+	_in_bed = true
+	_bed_exit_pos = exit_pos
+	global_position = pillow_pos
+	velocity = Vector3.ZERO
+	rotation_degrees = Vector3(0.0, -145.0, 0.0)
+	_pitch = deg_to_rad(78.0)
+	_camera.rotation.x = _pitch
+	_camera.position.y = 0.74
+	set_ui_locked(false)
+	bed_state_changed.emit(true)
+
+
+func exit_bed_mode() -> void:
+	if not _in_bed:
+		return
+	_in_bed = false
+	global_position = _bed_exit_pos
+	velocity = Vector3.ZERO
+	_pitch = 0.0
+	_camera.rotation.x = 0.0
+	_camera.position.y = _base_cam_y
+	bed_state_changed.emit(false)
+
+
 func unstuck_to(pos: Vector3, yaw_deg: float = 0.0) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
@@ -129,12 +161,19 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens := GameState.mouse_sensitivity
 		rotate_y(-event.relative.x * sens)
-		_pitch = clampf(_pitch - event.relative.y * sens, deg_to_rad(-82.0), deg_to_rad(82.0))
+		var max_pitch := deg_to_rad(88.0) if _in_bed else deg_to_rad(82.0)
+		var min_pitch := deg_to_rad(-25.0) if _in_bed else deg_to_rad(-82.0)
+		_pitch = clampf(_pitch - event.relative.y * sens, min_pitch, max_pitch)
 		_camera.rotation.x = _pitch
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _ui_locked:
+		return
+	if _in_bed:
+		if event.is_action_pressed("interact") or event.is_action_pressed("jump"):
+			exit_bed_mode()
+			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("interact"):
 		if _current_target != null and _current_target.has_method("on_interact"):
@@ -143,6 +182,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_camera.fov = lerpf(_camera.fov, GameState.fov, clampf(10.0 * delta, 0.0, 1.0))
+
+	if _in_bed:
+		_camera.position.y = lerpf(_camera.position.y, 0.74, clampf(12.0 * delta, 0.0, 1.0))
+		return
 
 	if not is_on_floor():
 		velocity.y -= _gravity * delta

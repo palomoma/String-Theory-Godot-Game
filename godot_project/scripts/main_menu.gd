@@ -30,19 +30,32 @@ func _ready() -> void:
 	theme = AcademyTheme.shared_theme()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
-	# 1. Classic Lab inspired studio obsidian-slate gradient backdrop (#202c38 -> #10151b)
-	var bg := TextureRect.new()
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	var grad := Gradient.new()
-	grad.colors = PackedColorArray([Color("#202c38"), Color("#10151b")])
-	var tex := GradientTexture2D.new()
-	tex.gradient = grad
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.72, 0.42)
-	tex.fill_to = Vector2(0.05, 0.95)
-	bg.texture = tex
-	add_child(bg)
+	# 1. Live 3D Aerial View of the Town (Epstein Plaza, Guitar Store & Apartment 4B)
+	var bg_svc := SubViewportContainer.new()
+	bg_svc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg_svc.stretch = true
+	bg_svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg_svc)
+
+	var bg_vp := SubViewport.new()
+	bg_vp.own_world_3d = true
+	bg_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	bg_vp.msaa_3d = Viewport.MSAA_2X
+	bg_svc.add_child(bg_vp)
+
+	GameState.aerial_menu_preview = true
+	var town_scene := load("res://scenes/main.tscn") as PackedScene
+	if town_scene != null:
+		var town_inst := town_scene.instantiate()
+		bg_vp.add_child(town_inst)
+	GameState.aerial_menu_preview = false
+
+	# Subtle translucent slate scrim so menu typography pops cleanly over the aerial town
+	var scrim := ColorRect.new()
+	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scrim.color = Color(0.05, 0.08, 0.14, 0.42)
+	add_child(scrim)
 
 	# 2. Subtle animated acoustic/thermal wave ribbon across lower backdrop
 	_wave_layer = Control.new()
@@ -264,7 +277,8 @@ func _ready() -> void:
 	_confirm_dialog.title = "Overwrite Existing Career?"
 	_confirm_dialog.dialog_text = "Starting a New Game will replace your saved progress for %s. Continue?" % GameState.player_name
 	_confirm_dialog.confirmed.connect(func() -> void:
-		get_tree().change_scene_to_file("res://scenes/character_creator.tscn")
+		GameState.pending_wake_intro = true
+		get_tree().change_scene_to_file("res://scenes/main.tscn")
 	)
 	add_child(_confirm_dialog)
 
@@ -509,7 +523,8 @@ func _on_new_game() -> void:
 	if GameState.has_active_save:
 		_confirm_dialog.popup_centered()
 	else:
-		get_tree().change_scene_to_file("res://scenes/character_creator.tscn")
+		GameState.pending_wake_intro = true
+		get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
 func _on_sandbox() -> void:

@@ -42,6 +42,9 @@ var _fp_arms: Node3D = null
 var _pbr_cache: Dictionary = {}
 var _water_shader_mat: ShaderMaterial = null
 var _nav_dots: Array[MeshInstance3D] = []
+var _aerial_menu_cam: Camera3D = null
+var _aerial_orbit_t: float = 0.0
+var _wake_skip_pressed: bool = false
 
 func _stand_pose() -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(-12.0), 0.0, 0.0)), Vector3(0.0, 0.076, 0.090))
@@ -72,6 +75,16 @@ func _ready() -> void:
 	_build_upcoming_campus_buildings()
 	_build_background_skyline()
 
+	if GameState.aerial_menu_preview:
+		GameState.aerial_menu_preview = false
+		_aerial_menu_cam = Camera3D.new()
+		_aerial_menu_cam.fov = 58.0
+		_aerial_menu_cam.position = Vector3(22.0, 22.5, 28.0)
+		add_child(_aerial_menu_cam)
+		_aerial_menu_cam.look_at(Vector3(2.0, 2.0, 4.0), Vector3.UP)
+		_aerial_menu_cam.current = true
+		return
+
 	_player = PlayerController.new()
 	_player.name = "Player"
 	_player.position = Vector3(-11.0, 0.22, -4.0)
@@ -81,6 +94,7 @@ func _ready() -> void:
 	_hud.name = "WorldHUD"
 	add_child(_hud)
 	_player.interact_prompt_changed.connect(_hud.set_prompt)
+	_player.bed_state_changed.connect(_on_bed_state_changed)
 	_hud.dialogue_closed.connect(_on_modal_closed)
 	_hud.inspection_closed.connect(_on_modal_closed)
 	_hud.tuner_closed.connect(_on_modal_closed)
@@ -122,7 +136,12 @@ func _ready() -> void:
 	if _stephanie_char != null:
 		_stephanie_char.set_track_target(_player)
 
-	if not GameState.intro_seen and not ("--snapshot" in OS.get_cmdline_user_args()):
+	if GameState.pending_wake_intro and not ("--snapshot" in OS.get_cmdline_user_args()):
+		call_deferred("_play_wake_intro_sequence")
+	elif GameState.spawn_in_bed and not ("--snapshot" in OS.get_cmdline_user_args()):
+		GameState.spawn_in_bed = false
+		_player.enter_bed_mode(Vector3(-14.15, 0.12, -8.45), Vector3(-12.95, 0.22, -7.85))
+	elif not GameState.intro_seen and not ("--snapshot" in OS.get_cmdline_user_args()):
 		GameState.intro_seen = true
 		GameState.save_game()
 		call_deferred("_play_intro")
@@ -215,6 +234,139 @@ func _play_intro() -> void:
 	])
 
 
+func _on_bed_state_changed(in_bed: bool) -> void:
+	if in_bed:
+		_hud.set_prompt("Lying in Bed  ·  [Mouse] Look Around  ·  [E / Space] Get Up")
+	else:
+		_hud.set_prompt("")
+		if not GameState.intro_seen:
+			GameState.intro_seen = true
+			GameState.save_game()
+			call_deferred("_play_intro")
+
+
+func _play_wake_intro_sequence() -> void:
+	_player.set_ui_locked(true)
+	_hud.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_wake_skip_pressed = false
+
+	var cam := Camera3D.new()
+	cam.fov = 62.0
+	cam.position = Vector3(14.0, 23.0, 28.0)
+	add_child(cam)
+	cam.look_at(Vector3(-2.0, 1.8, 3.0), Vector3.UP)
+	cam.current = true
+
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+
+	var lid := ColorRect.new()
+	lid.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lid.color = Color(0.02, 0.03, 0.06, 0.0)
+	lid.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(lid)
+
+	var quote_box := CenterContainer.new()
+	quote_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	quote_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(quote_box)
+
+	var qv := VBoxContainer.new()
+	qv.add_theme_constant_override("separation", 12)
+	quote_box.add_child(qv)
+
+	var quote_lbl := Label.new()
+	quote_lbl.custom_minimum_size = Vector2(760, 0)
+	quote_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	quote_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	quote_lbl.add_theme_font_size_override("font_size", 26)
+	quote_lbl.add_theme_color_override("font_color", Color(0.95, 0.96, 0.99, 0.0))
+	qv.add_child(quote_lbl)
+
+	var attr_lbl := Label.new()
+	attr_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	attr_lbl.add_theme_font_size_override("font_size", 15)
+	attr_lbl.add_theme_color_override("font_color", Color(0.45, 0.85, 0.98, 0.0))
+	qv.add_child(attr_lbl)
+
+	var skip_lbl := Label.new()
+	skip_lbl.text = "Click or press [Space] to continue"
+	skip_lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	skip_lbl.offset_top = -42
+	skip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	skip_lbl.add_theme_font_size_override("font_size", 13)
+	skip_lbl.add_theme_color_override("font_color", Color(0.75, 0.82, 0.92, 0.55))
+	layer.add_child(skip_lbl)
+
+	lid.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed:
+			_wake_skip_pressed = true
+	)
+
+	# 1. Smoothly swoop down from aerial town view into Apartment 4B bed POV
+	var pillow_pos := Vector3(-14.15, 0.86, -8.45)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(cam, "position", Vector3(-11.0, 9.5, -5.5), 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(cam, "rotation_degrees", Vector3(-58.0, -35.0, 0.0), 1.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(cam, "fov", 74.0, 2.8)
+	await tw.finished
+
+	if not _wake_skip_pressed:
+		var tw2 := create_tween().set_parallel(true)
+		tw2.tween_property(cam, "position", pillow_pos, 1.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw2.tween_property(cam, "rotation_degrees", Vector3(76.0, -145.0, 0.0), 1.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw2.tween_property(lid, "color:a", 0.94, 0.85).set_delay(0.65)
+		await tw2.finished
+
+	# 2. Regaining consciousness: 2 slow eyelid blinks staring up at the bedroom ceiling
+	cam.position = pillow_pos
+	cam.rotation_degrees = Vector3(78.0, -145.0, 0.0)
+	if not _wake_skip_pressed:
+		var blink := create_tween()
+		blink.tween_property(lid, "color:a", 0.35, 0.45)
+		blink.tween_property(lid, "color:a", 0.88, 0.28)
+		blink.tween_property(lid, "color:a", 0.48, 0.65)
+		await blink.finished
+
+	# 3. Unknown random quotes fade in before Character Customization
+	var quotes := [
+		["\"Everything in the universe is vibrating—even when you think it's standing still.\"", "— ???"],
+		["\"Tension is a promise. Temperature is how the world tests whether you can keep it.\"", "— ???"],
+		["\"Heat is just motion you forgot to count.\"", "— ???"],
+		["\"Every wire remembers the cold it survived and the fire that shaped it.\"", "— ???"],
+		["\"Wake up. Your strings are already drifting.\"", "— ???"],
+		["\"Before you play a single note, physics is already tuning the room.\"", "— ???"],
+	]
+	quotes.shuffle()
+	for qi in range(2):
+		if _wake_skip_pressed:
+			break
+		var q: Array = quotes[qi]
+		quote_lbl.text = q[0]
+		attr_lbl.text = q[1]
+		AudioManager.play_guitar_pluck(196.0 if qi == 0 else 246.94, 0.25)
+		var qt := create_tween().set_parallel(true)
+		qt.tween_property(quote_lbl, "theme_override_colors/font_color:a", 1.0, 0.65)
+		qt.tween_property(attr_lbl, "theme_override_colors/font_color:a", 1.0, 0.65)
+		await qt.finished
+		for _w in range(24):
+			if _wake_skip_pressed or Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_ENTER):
+				_wake_skip_pressed = true
+				break
+			await get_tree().create_timer(0.08).timeout
+		var qout := create_tween().set_parallel(true)
+		qout.tween_property(quote_lbl, "theme_override_colors/font_color:a", 0.0, 0.45)
+		qout.tween_property(attr_lbl, "theme_override_colors/font_color:a", 0.0, 0.45)
+		await qout.finished
+
+	GameState.pending_wake_intro = false
+	layer.queue_free()
+	cam.queue_free()
+	get_tree().change_scene_to_file("res://scenes/character_creator.tscn")
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _hud != null and _hud.is_modal_open():
 		return
@@ -233,6 +385,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if _aerial_menu_cam != null:
+		_aerial_orbit_t += delta * 0.09
+		var r := 32.0
+		_aerial_menu_cam.position = Vector3(2.0 + sin(_aerial_orbit_t) * r, 22.5, 4.0 + cos(_aerial_orbit_t) * r)
+		_aerial_menu_cam.look_at(Vector3(2.0, 2.0, 4.0), Vector3.UP)
+		return
+	if _player != null and _player.is_in_bed():
+		_hud.set_prompt("Lying in Bed  ·  [Mouse] Look Around  ·  [E / Space] Get Up")
 	_update_world_guidance(delta)
 	if _fountain_jet != null:
 		var t := Time.get_ticks_msec() * 0.004
@@ -1012,6 +1172,14 @@ func _build_apartment() -> void:
 	if bed != null:
 		add_child(bed)
 	_static_box("BedCol", Vector3(1.45, 0.65, 2.05), origin + Vector3(-3.15, 0.45, -2.55), _invisible_mat())
+	_make_interact_box(
+		"BedInteract",
+		Vector3(1.65, 0.90, 2.25),
+		origin + Vector3(-3.15, 0.55, -2.55),
+		"[E] Lay in Bed",
+		func(_p: Node) -> void:
+			_player.enter_bed_mode(origin + Vector3(-3.15, 0.12, -2.95), origin + Vector3(-1.95, 0.22, -2.35))
+	)
 
 	var sofa := _spawn_glb("res://assets/models/sofa.glb", origin + Vector3(-3.05, 0.12, 1.15), Vector3(0, 90, 0))
 	if sofa != null:

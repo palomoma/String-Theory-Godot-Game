@@ -31,6 +31,9 @@ var hud_minimized: bool = false
 var realism_mode: bool = true
 var hyper_real: bool = false
 var sandbox_mode: bool = false
+var aerial_menu_preview: bool = false
+var pending_wake_intro: bool = false
+var spawn_in_bed: bool = false
 
 # Character Profile
 var player_name: String = "Alex"
