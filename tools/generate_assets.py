@@ -258,21 +258,40 @@ def build_electric_guitar(
 
     y_surf = y_front + front_z_off
 
-    # Flush Pickguard for Strat/Tele (zero z-fighting, clear of neck pocket)
+    # Flush Pickguard for Strat/Tele/LP/FlyingV (zero z-fighting, authentic silhouettes)
     if style == "strat":
         pg_ctrl = [
-            (0.062, 0.155), (0.094, 0.235), (0.074, 0.345), (0.040, 0.382),
-            (0.026, 0.382), (0.026, 0.355), (-0.026, 0.355), (-0.026, 0.382),
-            (-0.042, 0.382), (-0.078, 0.325), (-0.072, 0.210), (-0.046, 0.155),
+            (-0.044, 0.195), (-0.062, 0.245), (-0.068, 0.315), (-0.056, 0.365), (-0.042, 0.386),
+            (-0.028, 0.386), (-0.028, 0.355), (0.028, 0.355), (0.028, 0.386), (0.044, 0.386),
+            (0.068, 0.376), (0.078, 0.342), (0.068, 0.292), (0.084, 0.235), (0.112, 0.175),
+            (0.125, 0.105), (0.116, 0.058), (0.086, 0.054), (0.056, 0.095), (0.046, 0.155),
+            (0.042, 0.195), (0.000, 0.198),
         ]
         pg_mat = make_mat("Pickguard", pickguard_rgba or (0.94, 0.93, 0.89, 1.0), 0.32)
         build_extruded_xz("Pickguard", catmull_rom_closed(pg_ctrl, 3), 0.003, pg_mat, y_center=y_surf - 0.0022, bevel=0.0006)
     elif style == "tele":
         pg_ctrl = [
-            (0.036, 0.220), (0.036, 0.352), (-0.026, 0.352), (-0.026, 0.380),
-            (-0.056, 0.380), (-0.092, 0.335), (-0.098, 0.258), (-0.066, 0.220),
+            (-0.040, 0.230), (0.040, 0.230), (0.065, 0.232), (0.086, 0.258), (0.086, 0.290),
+            (0.078, 0.340), (0.054, 0.376), (0.028, 0.382), (0.028, 0.355), (-0.028, 0.355),
+            (-0.028, 0.382), (-0.058, 0.380), (-0.092, 0.335), (-0.096, 0.265), (-0.068, 0.230),
         ]
         pg_mat = make_mat("Pickguard", pickguard_rgba or (0.94, 0.93, 0.89, 1.0), 0.32)
+        build_extruded_xz("Pickguard", catmull_rom_closed(pg_ctrl, 2), 0.003, pg_mat, y_center=y_surf - 0.0022, bevel=0.0006)
+    elif style == "lp":
+        pg_ctrl = [
+            (0.043, 0.212), (0.086, 0.204), (0.114, 0.235), (0.106, 0.295),
+            (0.076, 0.346), (0.043, 0.346), (0.043, 0.300), (0.043, 0.250),
+        ]
+        pg_mat = make_mat("Pickguard", pickguard_rgba or (0.94, 0.91, 0.82, 1.0), 0.30)
+        build_extruded_xz("Pickguard", catmull_rom_closed(pg_ctrl, 2), 0.003, pg_mat, y_center=y_surf - 0.0024, bevel=0.0006)
+    elif style == "flyingv":
+        pg_ctrl = [
+            (-0.045, bridge_z + 0.125), (-0.068, bridge_z + 0.165), (-0.036, bridge_z + 0.205),
+            (0.036, bridge_z + 0.205), (0.068, bridge_z + 0.160), (0.122, bridge_z + 0.035),
+            (0.152, bridge_z - 0.075), (0.112, bridge_z - 0.098), (0.052, bridge_z + 0.015),
+            (0.045, bridge_z + 0.115), (-0.045, bridge_z + 0.115),
+        ]
+        pg_mat = make_mat("Pickguard", pickguard_rgba or (0.95, 0.94, 0.90, 1.0), 0.30)
         build_extruded_xz("Pickguard", catmull_rom_closed(pg_ctrl, 2), 0.003, pg_mat, y_center=y_surf - 0.0022, bevel=0.0006)
 
     # Pickups & Control Knobs (flush on front surface)

@@ -49,6 +49,7 @@ const PICKGUARDS: Array[Dictionary] = [
 	{"id": "tortoise", "name": "Red Tortoiseshell", "color": Color(0.42, 0.14, 0.10), "visible": true, "cost": 15},
 	{"id": "mint", "name": "Mint Green Aged", "color": Color(0.80, 0.90, 0.83), "visible": true, "cost": 15},
 	{"id": "pearl", "name": "White Pearloid", "color": Color(0.96, 0.96, 0.98), "visible": true, "cost": 25},
+	{"id": "none_pg", "name": "No Pickguard (Exposed Top)", "color": Color(0.1, 0.1, 0.1), "visible": false, "cost": 0},
 ]
 
 const FRETBOARDS: Array[Dictionary] = [
