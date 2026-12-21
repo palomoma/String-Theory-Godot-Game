@@ -42,6 +42,15 @@ var skin_color: Color = Color(0.87, 0.70, 0.57)
 var hair_color: Color = Color(0.16, 0.12, 0.09)
 var jacket_color: Color = Color(0.18, 0.34, 0.54)
 var shirt_color: Color = Color(0.86, 0.88, 0.90)
+var pants_color: Color = Color(0.16, 0.19, 0.25)
+var shoes_color: Color = Color(0.10, 0.10, 0.12)
+var eye_color: Color = Color(0.24, 0.16, 0.10)
+var hair_style: String = "default"
+var facial_hair: String = "none"
+var headwear: String = "none"
+var player_glasses: bool = false
+var player_height: float = 1.0
+var player_build: float = 1.0
 
 # Economy & Mission Progression
 var credits: int = 500
@@ -345,6 +354,15 @@ func save_game() -> void:
 			"hair": hair_color.to_html(false),
 			"jacket": jacket_color.to_html(false),
 			"shirt": shirt_color.to_html(false),
+			"pants": pants_color.to_html(false),
+			"shoes": shoes_color.to_html(false),
+			"eyes": eye_color.to_html(false),
+			"hair_style": hair_style,
+			"facial_hair": facial_hair,
+			"headwear": headwear,
+			"glasses": player_glasses,
+			"height": player_height,
+			"build": player_build,
 		},
 		"progress": {
 			"has_active_save": has_active_save,
@@ -404,6 +422,15 @@ func load_game() -> void:
 		hair_color = Color.html(str(c.get("hair", hair_color.to_html(false))))
 		jacket_color = Color.html(str(c.get("jacket", jacket_color.to_html(false))))
 		shirt_color = Color.html(str(c.get("shirt", shirt_color.to_html(false))))
+		pants_color = Color.html(str(c.get("pants", pants_color.to_html(false))))
+		shoes_color = Color.html(str(c.get("shoes", shoes_color.to_html(false))))
+		eye_color = Color.html(str(c.get("eyes", eye_color.to_html(false))))
+		hair_style = str(c.get("hair_style", "default"))
+		facial_hair = str(c.get("facial_hair", "none"))
+		headwear = str(c.get("headwear", "none"))
+		player_glasses = bool(c.get("glasses", false))
+		player_height = clampf(float(c.get("height", 1.0)), 0.90, 1.12)
+		player_build = clampf(float(c.get("build", 1.0)), 0.90, 1.15)
 	if d.has("progress") and typeof(d["progress"]) == TYPE_DICTIONARY:
 		var p: Dictionary = d["progress"]
 		has_active_save = bool(p.get("has_active_save", false))

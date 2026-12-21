@@ -34,6 +34,7 @@ var _head_yaw: float = 0.0
 var _head_pitch: float = 0.0
 
 var _materials: Dictionary = {} # String -> Array[StandardMaterial3D]
+var _head_att: BoneAttachment3D = null
 
 # Natural roaming AI within each character's own area
 var _roam_enabled: bool = false
@@ -92,17 +93,118 @@ func apply_colors(
 	jacket: Color,
 	shirt: Color,
 	pants: Color = Color(0.16, 0.19, 0.25),
-	shoes: Color = Color(0.10, 0.10, 0.12)
+	shoes: Color = Color(0.10, 0.10, 0.12),
+	eyes: Color = Color(0.24, 0.16, 0.10)
 ) -> void:
 	# Exact match on EVERY mesh (head, neck, arms, hands, legs) so skin tones always match!
 	_set_mat_color("Mat_Skin", skin)
 	_set_mat_color("Mat_SkinDark", skin)
 	_set_mat_color("Mat_Hair", hair)
 	_set_mat_color("Mat_Brows", hair.darkened(0.22))
+	_set_mat_color("Mat_Eyes", eyes)
 	_set_mat_color("Mat_Jacket", jacket)
 	_set_mat_color("Mat_Shirt", shirt)
 	_set_mat_color("Mat_Pants", pants)
 	_set_mat_color("Mat_Shoes", shoes)
+
+
+func apply_custom_profile(
+	hair_style: String,
+	facial_hair: String,
+	headwear: String,
+	show_glasses: bool,
+	skin: Color,
+	hair: Color,
+	jacket: Color,
+	shirt: Color,
+	pants: Color,
+	shoes: Color,
+	eyes: Color,
+	height_sc: float = 1.0,
+	build_sc: float = 1.0
+) -> void:
+	scale = Vector3(build_sc, height_sc, build_sc)
+	apply_colors(skin, hair, jacket, shirt, pants, shoes, eyes)
+
+	if _rig_instance != null:
+		var glasses_node := _rig_instance.find_child("Glasses", true, false) as Node3D
+		if glasses_node != null:
+			glasses_node.visible = show_glasses
+
+	# Hide base GLB hair when using a custom Blender hairstyle or buzz cut
+	if _materials.has("Mat_Hair"):
+		var hide_base := (hair_style != "default")
+		for item in _materials["Mat_Hair"]:
+			var m := item as StandardMaterial3D
+			if m != null:
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if hide_base else BaseMaterial3D.TRANSPARENCY_DISABLED
+				m.albedo_color = Color(hair.r, hair.g, hair.b, 0.0 if hide_base else 1.0)
+
+	if _skeleton == null:
+		return
+	if _head_att == null:
+		var head_bone := ""
+		for cand in ["Head", "head"]:
+			if _skeleton.find_bone(cand) >= 0:
+				head_bone = cand
+				break
+		if head_bone.is_empty():
+			return
+		_head_att = BoneAttachment3D.new()
+		_head_att.bone_name = head_bone
+		_skeleton.add_child(_head_att)
+
+	for c in _head_att.get_children():
+		c.queue_free()
+
+	var part_paths: Array[String] = []
+	if hair_style in ["quiff", "curly", "long", "ponytail"]:
+		part_paths.append("res://assets/models/char_hair_%s.glb" % hair_style)
+	if facial_hair in ["short", "goatee"]:
+		part_paths.append("res://assets/models/char_beard_%s.glb" % facial_hair)
+	if headwear in ["beanie", "cap"]:
+		part_paths.append("res://assets/models/char_hat_%s.glb" % headwear)
+	elif headwear == "headphones":
+		part_paths.append("res://assets/models/char_headphones.glb")
+	if show_glasses:
+		part_paths.append("res://assets/models/char_glasses.glb")
+
+	# Compensate for 100x Mixamo/Quaternius skeleton scale so Blender 1m parts fit 1:1
+	var att_scale := _head_att.global_transform.basis.get_scale().x
+	var inv_scale := (1.0 / att_scale) if att_scale > 0.001 else 1.0
+
+	for p in part_paths:
+		var sc := load(p) as PackedScene
+		if sc == null:
+			continue
+		var inst := sc.instantiate() as Node3D
+		if inst == null:
+			continue
+		inst.scale = Vector3.ONE * inv_scale
+		_head_att.add_child(inst)
+		_tint_head_part(inst, hair, jacket, shoes)
+
+
+func _tint_head_part(node: Node, hair: Color, jacket: Color, shoes: Color) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			for s_idx in range(mi.mesh.get_surface_count()):
+				var mat := mi.mesh.surface_get_material(s_idx) as StandardMaterial3D
+				if mat != null:
+					var dup := mat.duplicate() as StandardMaterial3D
+					var mn := str(mat.resource_name)
+					if mn.begins_with("Mat_Hair"):
+						dup.albedo_color = hair
+					elif mn.begins_with("Mat_Jacket"):
+						dup.albedo_color = jacket
+					elif mn.begins_with("Mat_Shoes"):
+						dup.albedo_color = shoes
+					elif mn.begins_with("Mat_Accessory"):
+						dup.albedo_color = jacket.darkened(0.28)
+					mi.set_surface_override_material(s_idx, dup)
+	for c in node.get_children():
+		_tint_head_part(c, hair, jacket, shoes)
 
 
 func enable_roaming(home_pos: Vector3, radius: float = 2.2, speed: float = 0.85) -> void:

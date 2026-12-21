@@ -279,11 +279,26 @@ func _rebuild_performer() -> void:
 		GameState.hair_color,
 		GameState.jacket_color,
 		GameState.shirt_color,
-		Color(0.16, 0.19, 0.25),
-		Color(0.10, 0.10, 0.12),
+		GameState.pants_color,
+		GameState.shoes_color,
 		null,
 		char_path,
-		false
+		GameState.player_glasses
+	)
+	pchar.apply_custom_profile(
+		GameState.hair_style,
+		GameState.facial_hair,
+		GameState.headwear,
+		GameState.player_glasses,
+		GameState.skin_color,
+		GameState.hair_color,
+		GameState.jacket_color,
+		GameState.shirt_color,
+		GameState.pants_color,
+		GameState.shoes_color,
+		GameState.eye_color,
+		GameState.player_height,
+		GameState.player_build
 	)
 
 	# Guitar strapped across the performer!
