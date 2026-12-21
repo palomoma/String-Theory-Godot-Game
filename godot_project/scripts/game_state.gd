@@ -27,7 +27,7 @@ var graphics_quality: int = 1 # 0=Low, 1=Medium, 2=High
 var show_minimap: bool = true
 var show_hints: bool = true
 var hud_minimized: bool = false
-var realism_mode: bool = false
+var realism_mode: bool = true
 var sandbox_mode: bool = false
 
 # Character Profile
@@ -240,9 +240,9 @@ func purchase_guitar(spec: Dictionary) -> bool:
 	purchased_guitar = spec.duplicate(true)
 	if sandbox_mode:
 		mission1_stage = 4
-		guitar_location = GuitarLocation.HOME_STAND
-		ownership_phase = 5
-		notification_pushed.emit("Equipped %s (Sandbox Mode)!" % str(spec.get("name", "Guitar")))
+		guitar_location = GuitarLocation.CARRY_GUITAR
+		ownership_phase = 4
+		notification_pushed.emit("Bought & holding %s (Sandbox Mode)!" % str(spec.get("name", "Guitar")))
 	else:
 		mission1_stage = 3
 		guitar_location = GuitarLocation.CHECKOUT

@@ -38,6 +38,9 @@ var _campus_lab_bounds: Dictionary = {}
 var _mat_cache: Dictionary = {}
 var _glass_mat_cached: StandardMaterial3D = null
 var _fountain_jet: MeshInstance3D = null
+var _fp_arms: Node3D = null
+var _pbr_cache: Dictionary = {}
+var _water_shader_mat: ShaderMaterial = null
 
 func _stand_pose() -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(-12.0), 0.0, 0.0)), Vector3(0.0, 0.076, 0.090))
@@ -211,6 +214,23 @@ func _play_intro() -> void:
 	])
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if _hud != null and _hud.is_modal_open():
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F:
+		if not GameState.purchased_guitar.is_empty() and (GameState.mission1_stage >= 4 or GameState.sandbox_mode):
+			if GameState.guitar_location == GameState.GuitarLocation.CARRY_GUITAR:
+				GameState.move_guitar(GameState.GuitarLocation.HOME_STAND)
+				_refresh_guitar_props(GameState.purchased_guitar, true)
+				_hud.show_notification("Holstered %s onto your home stand." % str(GameState.purchased_guitar.get("name", "guitar")))
+			else:
+				GameState.move_guitar(GameState.GuitarLocation.CARRY_GUITAR)
+				AudioManager.play_guitar_pluck(float(GameState.purchased_guitar.get("freq", 220.0)), float(GameState.purchased_guitar.get("brightness", 0.5)))
+				_refresh_guitar_props(GameState.purchased_guitar, true)
+				_hud.show_notification("Holding %s!" % str(GameState.purchased_guitar.get("name", "guitar")))
+			get_viewport().set_input_as_handled()
+
+
 func _process(delta: float) -> void:
 	_update_world_guidance(delta)
 	if _fountain_jet != null:
@@ -291,7 +311,10 @@ func _open_guitar_inspect(spec: Dictionary) -> void:
 
 func _on_guitar_purchased(spec: Dictionary) -> void:
 	_refresh_guitar_props(spec)
-	_hud.show_notification("Purchased %s! Pick up your hardshell case on the counter beside Andrew [E]." % str(spec.get("name", "guitar")))
+	if GameState.sandbox_mode:
+		_hud.show_notification("Holding %s! Press [F] anytime to holster/hold." % str(spec.get("name", "guitar")))
+	else:
+		_hud.show_notification("Purchased %s! Pick up your hardshell case on the counter beside Andrew [E]." % str(spec.get("name", "guitar")))
 	_player.set_ui_locked(false)
 
 
@@ -307,8 +330,44 @@ func _held_case_pose() -> Transform3D:
 
 
 func _held_guitar_pose() -> Transform3D:
-	# Natural on-stage playing angle across the player's torso view
-	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(-12.0), deg_to_rad(18.0), deg_to_rad(-62.0))).scaled(Vector3.ONE * 0.56), Vector3(-0.08, -0.22, -0.05))
+	# Authentic first-person POV guitar playing pose across chest/lap (neck sweeps left, front tilted up toward eyes!)
+	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(-44.0), deg_to_rad(14.0), deg_to_rad(82.0))).scaled(Vector3.ONE * 0.72), Vector3(-0.18, -0.04, 0.12))
+
+
+func _sync_fp_arms(show_arms: bool) -> void:
+	var anchor := _player.get_held_anchor() if _player != null else null
+	if anchor == null:
+		return
+	if _fp_arms == null and show_arms:
+		_fp_arms = Node3D.new()
+		_fp_arms.name = "FirstPersonGuitarArms"
+		anchor.add_child(_fp_arms)
+		var sleeve_m := _mat(GameState.jacket_color, 0.78, 0.0)
+		var skin_m := _mat(GameState.skin_color, 0.60, 0.0)
+		var add_part := func(sz: Vector3, pos: Vector3, rot: Vector3, mat: Material, is_cyl: bool = false) -> void:
+			var mi := MeshInstance3D.new()
+			if is_cyl:
+				var cm := CylinderMesh.new()
+				cm.top_radius = sz.x
+				cm.bottom_radius = sz.y
+				cm.height = sz.z
+				mi.mesh = cm
+			else:
+				var bm := BoxMesh.new()
+				bm.size = sz
+				mi.mesh = bm
+			mi.material_override = mat
+			mi.position = pos
+			mi.rotation_degrees = rot
+			_fp_arms.add_child(mi)
+		# Left fretting forearm & fingers wrapping snugly around the guitar neck!
+		add_part.call(Vector3(0.036, 0.044, 0.28), Vector3(-0.56, -0.14, 0.22), Vector3(68.0, -22.0, 12.0), sleeve_m, true)
+		add_part.call(Vector3(0.062, 0.030, 0.068), Vector3(-0.52, -0.03, 0.10), Vector3(-22.0, 14.0, 10.0), skin_m, false)
+		# Right strumming forearm & hand resting directly over the strings/pickups!
+		add_part.call(Vector3(0.036, 0.044, 0.28), Vector3(-0.14, -0.14, 0.23), Vector3(70.0, 20.0, -14.0), sleeve_m, true)
+		add_part.call(Vector3(0.064, 0.028, 0.072), Vector3(-0.20, -0.02, 0.10), Vector3(-34.0, -10.0, -8.0), skin_m, false)
+	if _fp_arms != null:
+		_fp_arms.visible = show_arms
 
 
 func _ensure_props(spec: Dictionary) -> void:
@@ -460,6 +519,7 @@ func _refresh_guitar_props(spec: Dictionary, animate: bool = false) -> void:
 		match loc:
 			GameState.GuitarLocation.CHECKOUT, GameState.GuitarLocation.CARRY_CASE:
 				_guitar_prop.visible = false
+				_sync_fp_arms(false)
 			GameState.GuitarLocation.OPEN_CASE:
 				if phase >= 3:
 					_guitar_prop.visible = true
@@ -475,7 +535,9 @@ func _refresh_guitar_props(spec: Dictionary, animate: bool = false) -> void:
 					else:
 						_guitar_prop.reparent(held_anchor, false)
 						_guitar_prop.transform = _held_guitar_pose()
+				_sync_fp_arms(true)
 			GameState.GuitarLocation.HOME_STAND:
+				_sync_fp_arms(false)
 				_guitar_prop.visible = true
 				if animate:
 					_move_instrument(_guitar_prop, _home_stand_anchor, _stand_pose(), 0.50, 0.10, func() -> void:
@@ -485,6 +547,7 @@ func _refresh_guitar_props(spec: Dictionary, animate: bool = false) -> void:
 					_guitar_prop.reparent(_home_stand_anchor, false)
 					_guitar_prop.transform = _stand_pose()
 			GameState.GuitarLocation.STUDIO_BENCH:
+				_sync_fp_arms(false)
 				_guitar_prop.visible = true
 				if animate:
 					_move_instrument(_guitar_prop, _studio_stand_anchor, _stand_pose(), 0.48, 0.10, func() -> void:
@@ -2694,11 +2757,7 @@ func _build_epstein_family_plaza() -> void:
 	var cardinal := _mat(Color(0.60, 0.11, 0.13), 0.72, 0.0)
 	var usc_gold := _mat(Color(0.92, 0.72, 0.22), 0.40, 0.35)
 	var bronze := _mat(Color(0.42, 0.32, 0.20), 0.38, 0.72)
-	var water_m := StandardMaterial3D.new()
-	water_m.albedo_color = Color(0.18, 0.62, 0.84, 0.86)
-	water_m.roughness = 0.08
-	water_m.metallic = 0.25
-	water_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var water_m := _get_water_shader()
 
 	# Classic USC Viterbi Epstein Family Engineering Plaza (E-Quad): green grassy lawns, red-brick promenades & Pascal Fountain!
 	var lawn_m := _mat(Color(0.22, 0.44, 0.21), 0.94, 0.0)
@@ -2814,24 +2873,121 @@ func _build_epstein_family_plaza() -> void:
 	ep_sign.pixel_size = 0.0034
 
 
-var _realism_grain_tex: ImageTexture = null
+func _get_water_shader() -> ShaderMaterial:
+	if _water_shader_mat != null:
+		return _water_shader_mat
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, specular_schlick_ggx;
 
-func _get_realism_tex() -> ImageTexture:
-	if _realism_grain_tex != null:
-		return _realism_grain_tex
-	var sz := 96
+uniform vec3 deep_color : source_color = vec3(0.06, 0.30, 0.48);
+uniform vec3 shallow_color : source_color = vec3(0.20, 0.66, 0.82);
+uniform vec3 sky_color : source_color = vec3(0.76, 0.88, 0.98);
+varying vec3 w_pos;
+
+void vertex() {
+	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float r = length(VERTEX.xz);
+	VERTEX.y += sin(r * 16.0 - TIME * 4.2) * 0.012 + cos(VERTEX.x * 11.0 + TIME * 2.8) * 0.006;
+}
+
+void fragment() {
+	float t = TIME;
+	float r = length(w_pos.xz - vec2(2.8, 13.8));
+	float ripple1 = sin(r * 14.0 - t * 4.5);
+	float ripple2 = cos((w_pos.x * 9.0 + w_pos.z * 7.0) + t * 2.6);
+	float ripple3 = sin((w_pos.x * 13.0 - w_pos.z * 11.0) - t * 3.1);
+	vec3 n = normalize(vec3(
+		(ripple1 * 0.09 + ripple2 * 0.05),
+		1.0,
+		(ripple1 * 0.09 + ripple3 * 0.05)
+	));
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	float fresnel = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 3.0);
+	float foam = smoothstep(0.72, 0.98, ripple1 * 0.55 + ripple2 * 0.45);
+	vec3 base = mix(deep_color, shallow_color, 0.45 + 0.35 * sin(r * 3.0 - t * 1.4));
+	ALBEDO = mix(base, sky_color, fresnel * 0.65) + vec3(0.85, 0.95, 1.0) * foam * 0.22;
+	ROUGHNESS = 0.06;
+	METALLIC = 0.18;
+	SPECULAR = 0.9;
+	ALPHA = 0.86;
+}
+"""
+	_water_shader_mat = ShaderMaterial.new()
+	_water_shader_mat.shader = sh
+	return _water_shader_mat
+
+
+func _get_pbr_pair(kind: String) -> Dictionary:
+	if _pbr_cache.has(kind):
+		return _pbr_cache[kind] as Dictionary
+	var sz := 128
 	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var hmap := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 3102026
+	rng.seed = 3102026 + kind.hash()
 	for y in range(sz):
 		for x in range(sz):
-			var v := 0.88 + rng.randf() * 0.20
-			# Subtle mortar / architectural surface grain
-			if y % 24 == 0 or ((x + ((y / 24) % 2) * 24) % 48 == 0):
-				v *= 0.86
-			img.set_pixel(x, y, Color(v, v, v, 1.0))
-	_realism_grain_tex = ImageTexture.create_from_image(img)
-	return _realism_grain_tex
+			var u := float(x) / float(sz)
+			var v := float(y) / float(sz)
+			var val := 0.92
+			var h := 0.5
+			if kind == "wood":
+				# Rich hardwood oak planks with staggered end seams & wood grain
+				var plank_row := int(y / 16)
+				var plank_x := (x + (plank_row % 2) * 48) % 96
+				var seam := (y % 16 == 0) or (plank_x == 0)
+				var plank_tint := 0.90 + float((plank_row * 37 + int((x + (plank_row % 2) * 48) / 96) * 19) % 11) * 0.018
+				var grain := sin(v * 82.0 + sin(u * 14.0 + float(plank_row)) * 2.2) * 0.055 + (rng.randf() - 0.5) * 0.04
+				val = (0.64 if seam else clampf(plank_tint + grain, 0.72, 1.08))
+				h = (0.18 if seam else clampf(0.55 + grain * 2.0, 0.25, 0.85))
+			elif kind == "brick":
+				# Staggered running-bond USC red brick masonry + crisp mortar courses
+				var row := int(y / 16)
+				var bx := (x + (row % 2) * 16) % 32
+				var mortar := (y % 16 < 2) or (bx < 2)
+				var brick_var := 0.86 + float((row * 29 + int((x + (row % 2) * 16) / 32) * 13) % 13) * 0.020
+				var grit := (rng.randf() - 0.5) * 0.07
+				val = (0.66 + grit * 0.4) if mortar else clampf(brick_var + grit, 0.70, 1.08)
+				h = 0.15 if mortar else clampf(0.75 + grit * 1.4, 0.45, 0.95)
+			elif kind == "concrete":
+				# Brushed sidewalk concrete slabs + expansion joints + aggregate
+				var joint := (x % 64 < 2) or (y % 64 < 2)
+				var speck := (rng.randf() - 0.5) * 0.11 + sin(u * 18.0) * 0.02
+				val = 0.70 if joint else clampf(0.95 + speck, 0.76, 1.08)
+				h = 0.20 if joint else clampf(0.55 + speck * 1.8, 0.25, 0.85)
+			elif kind == "asphalt":
+				# Coarse roadway asphalt aggregate
+				var agg := (rng.randf() - 0.5) * 0.22
+				val = clampf(0.92 + agg, 0.65, 1.12)
+				h = clampf(0.50 + agg * 2.1, 0.10, 0.95)
+			else:
+				# "stucco": warm architectural plaster/stucco walls (subtle relief, never flat!)
+				var stipple := (rng.randf() - 0.5) * 0.10 + sin(u * 26.0 + v * 19.0) * 0.025
+				val = clampf(0.96 + stipple, 0.82, 1.08)
+				h = clampf(0.52 + stipple * 2.4, 0.20, 0.88)
+			img.set_pixel(x, y, Color(val, val, val, 1.0))
+			hmap.set_pixel(x, y, Color(h, h, h, 1.0))
+
+	# Convert heightmap into tangent-space normal map
+	var nmap := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var strength := 2.4 if kind in ["brick", "wood"] else 1.5
+	for y in range(sz):
+		for x in range(sz):
+			var hl := hmap.get_pixel((x - 1 + sz) % sz, y).r
+			var hr := hmap.get_pixel((x + 1) % sz, y).r
+			var hu := hmap.get_pixel(x, (y - 1 + sz) % sz).r
+			var hd := hmap.get_pixel(x, (y + 1) % sz).r
+			var nvec := Vector3((hl - hr) * strength, (hu - hd) * strength, 1.0).normalized()
+			nmap.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
+
+	var pair := {
+		"albedo": ImageTexture.create_from_image(img),
+		"normal": ImageTexture.create_from_image(nmap),
+	}
+	_pbr_cache[kind] = pair
+	return pair
 
 
 func _mat(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:
@@ -2843,11 +2999,30 @@ func _mat(color: Color, roughness: float, metallic: float) -> StandardMaterial3D
 	m.roughness = roughness
 	m.metallic = metallic
 	var is_foliage_or_lawn := (color.g > color.r * 1.18 and color.g > color.b * 1.18)
-	if GameState.realism_mode and roughness >= 0.45 and metallic < 0.4 and not is_foliage_or_lawn:
-		m.albedo_texture = _get_realism_tex()
+	if GameState.realism_mode and roughness >= 0.42 and metallic < 0.4 and not is_foliage_or_lawn:
+		var kind := "stucco"
+		var uv_sc := 0.55
+		# Classify surface accurately: true red brick vs warm oak wood vs asphalt vs concrete vs plaster/stucco!
+		if color.r > color.g * 1.65 and color.r < 0.72 and color.g < 0.42:
+			kind = "brick"
+			uv_sc = 0.65
+		elif color.r >= 0.30 and color.r <= 0.75 and color.g >= 0.20 and color.g <= 0.56 and color.b < color.g * 0.85:
+			kind = "wood"
+			uv_sc = 0.72
+		elif color.r < 0.30 and color.g < 0.32 and color.b < 0.36 and roughness >= 0.78:
+			kind = "asphalt"
+			uv_sc = 0.90
+		elif absf(color.r - color.g) < 0.07 and absf(color.g - color.b) < 0.08 and color.r >= 0.50 and color.r <= 0.82:
+			kind = "concrete"
+			uv_sc = 0.50
+		var pbr := _get_pbr_pair(kind)
+		m.albedo_texture = pbr["albedo"] as Texture2D
+		m.normal_enabled = true
+		m.normal_texture = pbr["normal"] as Texture2D
+		m.normal_scale = 0.65 if kind in ["brick", "wood"] else 0.40
 		m.uv1_triplanar = true
-		m.uv1_scale = Vector3(0.45, 0.45, 0.45)
-		m.roughness = clampf(roughness * 0.92, 0.15, 0.98)
+		m.uv1_scale = Vector3(uv_sc, uv_sc, uv_sc)
+		m.roughness = clampf(roughness * 0.90, 0.18, 0.98)
 	_mat_cache[key] = m
 	return m
 
