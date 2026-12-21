@@ -174,7 +174,9 @@ void fragment() {
 		float n2 = wave_noise(p * 1.9 + vec2(3.7, -2.1), -t * 1.05);
 		float swirl = clamp(n1 * 0.62 + n2 * 0.48, 0.0, 1.0);
 		float vein = smoothstep(0.66, 0.90, swirl);
-		float star = smoothstep(0.982, 0.999, hash21(floor(p * 14.0 + vec2(0.0, floor(t * 0.4)))));
+		float star_cell = hash21(floor(p * 18.0 + vec2(0.0, floor(t * 0.4))));
+		vec2 star_uv = fract(p * 18.0 + vec2(0.0, floor(t * 0.4))) - 0.5;
+		float star = smoothstep(0.96, 0.998, star_cell) * smoothstep(0.28, 0.04, length(star_uv));
 		float pulse = 0.78 + 0.22 * sin(t * 2.4 + n1 * 4.0);
 		col = mix(color_b, color_a, smoothstep(0.18, 0.82, swirl));
 		col = mix(col, color_accent, vein * 0.85);
@@ -185,7 +187,9 @@ void fragment() {
 		float n2 = wave_noise(p * 2.2 - vec2(1.4, 2.8), -t * 0.75);
 		vec3 neb = mix(vec3(0.06, 0.25, 0.95), vec3(0.86, 0.16, 0.82), smoothstep(0.25, 0.75, n1));
 		neb = mix(neb, vec3(0.12, 0.92, 0.96), smoothstep(0.62, 0.92, n2) * 0.75);
-		float star = smoothstep(0.978, 0.998, hash21(floor(p * 16.0)));
+		float star_cell = hash21(floor(p * 20.0));
+		vec2 star_uv = fract(p * 20.0) - 0.5;
+		float star = smoothstep(0.955, 0.998, star_cell) * smoothstep(0.28, 0.04, length(star_uv));
 		col = mix(color_b, neb, smoothstep(0.22, 0.85, n1 * 0.7 + n2 * 0.35));
 		glow = col * 0.9 + vec3(1.0, 0.96, 0.85) * star * (1.5 + 0.9 * sin(t * 4.0 + p.x * 5.0));
 	} else if (mode == 2) {
@@ -207,11 +211,14 @@ void fragment() {
 		glow = col * (0.45 + crack * 1.45) * pulse;
 	} else {
 		// Solar Diamond Gold: gleaming molten gold diamond facets with moving sheen
-		vec2 cell = floor(p * 5.5);
+		vec2 dp = p * 7.0;
+		vec2 cell = floor(dp);
+		vec2 fuv = fract(dp) - 0.5;
 		float rnd = hash21(cell);
+		float facet_edge = smoothstep(0.48, 0.34, max(abs(fuv.x), abs(fuv.y)));
 		float glint = smoothstep(0.42, 0.98, sin(t * 2.8 + rnd * 12.0 + p.x * 1.8) * 0.5 + 0.5);
-		col = mix(color_b, color_a, 0.45 + 0.55 * rnd);
-		col = mix(col, vec3(1.0, 0.96, 0.75), glint * 0.65);
+		col = mix(color_b, color_a, (0.45 + 0.55 * rnd) * (0.82 + 0.18 * facet_edge));
+		col = mix(col, vec3(1.0, 0.96, 0.75), glint * 0.65 * facet_edge);
 		glow = col * (0.35 + glint * 0.85);
 	}
 
@@ -266,7 +273,7 @@ static func _get_finish_texture(fin: Dictionary) -> Texture2D:
 	if _finish_textures.has(fid):
 		return _finish_textures[fid] as Texture2D
 
-	var sz := 128
+	var sz := 256
 	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 	var c_mid: Color = fin["color"]
 	var c_edge: Color = fin.get("edge", c_mid.darkened(0.65))
@@ -304,6 +311,7 @@ static func _get_finish_texture(fin: Dictionary) -> Texture2D:
 			var fig_col := c_mid.darkened(0.28 * (1.0 - grain)).lightened(0.18 * grain)
 			var final_col := fig_col.lerp(c_edge, burst * 0.85)
 			img.set_pixel(x, y, final_col)
+	img.generate_mipmaps()
 	var tex := ImageTexture.create_from_image(img)
 	_finish_textures[fid] = tex
 	return tex
@@ -412,8 +420,10 @@ static func _recurse_apply(
 						var ftex := _get_finish_texture(fin)
 						if ftex != null:
 							finish.albedo_texture = ftex
+							finish.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 							finish.uv1_triplanar = true
-							finish.uv1_scale = Vector3(2.2, 2.2, 2.2)
+							finish.uv1_scale = Vector3(2.6, 2.1, 2.6)
+							finish.uv1_offset = Vector3(0.5, 0.04, 0.5)
 							finish.clearcoat_enabled = true
 							finish.clearcoat = 0.65
 							finish.clearcoat_roughness = 0.14

@@ -43,12 +43,18 @@ func _exit_tree() -> void:
 	if _sfx_player != null:
 		_sfx_player.stop()
 		_sfx_player.stream = null
+		_sfx_player.free()
+		_sfx_player = null
 	if _ambient_player != null:
 		_ambient_player.stop()
 		_ambient_player.stream = null
+		_ambient_player.free()
+		_ambient_player = null
 	if _tuning_player != null:
 		_tuning_player.stop()
 		_tuning_player.stream = null
+		_tuning_player.free()
+		_tuning_player = null
 	_sfx_gen = null
 	_ambient_gen = null
 
