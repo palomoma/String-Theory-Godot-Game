@@ -35,6 +35,7 @@ const OPTION_NOTES: Dictionary = {
 		"hardtail": "Fixed string-through bridge. Isolated tuning and direct energy transfer into the body.",
 		"trem": "Floating 2-point tremolo. Adjusting one string tilts the bridge and shifts the others.",
 		"floyd": "Floating Floyd Rose with fine tuners. Cross-coupled tension; pair with a locking nut.",
+		"evertune": "Evertune constant-tension spring saddle! Zone 2 mechanically cancels small thermal & bending pitch drift.",
 	},
 	"nut": {
 		"open_nut": "Standard slotted nut. Tune directly at headstock pegs; slight friction under tension swings.",

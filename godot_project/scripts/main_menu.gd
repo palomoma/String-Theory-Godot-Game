@@ -168,6 +168,11 @@ func _ready() -> void:
 	var row_btns := HBoxContainer.new()
 	row_btns.add_theme_constant_override("separation", 10)
 	left_col.add_child(row_btns)
+	var sandbox_btn := _menu_btn("Sandbox Mode (All Unlocked)", _on_sandbox, 40)
+	sandbox_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sandbox_btn.add_theme_font_size_override("font_size", 13)
+	sandbox_btn.add_theme_color_override("font_color", AcademyTheme.EMERALD)
+	left_col.add_child(sandbox_btn)
 	var lab_btn := _menu_btn("Virtual Lab (Python)", _on_virtual_lab, 40)
 	lab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lab_btn.add_theme_font_size_override("font_size", 14)
@@ -368,17 +373,8 @@ func _on_health_reply(result: int, code: int, _headers: PackedStringArray, _body
 		_engine_pill.add_theme_color_override("font_color", Color("#f2b866"))
 
 
-func _panel_style(bg: Color, border: Color, bw: int, rad: int, px: int, py: int) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.border_color = border
-	s.set_border_width_all(bw)
-	s.set_corner_radius_all(rad)
-	s.content_margin_left = px
-	s.content_margin_right = px
-	s.content_margin_top = py
-	s.content_margin_bottom = py
-	return s
+func _panel_style(bg: Color, border: Color, _bw: int, rad: int, px: int, py: int) -> StyleBoxFlat:
+	return AcademyTheme.glass_panel(bg, border, 1, rad, px, py, 0.55, 18)
 
 
 func _menu_btn(text: String, cb: Callable, min_h: int = 44) -> Button:
@@ -446,6 +442,15 @@ func _build_settings_panel() -> void:
 	_bob_check.button_pressed = GameState.head_bob_enabled
 	sv.add_child(_bob_check)
 
+	var real_chk := CheckButton.new()
+	real_chk.text = "Realism Mode (PBR Micro-Textures)"
+	real_chk.button_pressed = GameState.realism_mode
+	real_chk.toggled.connect(func(on: bool) -> void:
+		GameState.realism_mode = on
+		GameState.save_game()
+	)
+	sv.add_child(real_chk)
+
 	_hints_check = CheckButton.new()
 	_hints_check.text = "Navigation Guidance & Educational Hints"
 	_hints_check.button_pressed = GameState.show_hints
@@ -491,6 +496,11 @@ func _on_new_game() -> void:
 		_confirm_dialog.popup_centered()
 	else:
 		get_tree().change_scene_to_file("res://scenes/character_creator.tscn")
+
+
+func _on_sandbox() -> void:
+	GameState.enable_sandbox_mode()
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
 func _on_continue() -> void:

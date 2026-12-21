@@ -894,22 +894,30 @@ func open_guitar_inspection(spec: Dictionary) -> void:
 			_inspect_model = inst
 
 	_inspect_title.text = "%s — $%d" % [str(spec.get("name", "Guitar")), int(spec.get("price", 0))]
+	var bridge_id := str(spec.get("gear", {}).get("bridge", "tom"))
+	var bridge_note := ""
+	if bridge_id == "evertune":
+		bridge_note = "\n[Evertune System] Constant-tension mechanical spring saddle cancels small thermal & bending drift (Zone 2 lock)."
+	elif bridge_id == "floyd":
+		bridge_note = "\n[Floyd Rose] Double-locking floating bridge. Balance tension carefully — changing one string shifts the others!"
+	elif bridge_id == "trem":
+		bridge_note = "\n[Floating Tremolo] Spring-balanced bridge couples string tensions together."
 	_inspect_specs.text = (
 		"Scale Length: %s\n" % str(spec.get("scale", "24.75\""))
 		+ "Neck Material: %s\n" % str(spec.get("neck", "Mahogany"))
-		+ "Bridge: %s\n" % str(spec.get("bridge", "Fixed"))
+		+ "Bridge: %s%s\n" % [str(spec.get("bridge", "Fixed")), bridge_note]
 		+ "Factory Strings: %s\n\n" % str(spec.get("strings", "Nickel-Plated Steel (11.5 ppm/K)"))
 		+ "%s" % str(spec.get("notes", ""))
 	)
-	var can_buy := GameState.mission1_stage >= 2 and GameState.purchased_guitar_id.is_empty() and GameState.credits >= int(spec.get("price", 0))
-	_inspect_buy_btn.visible = GameState.mission1_stage >= 2 and GameState.purchased_guitar_id.is_empty()
+	var can_buy := (GameState.sandbox_mode or (GameState.mission1_stage >= 2 and GameState.purchased_guitar_id.is_empty())) and GameState.credits >= int(spec.get("price", 0))
+	_inspect_buy_btn.visible = GameState.sandbox_mode or (GameState.mission1_stage >= 2 and GameState.purchased_guitar_id.is_empty())
 	_inspect_buy_btn.disabled = not can_buy
-	AcademyTheme.guide(_inspect_buy_btn, can_buy and GameState.inspected_guitars.size() >= 3)
-	_inspect_custom_btn.visible = (str(spec.get("style", "")) != "acoustic") and GameState.mission1_stage >= 2
+	AcademyTheme.guide(_inspect_buy_btn, can_buy)
+	_inspect_custom_btn.visible = (str(spec.get("style", "")) != "acoustic") and (GameState.sandbox_mode or GameState.mission1_stage >= 2)
 	_inspect_custom_btn.text = "Customize & Buy..." if GameState.purchased_guitar_id.is_empty() else "Customize Owned..."
-	if GameState.mission1_stage < 2:
+	if not GameState.sandbox_mode and GameState.mission1_stage < 2:
 		_inspect_buy_btn.text = "Speak to Andrew First"
-	elif not GameState.purchased_guitar_id.is_empty():
+	elif not GameState.sandbox_mode and not GameState.purchased_guitar_id.is_empty():
 		_inspect_buy_btn.text = "Already Purchased"
 	else:
 		_inspect_buy_btn.text = "Buy for $%d" % int(spec.get("price", 0))

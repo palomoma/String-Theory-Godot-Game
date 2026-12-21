@@ -548,7 +548,11 @@ func _build_pause_menu() -> void:
 	_pause_panel.offset_right = 185
 	_pause_panel.offset_top = -175
 	_pause_panel.offset_bottom = 175
-	var style := AcademyTheme.panel(Color(0.055, 0.082, 0.132, 0.96), AcademyTheme.GOLD, 2, 12, 24, 20)
+	var style := AcademyTheme.glass_panel(Color(0.036, 0.054, 0.098, 0.94), AcademyTheme.GOLD, 1, 16, 26, 22, 0.62, 26)
+	style.border_width_top = 2
+	style.border_width_bottom = 1
+	style.border_width_left = 1
+	style.border_width_right = 1
 	_pause_panel.add_theme_stylebox_override("panel", style)
 	_pause_panel.visible = false
 	_hud.add_child(_pause_panel)
@@ -571,6 +575,12 @@ func _build_pause_menu() -> void:
 	_add_pause_btn(pv, "Settings", func() -> void:
 		_pause_panel.visible = false
 		_pause_settings_panel.visible = true
+	)
+	_add_pause_btn(pv, "Sandbox Mode (All Unlocked)", func() -> void:
+		GameState.enable_sandbox_mode()
+		_pause_panel.visible = false
+		_player.set_ui_locked(false)
+		_hud.show_notification("SANDBOX MODE: Unlimited $999,999 & all labs unlocked!")
 	)
 	_add_pause_btn(pv, "Return to Apartment (Unstuck)", func() -> void:
 		_pause_panel.visible = false
@@ -647,6 +657,16 @@ func _build_pause_menu() -> void:
 	bob.text = "Head Bob"
 	bob.button_pressed = GameState.head_bob_enabled
 	sv.add_child(bob)
+
+	var real_chk := CheckButton.new()
+	real_chk.text = "Realism Mode (PBR Micro-Textures)"
+	real_chk.button_pressed = GameState.realism_mode
+	real_chk.toggled.connect(func(on: bool) -> void:
+		GameState.realism_mode = on
+		GameState.save_game()
+		_hud.show_notification("Realism Mode %s — reload scene to apply textures." % ("ON" if on else "OFF"))
+	)
+	sv.add_child(real_chk)
 
 	var hints := CheckButton.new()
 	hints.text = "Navigation Guidance & Hints [G]"
@@ -1406,10 +1426,10 @@ func _build_guitar_store() -> void:
 			_hud.show_notification("1st Floor — Main Showroom & Checkout!")
 	)
 
-	# Walkable wide staircase rising smoothly from z=+6.05 (y=0.12) up to z=+1.50 (y=3.62) at x=2.55
-	var stair_x := 2.55
-	var stair_w := 2.15
-	var z_start := 6.05
+	# Sleek floating staircase tucked flush along the EAST wall (x=+8.65) — clear of elevator & wide open lobby!
+	var stair_x := 8.65
+	var stair_w := 1.65
+	var z_start := 6.30
 	var z_end := mez_front_z
 	var rise := mez_y - 0.12
 	var run := z_start - z_end
@@ -1428,25 +1448,25 @@ func _build_guitar_store() -> void:
 	var steps_n := 16
 	for si in range(steps_n):
 		var u := (float(si) + 0.5) / float(steps_n)
-		_deco_box(Vector3(stair_w, 0.12, run / float(steps_n) + 0.04), origin + Vector3(stair_x, 0.12 + u * rise, lerpf(z_start, z_end, u)), slat_wood)
-	for sx in [-stair_w * 0.5, stair_w * 0.5]:
-		var rail_bar := MeshInstance3D.new()
-		var rbm := BoxMesh.new()
-		rbm.size = Vector3(0.07, 0.07, slope_len)
-		rail_bar.mesh = rbm
-		rail_bar.material_override = shop_gold
-		rail_bar.position = origin + Vector3(stair_x + sx, 0.12 + rise * 0.5 + 0.92, (z_start + z_end) * 0.5)
-		rail_bar.rotation.x = slope_ang
-		add_child(rail_bar)
-		var str_bar := MeshInstance3D.new()
-		var sbm := BoxMesh.new()
-		sbm.size = Vector3(0.10, 0.24, slope_len + 0.10)
-		str_bar.mesh = sbm
-		str_bar.material_override = shop_trim
-		str_bar.position = origin + Vector3(stair_x + sx * 0.86, 0.12 + rise * 0.5 - 0.12, (z_start + z_end) * 0.5)
-		str_bar.rotation.x = slope_ang
-		add_child(str_bar)
-	_add_sign(origin + Vector3(stair_x, 2.55, 5.85), "↑ 2ND FLOOR GUITARS & AMPS", Color(0.98, 0.84, 0.42)).pixel_size = 0.0030
+		_deco_box(Vector3(stair_w, 0.08, run / float(steps_n) + 0.04), origin + Vector3(stair_x, 0.12 + u * rise, lerpf(z_start, z_end, u)), slat_wood)
+	# Single sleek inner glass/gold handrail (outer side hugs east wall cleanly)
+	var rail_bar := MeshInstance3D.new()
+	var rbm := BoxMesh.new()
+	rbm.size = Vector3(0.055, 0.055, slope_len)
+	rail_bar.mesh = rbm
+	rail_bar.material_override = shop_gold
+	rail_bar.position = origin + Vector3(stair_x - stair_w * 0.5, 0.12 + rise * 0.5 + 0.92, (z_start + z_end) * 0.5)
+	rail_bar.rotation.x = slope_ang
+	add_child(rail_bar)
+	var str_bar := MeshInstance3D.new()
+	var sbm := BoxMesh.new()
+	sbm.size = Vector3(0.08, 0.18, slope_len + 0.10)
+	str_bar.mesh = sbm
+	str_bar.material_override = shop_trim
+	str_bar.position = origin + Vector3(stair_x, 0.12 + rise * 0.5 - 0.12, (z_start + z_end) * 0.5)
+	str_bar.rotation.x = slope_ang
+	add_child(str_bar)
+	_add_sign(origin + Vector3(stair_x - 0.1, 2.45, 6.25), "↑ 2ND FLOOR GUITARS & AMPS", Color(0.98, 0.84, 0.42)).pixel_size = 0.0024
 
 	# Upstairs lighting & Amp Gallery Signage
 	for lx in [-6.0, 0.0, 6.0]:
@@ -1545,27 +1565,27 @@ func _build_guitar_store() -> void:
 				_open_guitar_inspect(uspec)
 		)
 
-	# Upstairs Mastery Camo Vault along the glass atrium overlook (visible from Floor 1 & Floor 2!)
-	var vault_lbl := _add_sign(origin + Vector3(-3.4, mez_y + 2.35, 0.85), "MASTERY CAMO VAULT  ·  DARK MATTER EDITION", Color(0.84, 0.42, 1.0))
-	vault_lbl.pixel_size = 0.0028
-	var vault_x := [-6.8, -5.1, -3.4, -1.7, 0.0]
+	# Accessible Mastery Camo Vault — Floor 1 FRONT SPOTLIGHT ISLAND (easy to reach, wide open space!)
+	var vault_lbl := _add_sign(origin + Vector3(3.2, 2.35, 2.65), "MASTERY CAMO VAULT  ·  DARK MATTER & EVERTUNE", Color(0.84, 0.42, 1.0))
+	vault_lbl.pixel_size = 0.0024
+	var vault_x := [0.2, 1.7, 3.2, 4.7, 6.2]
 	for vi in range(mini(5, maxi(0, _shop_catalog.size() - 46))):
 		var vspec: Dictionary = _shop_catalog[46 + vi]
 		var vx: float = vault_x[vi]
-		var vz := 0.55
-		_deco_box(Vector3(1.1, 0.14, 0.9), origin + Vector3(vx, mez_y + 0.07, vz), _mat(Color(0.08, 0.06, 0.14), 0.25, 0.65))
-		var vstand := _spawn_glb("res://assets/models/guitar_stand.glb", origin + Vector3(vx, mez_y + 0.14, vz), Vector3(0.0, 180.0, 0.0))
+		var vz := 3.25
+		_deco_box(Vector3(1.05, 0.16, 0.85), origin + Vector3(vx, 0.20, vz), _mat(Color(0.08, 0.06, 0.14), 0.25, 0.72))
+		var vstand := _spawn_glb("res://assets/models/guitar_stand.glb", origin + Vector3(vx, 0.28, vz), Vector3.ZERO)
 		if vstand != null:
 			add_child(vstand)
 			var vg := _spawn_glb(str(vspec["glb"]), Vector3(0.0, 0.076, 0.090), Vector3(-12.0, 0.0, 0.0))
 			if vg != null:
 				GuitarCatalog.apply_visual_spec(vg, vspec)
 				vstand.add_child(vg)
-		_add_guitar_tag(origin + Vector3(vx, mez_y + 0.42, vz - 0.42), Vector3(-24.0, 180.0, 0.0), vspec)
+		_add_guitar_tag(origin + Vector3(vx, 0.56, vz + 0.44), Vector3(-24.0, 0.0, 0.0), vspec)
 		_make_interact_box(
 			"InspectVault_" + str(vspec["id"]),
-			Vector3(1.0, 1.5, 0.95),
-			origin + Vector3(vx, mez_y + 0.85, vz - 0.25),
+			Vector3(1.25, 1.75, 1.25),
+			origin + Vector3(vx, 0.96, vz + 0.35),
 			"[E] Inspect %s ($%d)" % [str(vspec["name"]), int(vspec["price"])],
 			func(_actor: Node) -> void:
 				_open_guitar_inspect(vspec)
@@ -2675,11 +2695,20 @@ func _build_epstein_family_plaza() -> void:
 	water_m.metallic = 0.25
 	water_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
-	# Classic red-brick paved quad connecting Olin Hall, Vivian Hall & Ronald Tutor walkways
+	# Classic USC Viterbi Epstein Family Engineering Plaza (E-Quad): green grassy lawns, red-brick promenades & Pascal Fountain!
+	var lawn_m := _mat(Color(0.22, 0.44, 0.21), 0.94, 0.0)
+	for lx in [-6.8, 6.8]:
+		_deco_box(Vector3(6.2, 0.055, 5.2), center + Vector3(lx, 0.085, 0.0), lawn_m)
+		_deco_box(Vector3(6.4, 0.06, 0.24), center + Vector3(lx, 0.095, -2.65), stone)
+		_deco_box(Vector3(6.4, 0.06, 0.24), center + Vector3(lx, 0.095, 2.65), stone)
 	_deco_box(Vector3(16.0, 0.06, 6.2), center + Vector3(0, 0.09, 0), red_brick)
 	_deco_box(Vector3(16.5, 0.05, 0.36), center + Vector3(0, 0.10, -3.15), stone)
 	_deco_box(Vector3(16.5, 0.05, 0.36), center + Vector3(0, 0.10, 3.15), stone)
 	_deco_box(Vector3(5.6, 0.065, 5.6), center + Vector3(0, 0.095, 0), light_brick)
+	# Solar-powered student charging kiosks on the E-Quad
+	for kx in [-3.4, 3.4]:
+		_deco_box(Vector3(0.32, 1.35, 0.22), center + Vector3(kx, 0.72, 2.35), bronze)
+		_deco_box(Vector3(0.46, 0.06, 0.36), center + Vector3(kx, 1.44, 2.35), _mat(Color(0.08, 0.18, 0.34), 0.2, 0.6))
 
 	# "The Graduates" / Pascal Fountain centerpiece (with safe cylinder base collision)
 	var basin := MeshInstance3D.new()
@@ -2780,14 +2809,40 @@ func _build_epstein_family_plaza() -> void:
 	ep_sign.pixel_size = 0.0034
 
 
+var _realism_grain_tex: ImageTexture = null
+
+func _get_realism_tex() -> ImageTexture:
+	if _realism_grain_tex != null:
+		return _realism_grain_tex
+	var sz := 96
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3102026
+	for y in range(sz):
+		for x in range(sz):
+			var v := 0.88 + rng.randf() * 0.20
+			# Subtle mortar / architectural surface grain
+			if y % 24 == 0 or ((x + ((y / 24) % 2) * 24) % 48 == 0):
+				v *= 0.86
+			img.set_pixel(x, y, Color(v, v, v, 1.0))
+	_realism_grain_tex = ImageTexture.create_from_image(img)
+	return _realism_grain_tex
+
+
 func _mat(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:
-	var key := "%.3f|%.3f|%.3f|%.2f|%.2f" % [color.r, color.g, color.b, roughness, metallic]
+	var key := "%.3f|%.3f|%.3f|%.2f|%.2f|%d" % [color.r, color.g, color.b, roughness, metallic, int(GameState.realism_mode)]
 	if _mat_cache.has(key):
 		return _mat_cache[key] as StandardMaterial3D
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.roughness = roughness
 	m.metallic = metallic
+	var is_foliage_or_lawn := (color.g > color.r * 1.18 and color.g > color.b * 1.18)
+	if GameState.realism_mode and roughness >= 0.45 and metallic < 0.4 and not is_foliage_or_lawn:
+		m.albedo_texture = _get_realism_tex()
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3(0.45, 0.45, 0.45)
+		m.roughness = clampf(roughness * 0.92, 0.15, 0.98)
 	_mat_cache[key] = m
 	return m
 

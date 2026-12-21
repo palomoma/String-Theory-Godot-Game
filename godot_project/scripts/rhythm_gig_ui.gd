@@ -288,9 +288,39 @@ func _rebuild_performer() -> void:
 				spec = g
 				break
 	_guitar_pivot = Node3D.new()
-	_guitar_pivot.position = Vector3(-0.08, 1.04, 0.28)
-	_guitar_pivot.rotation_degrees = Vector3(-6.0, 14.0, -56.0)
+	# Natural playing position snug across the torso, neck angled comfortably upward toward fretting hand
+	_guitar_pivot.position = Vector3(-0.04, 1.01, 0.21)
+	_guitar_pivot.rotation_degrees = Vector3(-10.0, 10.0, -64.0)
 	_performer.add_child(_guitar_pivot)
+
+	# Visible 3D padded leather guitar strap arching naturally over the left shoulder
+	var strap_mat := StandardMaterial3D.new()
+	strap_mat.albedo_color = Color(0.11, 0.08, 0.07)
+	strap_mat.roughness = 0.78
+	var strap_front := MeshInstance3D.new()
+	var sfm := BoxMesh.new()
+	sfm.size = Vector3(0.055, 0.62, 0.018)
+	strap_front.mesh = sfm
+	strap_front.material_override = strap_mat
+	strap_front.position = Vector3(-0.08, 1.24, 0.14)
+	strap_front.rotation_degrees = Vector3(-18.0, 8.0, -18.0)
+	_performer.add_child(strap_front)
+	var strap_top := MeshInstance3D.new()
+	var stm := BoxMesh.new()
+	stm.size = Vector3(0.062, 0.022, 0.26)
+	strap_top.mesh = stm
+	strap_top.material_override = strap_mat
+	strap_top.position = Vector3(-0.14, 1.49, 0.0)
+	strap_top.rotation_degrees = Vector3(8.0, 12.0, 0.0)
+	_performer.add_child(strap_top)
+	var strap_back := MeshInstance3D.new()
+	var sbm := BoxMesh.new()
+	sbm.size = Vector3(0.055, 0.64, 0.018)
+	strap_back.mesh = sbm
+	strap_back.material_override = strap_mat
+	strap_back.position = Vector3(-0.05, 1.20, -0.14)
+	strap_back.rotation_degrees = Vector3(14.0, 10.0, 22.0)
+	_performer.add_child(strap_back)
 
 	var gpath := str(spec.get("glb", "res://assets/models/guitar_superstrat.glb"))
 	var gp := load(gpath) as PackedScene

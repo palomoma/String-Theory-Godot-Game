@@ -27,6 +27,8 @@ var graphics_quality: int = 1 # 0=Low, 1=Medium, 2=High
 var show_minimap: bool = true
 var show_hints: bool = true
 var hud_minimized: bool = false
+var realism_mode: bool = false
+var sandbox_mode: bool = false
 
 # Character Profile
 var player_name: String = "Alex"
@@ -61,6 +63,7 @@ func _ready() -> void:
 
 func reset_new_game() -> void:
 	credits = 500
+	sandbox_mode = false
 	has_active_save = true
 	intro_seen = false
 	mission1_stage = 0
@@ -77,7 +80,32 @@ func reset_new_game() -> void:
 	state_changed.emit()
 
 
+func enable_sandbox_mode() -> void:
+	sandbox_mode = true
+	has_active_save = true
+	intro_seen = true
+	credits = 999999
+	mission1_stage = 4
+	mission2_stage = 3
+	guitar_location = GuitarLocation.HOME_STAND
+	ownership_phase = 5
+	for i in range(3, 10):
+		if not thermal_results.has(str(i)):
+			thermal_results[str(i)] = {"sandbox": true, "score": 100}
+	if purchased_guitar.is_empty():
+		for g in GuitarCatalog.build_shop_catalog():
+			if str(g.get("id", "")) == "dm_rg1070":
+				purchased_guitar = g.duplicate(true)
+				purchased_guitar_id = "dm_rg1070"
+				break
+	notification_pushed.emit("SANDBOX MODE ACTIVE — Unlimited Budget & All Missions Unlocked!")
+	save_game()
+	state_changed.emit()
+
+
 func get_objective_text() -> String:
+	if sandbox_mode:
+		return "SANDBOX MODE · Unlimited Budget ($%d) · All Labs & Guitars Unlocked" % credits
 	if mission1_stage < 4:
 		match mission1_stage:
 			0:
@@ -85,10 +113,7 @@ func get_objective_text() -> String:
 			1:
 				return "M1: Enter Thermal Fret & Luthiery and speak with Andrew."
 			2:
-				var count := mini(inspected_guitars.size(), 3)
-				if count < 3:
-					return "M1: Inspect at least 3 guitars (%d/3) and buy one ($%d)." % [count, credits]
-				return "M1: Purchase a guitar from the display wall ($%d)." % credits
+				return "M1: Pick any guitar to buy or customize ($%d)." % credits
 			3:
 				var gname := str(purchased_guitar.get("name", "guitar"))
 				match guitar_location:
@@ -197,15 +222,22 @@ func record_guitar_inspected(guitar_id: String) -> void:
 
 func purchase_guitar(spec: Dictionary) -> bool:
 	var price := int(spec.get("price", 0))
-	if price > credits or not purchased_guitar_id.is_empty():
+	if not sandbox_mode and (price > credits or not purchased_guitar_id.is_empty()):
 		return false
-	credits -= price
+	if not sandbox_mode:
+		credits -= price
 	purchased_guitar_id = str(spec.get("id", ""))
 	purchased_guitar = spec.duplicate(true)
-	mission1_stage = 3
-	guitar_location = GuitarLocation.CHECKOUT
-	ownership_phase = 1
-	notification_pushed.emit("Purchased %s! Pick up your case at Andrew's checkout counter [E]." % str(spec.get("name", "Guitar")))
+	if sandbox_mode:
+		mission1_stage = 4
+		guitar_location = GuitarLocation.HOME_STAND
+		ownership_phase = 5
+		notification_pushed.emit("Equipped %s (Sandbox Mode)!" % str(spec.get("name", "Guitar")))
+	else:
+		mission1_stage = 3
+		guitar_location = GuitarLocation.CHECKOUT
+		ownership_phase = 1
+		notification_pushed.emit("Purchased %s! Pick up your case at Andrew's checkout counter [E]." % str(spec.get("name", "Guitar")))
 	save_game()
 	state_changed.emit()
 	return true
@@ -284,6 +316,7 @@ func save_game() -> void:
 			"graphics_quality": graphics_quality,
 			"show_minimap": show_minimap,
 			"show_hints": show_hints,
+			"realism_mode": realism_mode,
 		},
 		"character": {
 			"name": player_name,
@@ -308,6 +341,7 @@ func save_game() -> void:
 			"selected_amp_id": selected_amp_id,
 			"gigs_played": gigs_played,
 			"high_score_gig": high_score_gig,
+			"sandbox_mode": sandbox_mode,
 		},
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -336,6 +370,7 @@ func load_game() -> void:
 		graphics_quality = int(s.get("graphics_quality", graphics_quality))
 		show_minimap = bool(s.get("show_minimap", show_minimap))
 		show_hints = bool(s.get("show_hints", show_hints))
+		realism_mode = bool(s.get("realism_mode", realism_mode))
 	if d.has("character") and typeof(d["character"]) == TYPE_DICTIONARY:
 		var c: Dictionary = d["character"]
 		player_name = str(c.get("name", player_name))
@@ -363,6 +398,7 @@ func load_game() -> void:
 		selected_amp_id = str(p.get("selected_amp_id", "clean_combo"))
 		gigs_played = int(p.get("gigs_played", 0))
 		high_score_gig = int(p.get("high_score_gig", 0))
+		sandbox_mode = bool(p.get("sandbox_mode", false))
 		if typeof(p.get("purchased_guitar")) == TYPE_DICTIONARY:
 			purchased_guitar = p["purchased_guitar"]
 		if p.has("guitar_location"):
