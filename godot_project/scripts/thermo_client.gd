@@ -5,7 +5,8 @@ signal state_updated(data: Dictionary)
 signal mission2_updated(data: Dictionary)
 signal connection_changed(connected: bool, message: String)
 
-@export var server_url: String = "http://127.0.0.1:8765"
+const DESKTOP_SERVER_URL := "http://127.0.0.1:8765"
+@export var server_url: String = DESKTOP_SERVER_URL
 
 var connected: bool = false
 var _http: HTTPRequest
@@ -15,7 +16,15 @@ var _queued_retune_idx: int = -1
 var _queued_retune_delta: float = 0.0
 
 
+static func default_server_url() -> String:
+	if OS.has_feature("web"):
+		return str(JavaScriptBridge.eval("window.location.origin")) + "/api"
+	return DESKTOP_SERVER_URL
+
+
 func _ready() -> void:
+	if OS.has_feature("web"):
+		server_url = default_server_url()
 	_http = HTTPRequest.new()
 	_http.timeout = 2.5
 	add_child(_http)
@@ -101,7 +110,8 @@ func _set_connected(ok: bool, msg: String) -> void:
 func _on_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	_busy = false
 	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
-		_set_connected(false, "Python engine offline. Launch via Play_String_Theory.bat.")
+		var recovery := "Reload the game to reconnect." if OS.has_feature("web") else "Launch via Play_String_Theory.bat."
+		_set_connected(false, "Python engine offline. " + recovery)
 		return
 	var text := body.get_string_from_utf8()
 	var parsed: Variant = JSON.parse_string(text)

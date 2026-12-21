@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!godot_project/
+!godot_project/**
+!python_lab/
+!python_lab/thermo_engine/
+!python_lab/thermo_engine/**
+godot_project/.godot
+**/__pycache__

@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: string-theory-thermal-frontiers
+    runtime: docker
+    plan: free
+    healthCheckPath: /ready

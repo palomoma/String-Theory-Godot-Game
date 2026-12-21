@@ -186,24 +186,26 @@ func _ready() -> void:
 	sandbox_btn.add_theme_font_size_override("font_size", 13)
 	sandbox_btn.add_theme_color_override("font_color", AcademyTheme.EMERALD)
 	left_col.add_child(sandbox_btn)
-	var lab_btn := _menu_btn("Virtual Lab (Python)", _on_virtual_lab, 40)
-	lab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lab_btn.add_theme_font_size_override("font_size", 14)
-	row_btns.add_child(lab_btn)
+	if not OS.has_feature("web"):
+		var lab_btn := _menu_btn("Virtual Lab (Python)", _on_virtual_lab, 40)
+		lab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lab_btn.add_theme_font_size_override("font_size", 14)
+		row_btns.add_child(lab_btn)
 	var set_btn := _menu_btn("Settings", _on_open_settings, 40)
 	set_btn.custom_minimum_size = Vector2(124, 40)
 	set_btn.add_theme_font_size_override("font_size", 14)
 	row_btns.add_child(set_btn)
 
-	var classic_btn := _menu_btn("Classic Lab (HTML / WebGL)", _on_classic_lab, 38)
-	classic_btn.add_theme_font_size_override("font_size", 13)
-	classic_btn.add_theme_color_override("font_color", AcademyTheme.LAVENDER)
-	left_col.add_child(classic_btn)
+	if not OS.has_feature("web"):
+		var classic_btn := _menu_btn("Classic Lab (HTML / WebGL)", _on_classic_lab, 38)
+		classic_btn.add_theme_font_size_override("font_size", 13)
+		classic_btn.add_theme_color_override("font_color", AcademyTheme.LAVENDER)
+		left_col.add_child(classic_btn)
 
-	var quit_btn := _menu_btn("Quit Game", _on_quit, 36)
-	quit_btn.add_theme_font_size_override("font_size", 13)
-	quit_btn.modulate = Color(0.86, 0.90, 0.96, 0.85)
-	left_col.add_child(quit_btn)
+		var quit_btn := _menu_btn("Quit Game", _on_quit, 36)
+		quit_btn.add_theme_font_size_override("font_size", 13)
+		quit_btn.modulate = Color(0.86, 0.90, 0.96, 0.85)
+		left_col.add_child(quit_btn)
 
 	_status_lbl = Label.new()
 	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -289,7 +291,7 @@ func _ready() -> void:
 	_http.timeout = 2.0
 	add_child(_http)
 	_http.request_completed.connect(_on_health_reply)
-	_http.request("http://127.0.0.1:8765/health")
+	_http.request(ThermoClient.default_server_url() + "/health")
 
 
 func _setup_hero_3d(vp: SubViewport) -> Dictionary:

@@ -158,6 +158,7 @@ def _summarize(result: dict[str, Any]) -> dict[str, Any]:
 
 class ThermoHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    state = STATE
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         return
@@ -178,7 +179,7 @@ class ThermoHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/health":
-            self._send_json(200, {"ok": True, "engine": "thermo_v18_py_m2", "guitar_campaign": True, "state": STATE.status()})
+            self._send_json(200, {"ok": True, "engine": "thermo_v18_py_m2", "guitar_campaign": True, "state": self.state.status()})
         elif self.path == "/catalog":
             self._send_json(200, catalog_payload())
         else:
@@ -188,17 +189,17 @@ class ThermoHandler(BaseHTTPRequestHandler):
         try:
             payload = self._read_json()
             if self.path == "/reset":
-                self._send_json(200, STATE.reset(payload))
+                self._send_json(200, self.state.reset(payload))
             elif self.path == "/step":
-                self._send_json(200, STATE.step(payload))
+                self._send_json(200, self.state.step(payload))
             elif self.path == "/retune":
-                self._send_json(200, STATE.retune(payload))
+                self._send_json(200, self.state.retune(payload))
             elif self.path == "/campaign/guitar":
-                self._send_json(200, STATE.lab_action(payload))
+                self._send_json(200, self.state.lab_action(payload))
             elif self.path == "/mission2/start":
-                self._send_json(200, STATE.m2_start(payload))
+                self._send_json(200, self.state.m2_start(payload))
             elif self.path == "/mission2/retune":
-                self._send_json(200, STATE.m2_retune(payload))
+                self._send_json(200, self.state.m2_retune(payload))
             elif self.path == "/simulate":
                 protocol = _resolve_protocol(payload)
                 dt = float(payload.get("dt", THERMO["max_step"]))

@@ -426,7 +426,8 @@ func _on_tuner_retune(string_index: int, delta_cents: float) -> void:
 		_thermo.mission2_retune(string_index, delta_cents)
 	else:
 		_thermo.check_health()
-		_hud.set_tuner_offline("Python engine offline. Start via Play_String_Theory.bat.")
+		var recovery := "Reload the page to reconnect." if OS.has_feature("web") else "Start via Play_String_Theory.bat."
+		_hud.set_tuner_offline("Python engine offline. " + recovery)
 
 
 func _on_mission2_tuner_completed() -> void:

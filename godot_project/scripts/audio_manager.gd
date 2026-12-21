@@ -19,6 +19,8 @@ func _ready() -> void:
 	_sfx_gen.mix_rate = _sample_rate
 	_sfx_gen.buffer_length = 0.45
 	_sfx_player = AudioStreamPlayer.new()
+	if OS.has_feature("web"):
+		_sfx_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	_sfx_player.stream = _sfx_gen
 	add_child(_sfx_player)
 	_sfx_player.play()
@@ -27,6 +29,8 @@ func _ready() -> void:
 	tuning_stream.mix_rate = _sample_rate
 	tuning_stream.buffer_length = 0.075
 	_tuning_player = AudioStreamPlayer.new()
+	if OS.has_feature("web"):
+		_tuning_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	_tuning_player.stream = tuning_stream
 	add_child(_tuning_player)
 
@@ -34,6 +38,8 @@ func _ready() -> void:
 	_ambient_gen.mix_rate = _sample_rate
 	_ambient_gen.buffer_length = 0.25
 	_ambient_player = AudioStreamPlayer.new()
+	if OS.has_feature("web"):
+		_ambient_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	_ambient_player.stream = _ambient_gen
 	add_child(_ambient_player)
 	_ambient_player.play()

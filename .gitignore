@@ -8,7 +8,7 @@ __pycache__/
 # Godot 4
 godot_project/.godot/
 godot_project/.import/
-godot_project/export_presets.cfg
+web_build/
 
 # OS / Editor
 desktop.ini

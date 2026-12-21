@@ -276,7 +276,8 @@ func _offline(reason: String) -> void:
 	_session = ""
 	reading = {}
 	_refresh()
-	_message.text = "%s Start the updated game with Play_String_Theory.bat, then retry." % reason
+	var retry := "Reload the page and retry." if OS.has_feature("web") else "Start the updated game with Play_String_Theory.bat, then retry."
+	_message.text = "%s %s" % [reason, retry]
 	_message.show()
 
 
