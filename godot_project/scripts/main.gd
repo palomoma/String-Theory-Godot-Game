@@ -825,6 +825,7 @@ func _build_district_streets_and_landscaping() -> void:
 		"res://assets/models/character_female_casual.glb",
 		false
 	)
+	stu1.enable_roaming(Vector3(-4.0, 0.14, 12.2), 2.4, 0.82)
 	var stu2 := StylizedCharacter.new()
 	stu2.position = Vector3(26.2, 0.11, 11.2)
 	stu2.rotation_degrees = Vector3(0, 155, 0)
@@ -840,6 +841,7 @@ func _build_district_streets_and_landscaping() -> void:
 		"res://assets/models/character_female_casual.glb",
 		false
 	)
+	stu2.enable_roaming(Vector3(26.2, 0.11, 11.2), 2.4, 0.80)
 
 	# Parked sedans along the avenue
 	for cx in [-15.5, 16.5]:
@@ -1477,7 +1479,7 @@ func _build_guitar_store() -> void:
 			ul.light_energy = 0.88
 			ul.omni_range = 10.5
 			add_child(ul)
-	_add_sign(origin + Vector3(-1.5, 6.55, -7.20), "2ND FLOOR · BOUTIQUE GUITARS, AMPS & AUDITION LOUNGE", Color(0.98, 0.84, 0.42))
+	_add_sign(origin + Vector3(-4.2, 6.82, -7.20), "2ND FLOOR · BOUTIQUE GUITARS & AMP GALLERY", Color(0.98, 0.84, 0.42)).pixel_size = 0.0028
 
 	# 5 Interactive Boutique Amps along upper back wall!
 	var amp_defs := [
@@ -1565,27 +1567,27 @@ func _build_guitar_store() -> void:
 				_open_guitar_inspect(uspec)
 		)
 
-	# Accessible Mastery Camo Vault — Floor 1 FRONT SPOTLIGHT ISLAND (easy to reach, wide open space!)
-	var vault_lbl := _add_sign(origin + Vector3(3.2, 2.35, 2.65), "MASTERY CAMO VAULT  ·  DARK MATTER & EVERTUNE", Color(0.84, 0.42, 1.0))
-	vault_lbl.pixel_size = 0.0024
-	var vault_x := [0.2, 1.7, 3.2, 4.7, 6.2]
+	# Wall-Hung Mastery Camo Vault on the open 2nd-floor North velvet slat wall (x=-0.25..4.55, ZERO counter/amp overlap!)
+	var vault_velvet := _mat(Color(0.08, 0.06, 0.13), 0.72, 0.15)
+	_deco_box(Vector3(6.2, 2.75, 0.08), origin + Vector3(2.15, mez_y + 1.65, -7.24), vault_velvet)
+	var vault_lbl := _add_sign(origin + Vector3(2.15, mez_y + 2.86, -7.12), "MASTERY CAMO VAULT  ·  DARK MATTER & EVERTUNE", Color(0.84, 0.42, 1.0))
+	vault_lbl.pixel_size = 0.0025
+	var vault_x := [-0.25, 0.95, 2.15, 3.35, 4.55]
 	for vi in range(mini(5, maxi(0, _shop_catalog.size() - 46))):
 		var vspec: Dictionary = _shop_catalog[46 + vi]
 		var vx: float = vault_x[vi]
-		var vz := 3.25
-		_deco_box(Vector3(1.05, 0.16, 0.85), origin + Vector3(vx, 0.20, vz), _mat(Color(0.08, 0.06, 0.14), 0.25, 0.72))
-		var vstand := _spawn_glb("res://assets/models/guitar_stand.glb", origin + Vector3(vx, 0.28, vz), Vector3.ZERO)
-		if vstand != null:
-			add_child(vstand)
-			var vg := _spawn_glb(str(vspec["glb"]), Vector3(0.0, 0.076, 0.090), Vector3(-12.0, 0.0, 0.0))
-			if vg != null:
-				GuitarCatalog.apply_visual_spec(vg, vspec)
-				vstand.add_child(vg)
-		_add_guitar_tag(origin + Vector3(vx, 0.56, vz + 0.44), Vector3(-24.0, 0.0, 0.0), vspec)
+		var mnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(vx, mez_y + 2.28, -7.16), Vector3.ZERO)
+		if mnt != null:
+			add_child(mnt)
+		var vg := _spawn_glb(str(vspec["glb"]), origin + Vector3(vx, mez_y + 1.38, -7.02), Vector3.ZERO)
+		if vg != null:
+			GuitarCatalog.apply_visual_spec(vg, vspec)
+			add_child(vg)
+		_add_guitar_tag(origin + Vector3(vx, mez_y + 0.92, -6.96), Vector3(-10.0, 0.0, 0.0), vspec)
 		_make_interact_box(
 			"InspectVault_" + str(vspec["id"]),
-			Vector3(1.25, 1.75, 1.25),
-			origin + Vector3(vx, 0.96, vz + 0.35),
+			Vector3(1.10, 1.85, 1.15),
+			origin + Vector3(vx, mez_y + 1.50, -6.65),
 			"[E] Inspect %s ($%d)" % [str(vspec["name"]), int(vspec["price"])],
 			func(_actor: Node) -> void:
 				_open_guitar_inspect(vspec)
@@ -1687,6 +1689,7 @@ func _build_guitar_store() -> void:
 		"apron"
 	)
 
+	_andrew_char.enable_roaming(origin + Vector3(6.8, 0.12, 2.4), 1.1, 0.60)
 	_make_interact_box(
 		"ShopkeeperTrigger",
 		Vector3(1.4, 1.9, 1.6),
@@ -1878,6 +1881,7 @@ func _build_teaching_studio() -> void:
 		"lab_coat"
 	)
 
+	_penkova_char.enable_roaming(origin + Vector3(-1.8, 0.12, 2.3), 1.1, 0.62)
 	_make_interact_box(
 		"PenkovaTrigger",
 		Vector3(1.3, 1.9, 1.3),
@@ -1983,6 +1987,7 @@ func _build_upcoming_campus_buildings() -> void:
 		false,
 		"lab_coat"
 	)
+	_katrina_char.enable_roaming(Vector3(-5.5, 0.11, 14.2), 1.8, 0.65)
 	_make_interact_box(
 		"KatrinaTrigger",
 		Vector3(1.3, 1.9, 1.3),
@@ -2018,6 +2023,7 @@ func _build_upcoming_campus_buildings() -> void:
 		false,
 		"lab_coat"
 	)
+	_stephanie_char.enable_roaming(Vector3(22.8, 0.11, 14.2), 1.8, 0.65)
 	_make_interact_box(
 		"StephanieTrigger",
 		Vector3(1.3, 1.9, 1.3),

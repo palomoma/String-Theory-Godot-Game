@@ -262,23 +262,25 @@ func _rebuild_performer() -> void:
 	_performer.position = Vector3(-1.85, 0.0, -0.55)
 	_stage_root.add_child(_performer)
 
-	# Player character model!
+	# Player character model wrapped in StylizedCharacter so skin tones match across head, arms, hands & legs!
 	var style_name := GameState.player_model_style
 	var char_path := "res://assets/models/%s.glb" % style_name
 	if not ResourceLoader.exists(char_path):
 		char_path = "res://assets/models/character_male_casual.glb"
-	var cp := load(char_path) as PackedScene
-	if cp != null:
-		var cinst := cp.instantiate() as Node3D
-		if cinst != null:
-			cinst.rotation_degrees = Vector3(0.0, 12.0, 0.0)
-			_performer.add_child(cinst)
-			var ap := cinst.find_child("AnimationPlayer", true, false) as AnimationPlayer
-			if ap != null:
-				for anim_name in ap.get_animation_list():
-					if "idle" in anim_name.to_lower():
-						ap.play(anim_name)
-						break
+	var pchar := StylizedCharacter.new()
+	pchar.rotation_degrees = Vector3(0.0, 12.0, 0.0)
+	_performer.add_child(pchar)
+	pchar.setup(
+		GameState.skin_color,
+		GameState.hair_color,
+		GameState.jacket_color,
+		GameState.shirt_color,
+		Color(0.16, 0.19, 0.25),
+		Color(0.10, 0.10, 0.12),
+		null,
+		char_path,
+		false
+	)
 
 	# Guitar strapped across the performer!
 	var spec := GameState.purchased_guitar.duplicate(true)

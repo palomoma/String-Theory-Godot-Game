@@ -33,7 +33,17 @@ var _current_anim: String = ""
 var _head_yaw: float = 0.0
 var _head_pitch: float = 0.0
 
-var _materials: Dictionary = {}
+var _materials: Dictionary = {} # String -> Array[StandardMaterial3D]
+
+# Natural roaming AI within each character's own area
+var _roam_enabled: bool = false
+var _roam_home: Vector3 = Vector3.ZERO
+var _roam_radius: float = 2.0
+var _roam_speed: float = 0.85
+var _roam_target: Vector3 = Vector3.ZERO
+var _roam_wait: float = 1.5
+var _roam_moving: bool = false
+var _roam_rng := RandomNumberGenerator.new()
 
 
 func setup(
@@ -84,14 +94,26 @@ func apply_colors(
 	pants: Color = Color(0.16, 0.19, 0.25),
 	shoes: Color = Color(0.10, 0.10, 0.12)
 ) -> void:
-	_set_mat_color("Mat_SkinDark", skin.darkened(0.16))
+	# Exact match on EVERY mesh (head, neck, arms, hands, legs) so skin tones always match!
 	_set_mat_color("Mat_Skin", skin)
+	_set_mat_color("Mat_SkinDark", skin)
 	_set_mat_color("Mat_Hair", hair)
 	_set_mat_color("Mat_Brows", hair.darkened(0.22))
 	_set_mat_color("Mat_Jacket", jacket)
 	_set_mat_color("Mat_Shirt", shirt)
 	_set_mat_color("Mat_Pants", pants)
 	_set_mat_color("Mat_Shoes", shoes)
+
+
+func enable_roaming(home_pos: Vector3, radius: float = 2.2, speed: float = 0.85) -> void:
+	_roam_enabled = true
+	_roam_home = home_pos
+	_roam_radius = maxf(0.4, radius)
+	_roam_speed = clampf(speed, 0.3, 1.8)
+	_roam_target = home_pos
+	_roam_rng.randomize()
+	_roam_wait = _roam_rng.randf_range(0.8, 3.0)
+	_roam_moving = false
 
 
 func set_talking(talking: bool) -> void:
@@ -123,6 +145,46 @@ func set_track_target(target: Node3D) -> void:
 
 
 func _process(delta: float) -> void:
+	# Natural roaming within the character's area (pauses smoothly when player approaches or talks)
+	if _roam_enabled:
+		var player_near := false
+		if _track_target != null:
+			var pd := (_track_target.global_position - global_position)
+			pd.y = 0.0
+			player_near = pd.length() < 3.2
+		if _is_talking or player_near:
+			if _roam_moving:
+				_roam_moving = false
+				play_anim("Talk" if _is_talking else "Idle")
+			if _track_target != null and (_is_talking or player_near):
+				var td := _track_target.global_position - global_position
+				td.y = 0.0
+				if td.length() > 0.25:
+					var want_yaw := atan2(td.x, td.z)
+					rotation.y = lerp_angle(rotation.y, want_yaw, 1.0 - exp(-3.5 * delta))
+		else:
+			if _roam_moving:
+				var to_pt := _roam_target - global_position
+				to_pt.y = 0.0
+				var dist_pt := to_pt.length()
+				if dist_pt < 0.18:
+					_roam_moving = false
+					_roam_wait = _roam_rng.randf_range(2.2, 5.5)
+					play_anim("Idle")
+				else:
+					var dir := to_pt / dist_pt
+					global_position += dir * _roam_speed * delta
+					var want_yaw := atan2(dir.x, dir.z)
+					rotation.y = lerp_angle(rotation.y, want_yaw, 1.0 - exp(-4.8 * delta))
+			else:
+				_roam_wait -= delta
+				if _roam_wait <= 0.0:
+					var ang := _roam_rng.randf_range(0.0, TAU)
+					var rad := _roam_rng.randf_range(0.45, _roam_radius)
+					_roam_target = Vector3(_roam_home.x + cos(ang) * rad, _roam_home.y, _roam_home.z + sin(ang) * rad)
+					_roam_moving = true
+					play_anim("Walk")
+
 	if _gaze == null:
 		return
 	if not _animation_in_range:
@@ -176,7 +238,10 @@ func _prepare_unique_materials(node: Node) -> void:
 					var dup := mat.duplicate() as StandardMaterial3D
 					if dup != null:
 						mi.set_surface_override_material(s_idx, dup)
-						_materials[mat.resource_name] = dup
+						var key := str(mat.resource_name)
+						if not _materials.has(key):
+							_materials[key] = []
+						(_materials[key] as Array).append(dup)
 	for c in node.get_children():
 		_prepare_unique_materials(c)
 
@@ -268,7 +333,9 @@ func _attach_outfit(kind: String, jacket_col: Color, accent_col: Color) -> void:
 
 
 func _set_mat_color(mat_name: String, col: Color) -> void:
-	for k in _materials.keys():
-		if str(k).begins_with(mat_name):
-			var m: StandardMaterial3D = _materials[k]
+	if not _materials.has(mat_name):
+		return
+	for item in _materials[mat_name]:
+		var m := item as StandardMaterial3D
+		if m != null:
 			m.albedo_color = col
