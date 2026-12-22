@@ -96,87 +96,244 @@ def usc_eq(ax, y: float, tex: str, num: int) -> float:
 
 
 # ===========================================================================
-# 1. PLAYER GUIDE & LEARNING OUTCOMES PDF (USC Report Style)
+# 1. IN-DEPTH PLAYER GUIDE, TIPS & LEARNING OUTCOMES PDF (USC Report Style)
 # ===========================================================================
+def _usc_mission_block(ax, y: float, title: str, steps: str, tip: str, outcome: str) -> float:
+    ax.text(1.00, y, title, fontsize=10.8, fontfamily="serif", fontweight="bold", color="#7a1518", va="top")
+    cy = y - 0.23
+    for prefix, body in [("Steps: ", steps), ("Tip: ", tip), ("Learning Outcome: ", outcome)]:
+        wrapped = textwrap.wrap(prefix + body, width=82)
+        for i, line in enumerate(wrapped):
+            ax.text(1.12 if i == 0 else 1.24, cy, line, fontsize=9.6, fontfamily="serif",
+                    fontweight="bold" if i == 0 and prefix == "Tip: " else "normal",
+                    color="#111111", va="top")
+            cy -= 0.195
+        cy -= 0.04
+    ax.plot([1.00, 7.50], [cy + 0.02, cy + 0.02], color="#dddddd", linewidth=0.7)
+    return cy - 0.12
+
+
 def build_guide_pdf():
     out = DOCS / "String_Theory_Game_Guide_and_Learning_Outcomes.pdf"
     with PdfPages(out) as pdf:
         usc_title_page(
             pdf,
             "AME 310: Engineering Thermodynamics",
-            "String Theory: Thermal Frontiers\nPlayer Guide & Learning Outcomes",
-            "Interactive 3D First-Person Simulation Manual",
+            "String Theory: Thermal Frontiers\nIn-Depth Player Guide, Strategy Tips & Learning Outcomes",
+            "Comprehensive Step-by-Step Simulation Manual",
         )
 
-        # Page 2: Abstract, Launching, Controls, Figure 1
+        # Page 2: Abstract, Launch, Opening Sequence, Controls & Exploration Tips
         fig, ax = usc_page(2)
         y = 10.05
         y = usc_heading(ax, y, "Abstract:")
         y = usc_para(ax, y,
-            "String Theory: Thermal Frontiers is a first-person 3D educational game built in Godot 4.8 "
-            "and paired with a Python thermodynamic simulation engine. Students explore a USC Epstein Plaza "
-            "neighborhood, customize guitars, tune strings by tension, and run thermal stability experiments."
+            "This manual provides complete step-by-step instructions, gameplay tips, and USC AME 310 "
+            "learning outcomes for String Theory: Thermal Frontiers. Players progress from purchasing and "
+            "physically tuning their first electric guitar to running convective, radiative, and material "
+            "optimization experiments powered by an authoritative Python thermodynamic simulation engine."
         )
-        y = usc_heading(ax, y, "1. Launching & Opening Sequence:")
+        y = usc_heading(ax, y, "1. Launching, Opening Sequence & Bed Mode:")
         y = usc_para(ax, y,
-            "Double-click Play_String_Theory.bat (Windows) or open the hosted browser URL. On the title "
-            "screen, an aerial camera orbits Epstein Plaza. Selecting New Game swoops into Apartment 4B, "
-            "plays a wake-up blink with introductory quotes, and opens the 3D Character Studio (Body, Hair "
-            "& Beard, Outfit, Glasses, and Headphones). Gameplay starts lying in bed; press [E] or [Space] to rise."
+            "• Desktop Launch: Double-click Play_String_Theory.bat to start the Python server and Godot 4.8 "
+            "together. Browser Launch: Open the hosted URL in Chrome, Edge, or Firefox (allow ~30–50s on "
+            "Render's free tier if the server is waking from sleep).\n"
+            "• Waking Up & Character Studio: From the live 3D aerial title screen, click New Game (or Sandbox "
+            "Mode to unlock $999,999 and all labs immediately). The camera swoops into Apartment 4B, plays "
+            "introductory quotes, and opens the 3D Character Studio (Body, Hair & Beard, Outfit, Glasses, "
+            "Headphones). Afterward, you wake up lying in bed staring at the ceiling—look around with the "
+            "mouse, press [E] or [Space] to get up, and press [E] on your bed anytime to lie back down."
         )
-        y = usc_heading(ax, y, "2. Controls & Navigation Reference:")
+        y = usc_heading(ax, y, "2. Controls Reference & Exploration Tips:")
         rows = [
-            ("W A S D / Shift / Space", "Walk, sprint, and jump (or [Space]/[E] to get out of bed)"),
-            ("Mouse", "Look around (click viewport to capture cursor; [Esc] releases)"),
-            ("E  /  F", "Interact (doors, NPCs, guitars, bed) / Hold or holster guitar"),
-            ("P  /  N  /  Tab", "Live Stage Gig ([A][S][D][F]) / Research Notebook / Campus Map"),
-            ("G  /  M  /  H  /  Esc", "Guidance trail / Minimap / Help / Pause & Graphics settings"),
+            ("W A S D / Shift / Space", "Walk, sprint, and jump (or [E]/[Space] to get out of bed)"),
+            ("Mouse  (or Arrow Keys)", "Look around (click to lock cursor; Drag or Arrow keys also work)"),
+            ("E  /  F", "Interact (doors, NPCs, guitars, bed, labs) / Hold or holster guitar"),
+            ("P  /  N  /  Tab", "Viterbi Stage Gig ([A][S][D][F]) / Research Notebook / Campus Map"),
+            ("G  /  M  /  H  /  Esc", "Toggle floor trail / Minimap / Help overlay / Pause & Settings"),
         ]
         ax.plot([1.00, 7.50], [y, y], color="#111111", linewidth=1.1)
         ax.text(1.10, y - 0.16, "Input", fontsize=9.8, fontfamily="serif", fontweight="bold", va="center")
-        ax.text(3.20, y - 0.16, "Action", fontsize=9.8, fontfamily="serif", fontweight="bold", va="center")
+        ax.text(3.25, y - 0.16, "Action", fontsize=9.8, fontfamily="serif", fontweight="bold", va="center")
         ax.plot([1.00, 7.50], [y - 0.32, y - 0.32], color="#111111", linewidth=0.8)
         cy = y - 0.50
         for k, v in rows:
-            ax.text(1.10, cy, k, fontsize=9.3, fontfamily="serif", fontweight="bold", va="center")
-            ax.text(3.20, cy, v, fontsize=9.3, fontfamily="serif", va="center")
-            cy -= 0.30
+            ax.text(1.10, cy, k, fontsize=9.2, fontfamily="serif", fontweight="bold", va="center")
+            ax.text(3.25, cy, v, fontsize=9.2, fontfamily="serif", va="center")
+            cy -= 0.29
         ax.plot([1.00, 7.50], [cy + 0.12, cy + 0.12], color="#111111", linewidth=1.1)
-
-        _place_img(fig, [0.13, 0.11, 0.35, 0.18], IMG_MENU)
-        _place_img(fig, [0.52, 0.11, 0.35, 0.18], IMG_STUDIO)
-        ax.text(4.25, 0.85, "Figure 1. Live 3D aerial title screen (left) and 3D Character Studio (right).",
-                fontsize=9.0, fontfamily="serif", style="italic", ha="center", color="#222222")
+        y = cy - 0.15
+        y = usc_para(ax, y,
+            "Exploration Tip: Keep the glowing 3D floor guidance trail ([G]) turned ON if you ever lose your "
+            "bearings—it automatically routes from your current doorway to the active mission objective. "
+            "If you ever get stuck on geometry, open Pause ([Esc]) and click Return to Apartment (Unstuck)."
+        )
+        _place_img(fig, [0.13, 0.08, 0.35, 0.16], IMG_MENU)
+        _place_img(fig, [0.52, 0.08, 0.35, 0.16], IMG_STUDIO)
+        ax.text(4.25, 0.65, "Figure 1. Live 3D aerial title screen (left) and 3D Character Studio (right).",
+                fontsize=8.8, fontfamily="serif", style="italic", ha="center", color="#222222")
         pdf.savefig(fig, facecolor="white")
         plt.close(fig)
 
-        # Page 3: Walkthrough, Equations & Outcomes
+        # Page 3: Missions 1 & 2 In-Depth
         fig, ax = usc_page(3)
         y = 10.05
-        y = usc_heading(ax, y, "3. Step-by-Step Mission Walkthrough:")
-        y = usc_para(ax, y,
-            "Mission 1 (Your First Guitar): Leave Apartment 4B, follow the floor trail to Thermal Fret & "
-            "Luthiery, speak with Andrew, inspect 3+ guitars, buy and customize one, carry the case home, "
-            "open it, and place the guitar on your stand.\n"
-            "Mission 2 (Getting in Tune): Visit Dr. Anita Penkova in Vivian Hall. Pluck each string and "
-            "drag its 3D tuning peg (or bridge fine tuner if clamped) within ±3 cents (±500-cent safeguard).\n"
-            "Missions 3–10 (Thermal Labs): Complete cold recovery (M3), heat chamber audit (M4), rapid "
-            "convection transient (M5), stage emergency (M6), vacuum radiation (M7), string alloy A/B (M8), "
-            "orbital synthesis (M9), and zero-tool thermal lock design (M10)."
+        y = usc_heading(ax, y, "3. Core Progression: Missions 1 & 2 (In-Depth):")
+        y = _usc_mission_block(
+            ax, y,
+            "Mission 1 — Your First Guitar (Apartment 4B -> Thermal Fret & Luthiery)",
+            "1) Get out of bed ([E]/[Space]) and open the Apartment 4B door ([E]). 2) Follow the glowing floor "
+            "trail across University Ave into Thermal Fret & Luthiery. 3) Speak with Andrew at the counter, "
+            "then browse both floors of the showroom. 4) Inspect at least 3 different guitars ([E]) to compare "
+            "Scale Length, Neck Material, Bridge, and Strings; click 3D strings to pluck them. 5) Buy an "
+            "affordable starter guitar (~$320–$450) and optionally customize it on the 3D Workbench. 6) Pick up "
+            "the guitar case at checkout, carry it home to Apartment 4B, open the case, lift the guitar, and "
+            "place it onto your home stand.",
+            "Do not overspend on your very first guitar—start with a $320–$390 model so you can save for "
+            "Carbon/Invar-36 upgrades after playing Stage Gigs ([P]). Remember to place the guitar on your stand "
+            "after opening the case so Mission 1 completes cleanly.",
+            "Understand how scale length L, neck wood CTE, bridge coupling, and string alloy specs define an "
+            "instrument's baseline mechanical and thermal behavior before any experiment begins.",
         )
-        y = usc_heading(ax, y, "4. Governing Equations & Learning Outcomes:")
-        y = usc_eq(ax, y - 0.06, r"$f = \frac{1}{2L}\sqrt{\frac{F}{\mu}}$", 1)
-        y = usc_eq(ax, y, r"$\Delta F = E\,A\,(\alpha_{\mathrm{neck}} - \alpha_{\mathrm{string}})\,\Delta T$", 2)
-        y = usc_eq(ax, y, r"$m\,c_p\,\frac{dT}{dt} = \dot{Q}_{\mathrm{in}} - h\,A_s\,(T - T_\infty) - \varepsilon\,\sigma\,A_s\,(T^4 - T_{\mathrm{surr}}^4)$", 3)
-        y = usc_para(ax, y - 0.06,
-            "Learning Outcomes: Students distinguish mechanical string tension (Eq. 1) from thermal strain "
-            "(Eq. 2), apply First Law convection/radiation balances (Eq. 3), verify Second Law entropy "
-            "generation (S_gen >= 0), and evaluate neck/string CTE pairs and bridge mechanisms."
+        y = _usc_mission_block(
+            ax, y,
+            "Mission 2 — Getting in Tune (Vivian Hall Teaching Studio · Dr. Anita Penkova)",
+            "1) Pick up your guitar ([E] on stand or press [F]) and head to Vivian Hall on Epstein Plaza. "
+            "2) Speak with Dr. Anita Penkova and place your guitar into the Studio Tuning Cradle ([E]). "
+            "3) Open the M2 Workbench beside the cradle. Pluck the highlighted string directly with your mouse "
+            "to measure its frequency (Hz) and tension (N). 4) Answer Dr. Penkova's prediction prompt, then click "
+            "and drag the matching 3D tuning peg (or bridge fine tuners if using a clamped Floyd Rose locking "
+            "nut) until all 6 strings sit within ±3.0 cents.",
+            "Hold [Shift] while dragging a tuning peg (or use the fine ±1¢ accessibility buttons) for precision "
+            "control near target pitch. A ±500-cent safeguard prevents accidental string snaps during practice.",
+            "Master the ideal vibrating-string relation f = (1 / 2L) * sqrt(F / mu) and verify how increasing "
+            "tension F raises frequency while holding length L and linear mass density mu constant.",
         )
-        _place_img(fig, [0.13, 0.11, 0.35, 0.18], IMG_TUNER)
-        _place_img(fig, [0.52, 0.11, 0.35, 0.18], IMG_LAB)
-        ax.text(4.25, 0.85, "Figure 2. Mission 2 physical 3D tuner (left) and Thermal/Cryo laboratory station (right).",
-                fontsize=9.0, fontfamily="serif", style="italic", ha="center", color="#222222")
+        _place_img(fig, [0.13, 0.09, 0.35, 0.17], IMG_LP)
+        _place_img(fig, [0.52, 0.09, 0.35, 0.17], IMG_TUNER)
+        ax.text(4.25, 0.68, "Figure 2. Guitar inspection (left) and Mission 2 physical 3D tuning workbench (right).",
+                fontsize=8.8, fontfamily="serif", style="italic", ha="center", color="#222222")
+        pdf.savefig(fig, facecolor="white")
+        plt.close(fig)
+
+        # Page 4: Customizer, Combos & Stage Gigs
+        fig, ax = usc_page(4)
+        y = 10.05
+        y = usc_heading(ax, y, "4. Guitar Customizer, Hardware Combos & Stage Gigs ([P]):")
+        y = _usc_mission_block(
+            ax, y,
+            "Earning Cash via Viterbi Acoustic Stage Gigs ([P] or Stage Mic Stand)",
+            "Press [P] anywhere (or visit the Outdoor Performance Stage) to launch the 4-lane concert rhythm "
+            "game. Pick Trojan Warm-Up (Chill), Epstein Plaza Shred (Medium), or Dark Matter Encore (Hard) using "
+            "PLAY GIG or keys [1]/[2]/[3]. Hit falling notes with [A] [S] [D] [F] (or 1–4) inside the glowing rings.",
+            "Build combos early to hit 2x–4x score multipliers and earn $120–$340+ per song. Use those payouts "
+            "in the 3D Luthiery Customizer to unlock low-CTE parts and Evertune/Floyd bridges.",
+            "Connects musical pitch/frequency intervals with engineering progression—funding better hardware "
+            "that directly reduces thermal drift in Missions 3–10.",
+        )
+        y = _usc_mission_block(
+            ax, y,
+            "Choosing Thermally Stable Guitar Combinations (3D Luthiery Workbench)",
+            "Open the Customizer in the Guitar Store or Apartment 4B. Cosmetic finishes (sunburst, Dark Matter, "
+            "pickguards) never alter physics; Engineering parts (Neck CTE, String Alloy CTE, Bridge, Nut) "
+            "directly update the Python simulation.",
+            "Match your neck and string CTEs! Standard Maple (4.2 ppm/K) + Stainless Steel (14.5 ppm/K) has a "
+            "10.3 ppm/K mismatch, whereas Carbon Composite (1.4 ppm/K) + Invar-36 (2.0 ppm/K) drops the mismatch "
+            "to 0.6 ppm/K (~94% reduction). Add an Evertune Bridge (+$120) to cancel small drifts automatically.",
+            "Evaluate multi-component engineering trade-offs: differential thermal expansion depends on "
+            "|alpha_neck - alpha_string|, while bridge mechanics govern string-to-string coupling.",
+        )
+        _place_img(fig, [0.13, 0.09, 0.35, 0.17], IMG_CUSTOM)
+        _place_img(fig, [0.52, 0.09, 0.35, 0.17], IMG_GIG)
+        ax.text(4.25, 0.68, "Figure 3. 3D Luthiery Customizer (left) and Viterbi Stage Concert Gig (right).",
+                fontsize=8.8, fontfamily="serif", style="italic", ha="center", color="#222222")
+        pdf.savefig(fig, facecolor="white")
+        plt.close(fig)
+
+        # Page 5: Thermal Lab Missions 3-7
+        fig, ax = usc_page(5)
+        y = 10.05
+        y = usc_heading(ax, y, "5. Thermal Engineering Laboratories: Missions 3–7 (In-Depth):")
+        y = _usc_mission_block(
+            ax, y,
+            "Mission 3 — Frozen Guitar Recovery (Olin Hall Thermal & Cryo Lab)",
+            "Carry your guitar to the M3 Cryo Station. Cool the instrument, probe the neck and at least two "
+            "strings to record cold-induced sharp tension drift, and carefully detune back to reference pitch.",
+            "In cold air, metal strings contract more than wood necks, raising tension. Detune smoothly rather "
+            "than jumping pegs so you stay safely inside the ±500-cent limit.",
+            "Quantify negative-ΔT thermal contraction and differential strain ΔF = E*A*(α_neck - α_string)*ΔT.",
+        )
+        y = _usc_mission_block(
+            ax, y,
+            "Mission 4 — Heat Chamber Energy Audit (Olin Hall Thermal Lab)",
+            "Place your guitar in the M4 Heated Chamber, step the chamber temperature up, record heat input "
+            "Q_in and convective losses, and retune once the strings slacken flat.",
+            "Watch the energy residual and Second Law entropy generation readouts—both confirm the Python ODE "
+            "is conserving energy and producing non-negative entropy.",
+            "Apply the First Law of Thermodynamics for a closed solid assembly under convective heating.",
+        )
+        y = _usc_mission_block(
+            ax, y,
+            "Mission 5 — Rapid Thermal Transient (Olin Hall Thermal Lab)",
+            "Run two sequential transient heating/cooling legs with different convection coefficients h, capturing "
+            "peak cent drift on each leg.",
+            "Higher airflow h shrinks the thermal time constant τ = (m*c_p)/(h*A_s), causing faster pitch drift.",
+            "Analyze transient lumped-capacitance temperature response T(t) and peak excursion timing.",
+        )
+        y = _usc_mission_block(
+            ax, y,
+            "Mission 6 — Live Concert Emergency (Performance Venue)",
+            "Retune under intense stage spotlight heating before the encore countdown deadline expires.",
+            "On a floating bridge, tightening one flat string pulls the others slightly flat—retune in two quick "
+            "passes from low E to high E rather than chasing one string endlessly.",
+            "Apply coupled transient heating + floating-bridge mechanics under real-time operational constraints.",
+        )
+        y = _usc_mission_block(
+            ax, y,
+            "Mission 7 — Radiation in a Vacuum (Aerospace Research Building)",
+            "Run matched vacuum-chamber trials with radiative shutters open vs. closed (zero air convection, h = 0).",
+            "Notice that temperature still changes in a vacuum because Stefan-Boltzmann radiation scales with T^4.",
+            "Isolate radiative heat transfer q_rad = ε*σ*A_s*(T^4 - T_surr^4) from convective cooling.",
+        )
+        pdf.savefig(fig, facecolor="white")
+        plt.close(fig)
+
+        # Page 6: Missions 8-10 & Course Learning Outcomes Summary
+        fig, ax = usc_page(6)
+        y = 10.05
+        y = usc_heading(ax, y, "6. Materials & Capstone Optimization: Missions 8–10 (In-Depth):")
+        y = _usc_mission_block(
+            ax, y,
+            "Mission 8 — String Alloy A/B Test (Materials Science Building)",
+            "Test standard Nickel-Plated Steel (11.5 ppm/K) against a low-CTE alloy (Titanium or Invar-36) while "
+            "holding your guitar's neck, scale length, and bridge constant.",
+            "Keep every variable fixed except string alloy so you isolate the true effect of α_string on ΔF.",
+            "Conduct controlled A/B scientific experiments and interpret percent drift reduction.",
+        )
+        y = _usc_mission_block(
+            ax, y,
+            "Mission 9 — Passive Stability & Orbital Synthesis (Aerospace Research Building)",
+            "Evaluate your candidate guitar build across four matched thermal/orbital legs (sunlit heating and "
+            "eclipse cooling) against the benchmark reference setup.",
+            "Pair Carbon Composite neck + Invar-36 strings before launching M9 to hit the lowest peak drift.",
+            "Synthesize conduction/convection/radiation behavior across cyclic extreme environments.",
+        )
+        y = _usc_mission_block(
+            ax, y,
+            "Mission 10 — Zero-Tool Thermal Lock Design (Materials Science Building)",
+            "Design and validate a passive, tool-free locking/compensation setup that holds tuning stability "
+            "across thermal swings without requiring Allen wrenches mid-song.",
+            "Combine low-CTE materials with constant-tension / locking mechanics for maximum passive stability.",
+            "Formulate an integrated thermo-mechanical engineering solution balancing stability and usability.",
+        )
+        y = usc_heading(ax, y, "7. Governing Equations & USC AME 310 Learning Outcomes Summary:")
+        y = usc_eq(ax, y - 0.04, r"$f = \frac{1}{2L}\sqrt{\frac{F}{\mu}} \qquad \Delta F = E\,A\,(\alpha_{\mathrm{neck}} - \alpha_{\mathrm{string}})\,\Delta T$", 1)
+        y = usc_eq(ax, y, r"$m\,c_p\,\frac{dT}{dt} = \dot{Q}_{\mathrm{in}} - h\,A_s\,(T - T_\infty) - \varepsilon\,\sigma\,A_s\,(T^4 - T_{\mathrm{surr}}^4), \qquad \dot{S}_{\mathrm{gen}} \geq 0$", 2)
+        y = usc_para(ax, y - 0.04,
+            "By completing all 10 missions, students master: (1) ideal vibrating-string mechanics; (2) First Law "
+            "energy balances with coupled convection and Stefan-Boltzmann radiation; (3) Second Law entropy "
+            "generation and equilibrium; and (4) material CTE matching and passive mechanical compensation."
+        )
         pdf.savefig(fig, facecolor="white")
         plt.close(fig)
     print(f"Generated {out}")
