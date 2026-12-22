@@ -494,6 +494,7 @@ func _build_select_panel() -> void:
 		info.add_child(sm)
 		var play_btn := Button.new()
 		play_btn.text = "PLAY GIG"
+		play_btn.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 		play_btn.custom_minimum_size = Vector2(126, 40)
 		var song_copy: Dictionary = s
 		play_btn.pressed.connect(func() -> void: _start_song(song_copy))
@@ -739,12 +740,38 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
-			if _mode == "playing":
+			if _mode == "select":
+			if event.keycode == KEY_1:
+				_start_song(SONGS[0])
+				get_viewport().set_input_as_handled()
+				return
+			elif event.keycode == KEY_2:
+				_start_song(SONGS[1])
+				get_viewport().set_input_as_handled()
+				return
+			elif event.keycode == KEY_3:
+				_start_song(SONGS[2])
+				get_viewport().set_input_as_handled()
+				return
+		if _mode == "playing":
 				_show_select()
 			else:
 				close_stage()
 			get_viewport().set_input_as_handled()
 			return
+		if _mode == "select":
+			if event.keycode == KEY_1:
+				_start_song(SONGS[0])
+				get_viewport().set_input_as_handled()
+				return
+			elif event.keycode == KEY_2:
+				_start_song(SONGS[1])
+				get_viewport().set_input_as_handled()
+				return
+			elif event.keycode == KEY_3:
+				_start_song(SONGS[2])
+				get_viewport().set_input_as_handled()
+				return
 		if _mode == "playing":
 			for lane in range(4):
 				if event.keycode == LANE_KEYS[lane] or event.keycode == LANE_ALT_KEYS[lane]:

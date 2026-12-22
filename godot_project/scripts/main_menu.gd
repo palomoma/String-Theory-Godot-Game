@@ -288,7 +288,7 @@ func _ready() -> void:
 
 	# Live Python server health check
 	_http = HTTPRequest.new()
-	_http.timeout = 2.0
+	_http.timeout = 8.0
 	add_child(_http)
 	_http.request_completed.connect(_on_health_reply)
 	_http.request(ThermoClient.default_server_url() + "/health")

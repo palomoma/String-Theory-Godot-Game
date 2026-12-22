@@ -25,6 +25,7 @@ var _carried_node: Node3D = null
 var _carried_kind: String = "none"
 var _in_bed: bool = false
 var _bed_exit_pos: Vector3 = Vector3.ZERO
+var _drag_looking: bool = false
 
 
 func _ready() -> void:
@@ -152,13 +153,17 @@ func _input(event: InputEvent) -> void:
 	if _ui_locked:
 		return
 
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-			get_viewport().set_input_as_handled()
-			return
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			_drag_looking = event.pressed
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			_drag_looking = event.pressed
+			if event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+				get_viewport().set_input_as_handled()
+				return
 
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or _drag_looking):
 		var sens := GameState.mouse_sensitivity
 		rotate_y(-event.relative.x * sens)
 		var max_pitch := deg_to_rad(88.0) if _in_bed else deg_to_rad(82.0)
@@ -182,6 +187,16 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_camera.fov = lerpf(_camera.fov, GameState.fov, clampf(10.0 * delta, 0.0, 1.0))
+
+	if not _ui_locked:
+		var yaw_k := float(Input.is_key_pressed(KEY_LEFT)) - float(Input.is_key_pressed(KEY_RIGHT))
+		var pitch_k := float(Input.is_key_pressed(KEY_UP)) - float(Input.is_key_pressed(KEY_DOWN))
+		if absf(yaw_k) > 0.0 or absf(pitch_k) > 0.0:
+			rotate_y(yaw_k * 2.0 * delta)
+			var max_p := deg_to_rad(88.0) if _in_bed else deg_to_rad(82.0)
+			var min_p := deg_to_rad(-25.0) if _in_bed else deg_to_rad(-82.0)
+			_pitch = clampf(_pitch + pitch_k * 1.6 * delta, min_p, max_p)
+			_camera.rotation.x = _pitch
 
 	if _in_bed:
 		_camera.position.y = lerpf(_camera.position.y, 0.74, clampf(12.0 * delta, 0.0, 1.0))

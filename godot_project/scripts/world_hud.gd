@@ -628,19 +628,20 @@ M%d · %s" % [id, station["title"]]
 " if GameState.thermal_lab_unlocked(id) else " · Locked
 ")
 				continue
-			_notebook_body.text += title + "
-Peak %.1f¢ · Final %.1f¢ · Heat %.1f J
-%s
-" % [
-				result["peak"], result["end"], result["heat"], result["lesson"]]
+			_notebook_body.text += title + "\nPeak %.1f¢ · Final %.1f¢ · Heat %.1f J\n%s\n" % [
+				float(result.get("peak", 0.0)), float(result.get("end", 0.0)),
+				float(result.get("heat", 0.0)), str(result.get("lesson", "Completed"))
+			]
 			if result.has("flight_peak"):
-				_notebook_body.text += "Flight %.1f¢ peak · %.1f%% less drift · Bench distinction %s · Flight distinction %s
-" % [
-					result["flight_peak"], result["change_pct"], "earned" if result["bench_distinction"] else "open",
-					"earned" if result["flight_distinction"] else "open"]
+				_notebook_body.text += "Flight %.1f¢ peak · %.1f%% less drift · Bench distinction %s · Flight distinction %s\n" % [
+					float(result.get("flight_peak", 0.0)), float(result.get("change_pct", 0.0)),
+					"earned" if bool(result.get("bench_distinction", false)) else "open",
+					"earned" if bool(result.get("flight_distinction", false)) else "open"
+				]
 			elif id == 8 and result.has("change_pct"):
-				_notebook_body.text += "Reference peak %.1f¢ · Change %+.1f%% lower
-" % [result["reference_peak"], result["change_pct"]]
+				_notebook_body.text += "Reference peak %.1f¢ · Change %+.1f%% lower\n" % [
+					float(result.get("reference_peak", 0.0)), float(result.get("change_pct", 0.0))
+				]
 
 
 func _build_full_map_panel(dstyle: StyleBoxFlat) -> void:
