@@ -740,20 +740,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
-			if _mode == "select":
-			if event.keycode == KEY_1:
-				_start_song(SONGS[0])
-				get_viewport().set_input_as_handled()
-				return
-			elif event.keycode == KEY_2:
-				_start_song(SONGS[1])
-				get_viewport().set_input_as_handled()
-				return
-			elif event.keycode == KEY_3:
-				_start_song(SONGS[2])
-				get_viewport().set_input_as_handled()
-				return
-		if _mode == "playing":
+			if _mode == "playing":
 				_show_select()
 			else:
 				close_stage()
