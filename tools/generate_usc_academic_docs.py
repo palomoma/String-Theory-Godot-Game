@@ -355,121 +355,124 @@ def build_paper_pdf():
         usc_title_page(
             pdf,
             "AME 310: Engineering Thermodynamics",
-            "Thermomechanical Modeling and Interactive Simulation\nin String Theory: Thermal Frontiers",
+            "How Guitar Materials & Hardware Combos Control Thermal Drift\nin String Theory: Thermal Frontiers",
         )
 
-        # Page 2: Abstract, Introduction, Governing Equations (1)-(3)
+        # Page 2: Abstract, About the Game, Why Materials Matter
         fig, ax = usc_page(2)
         y = 10.05
         y = usc_heading(ax, y, "Abstract:")
         y = usc_para(ax, y,
-            "An interactive first-person 3D engineering simulation, String Theory: Thermal Frontiers, was\n"
-            "developed to teach USC AME 310 thermodynamics through physical guitar luthiery and laboratory\n"
-            "testing. A Godot 4.8 client renders a USC Epstein Plaza campus district and captures direct 3D\n"
-            "interactions, while an authoritative Python engine integrates coupled mechanical and thermal\n"
-            "equations. Across 14 automated unit tests cross-checked against SciPy ODE integration, all\n"
-            "protocols satisfied First Law energy conservation and Second Law non-negative entropy generation."
+            "String Theory: Thermal Frontiers is a first-person 3D guitar and thermodynamics game built in\n"
+            "Godot 4.8 with a Python simulation backend. Players buy guitars in a USC Epstein Plaza store,\n"
+            "customize their necks, strings, bridges, and nuts, and test how real builds react to freezing\n"
+            "air, hot stage lights, and vacuum chambers. Using the game's built-in material specs, we compare\n"
+            "how different hardware combinations reduce tuning drift: pairing a low-expansion Carbon Composite\n"
+            "neck (1.4 ppm/K) with Invar-36 strings (2.0 ppm/K) cuts thermal mismatch by over 90% compared\n"
+            "to standard maple and steel setups, while an Evertune bridge cancels small drifts mechanically."
         )
-        y = usc_heading(ax, y, "Introduction:")
+        y = usc_heading(ax, y, "1. Game Overview & Why Guitars Go Out of Tune:")
         y = usc_para(ax, y,
-            "Stringed instruments provide an intuitive physical system where mechanical wave acoustics and\n"
-            "thermodynamic heat transfer couple directly. Before introducing temperature changes, the fundamental\n"
-            "frequency f of an ideal vibrating string is governed by its vibrating length L, tension F, and\n"
-            "linear mass density μ [1]:"
+            "In the game, you start as an engineering student in Apartment 4B, walk across University Ave\n"
+            "to Thermal Fret & Luthiery, and earn money through live stage gigs ([P]) and lab missions to\n"
+            "upgrade your gear. Before temperature changes are introduced, Mission 2 teaches the basic\n"
+            "vibrating-string rule connecting pitch f, scale length L, string tension F, and string mass μ:"
         )
         y = usc_eq(ax, y, r"$f = \frac{1}{2L}\sqrt{\frac{F}{\mu}}$", 1)
         y = usc_para(ax, y,
-            "When ambient temperature shifts by ΔT, differential thermal expansion between the guitar neck\n"
-            "(coefficient α_neck) and the string alloy (α_string) alters axial tension according to:"
+            "Once you enter the thermal labs (Missions 3–10), temperature shifts ΔT cause both the guitar\n"
+            "neck and the metal strings to expand or contract. Because the neck and strings are made of\n"
+            "different materials, they shrink or stretch at different rates (coefficients α_neck and α_string).\n"
+            "That mismatch changes the string tension ΔF and pushes the guitar sharp in the cold or flat in heat:"
         )
-        y = usc_eq(ax, y, r"$\Delta F = E\,A\,(\alpha_{\mathrm{neck}} - \alpha_{\mathrm{string}})\,\Delta T$", 2)
+        y = usc_eq(ax, y, r"$\Delta F = E\,A\,(\alpha_{\mathrm{neck}} - \alpha_{\text{string}})\,\Delta T$", 2)
         y = usc_para(ax, y,
-            "The transient temperature T(t) of the instrument assembly inside convective and radiative chambers\n"
-            "follows the First Law lumped-capacitance energy balance:"
+            "Meanwhile, how fast the guitar heats up or cools down depends on convection (air flow h) and\n"
+            "radiation (stage lights or space vacuum ε σ) as tracked by the First Law energy balance:"
         )
         y = usc_eq(ax, y, r"$m\,c_p\,\frac{dT}{dt} = \dot{Q}_{\mathrm{in}} - h\,A_s\,(T - T_\infty) - \varepsilon\,\sigma\,A_s\,(T^4 - T_{\mathrm{surr}}^4)$", 3)
-        y = usc_heading(ax, y, "Materials & Methods:")
-        y = usc_para(ax, y,
-            "Custom 3D instrument silhouettes (Les Paul, Stratocaster, Telecaster, Flying V, Superstrat, and\n"
-            "Acoustic) and customizable student avatars were authored in Blender 5.3 and exported to glTF/GLB.\n"
-            "Physical tuning enforces a ±500-cent playable safeguard while preserving SI calculations."
-        )
         pdf.savefig(fig, facecolor="white")
         plt.close(fig)
 
-        # Page 3: Figures 1 & 2, System Identification & Table 1
+        # Page 3: Game Screenshots & Material Combo Comparison Table 1
         fig, ax = usc_page(3)
         _place_img(fig, [0.12, 0.71, 0.36, 0.19], IMG_PLAZA)
-        _place_img(fig, [0.52, 0.71, 0.36, 0.19], IMG_APT)
-        ax.text(4.25, 7.55, "Figure 1. USC Epstein Plaza storefront district (left) and Apartment 4B interior (right).",
+        _place_img(fig, [0.52, 0.71, 0.36, 0.19], IMG_CUSTOM)
+        ax.text(4.25, 7.55, "Figure 1. Epstein Plaza guitar district (left) and 3D Luthiery Customizer where parts are swapped (right).",
                 fontsize=9.2, fontfamily="serif", style="italic", ha="center", color="#111111")
 
         _place_img(fig, [0.12, 0.46, 0.36, 0.19], IMG_TUNER)
         _place_img(fig, [0.52, 0.46, 0.36, 0.19], IMG_LAB)
-        ax.text(4.25, 4.82, "Figure 2. Mission 2 physical 3D tuning workbench (left) and Thermal/Cryo chamber station (right).",
+        ax.text(4.25, 4.82, "Figure 2. Mission 2 physical 3D tuning workbench (left) and Thermal/Cryo chamber testing (right).",
                 fontsize=9.2, fontfamily="serif", style="italic", ha="center", color="#111111")
 
-        ax.text(0.95, 4.35, "Table 1. Summary of interactive campaign missions and governing physical regimes",
+        ax.text(0.95, 4.35, "Table 1. Thermal mismatch |α_string - α_neck| across in-game guitar combinations",
                 fontsize=10.5, fontfamily="serif", fontweight="bold", color="#111111")
         tbl = [
-            ("M1 · Your First Guitar", "Guitar Store", "Scale length, hardware, 3D ownership flow"),
-            ("M2 · Getting in Tune", "Vivian Hall", "Mechanical string relation (Eq. 1), ±3 cent target"),
-            ("M3 · Frozen Recovery", "Thermal Lab", "Cold soak strain (Eq. 2), safe detune recovery"),
-            ("M4 · Heat Chamber Audit", "Thermal Lab", "First Law steady/transient energy balance (Eq. 3)"),
-            ("M5 · Thermal Transient", "Thermal Lab", "Dual-leg convection time constant & peak drift"),
-            ("M6 · Concert Emergency", "Stage Venue", "Spotlight heating retune under encore deadline"),
-            ("M7 · Vacuum Radiation", "Aerospace Lab", "Stefan-Boltzmann shutter radiation (h -> 0)"),
-            ("M8 · String Alloy A/B", "Materials Lab", "Nickel-steel vs low-CTE alloy at fixed geometry"),
-            ("M9–M10 · Orbital & Lock", "Aero / Materials", "4-leg orbital synthesis & zero-tool thermal lock"),
+            ("Starter Maple + Stainless", "4.2 / 14.5", "10.3 ppm/K", "Baseline (Largest Drift)"),
+            ("Starter Maple + Nickel-Steel", "4.2 / 11.5", "7.3 ppm/K", "~29% less mismatch"),
+            ("Starter Mahogany + Nickel", "5.0 / 11.5", "6.5 ppm/K", "~37% less mismatch"),
+            ("Roasted Maple + Titanium-Core", "3.1 / 8.6", "5.5 ppm/K", "~47% less mismatch"),
+            ("Mahogany + Invar-36", "5.0 / 2.0", "3.0 ppm/K", "~71% less (reverse sign)"),
+            ("Carbon Neck + Invar-36", "1.4 / 2.0", "0.6 ppm/K", "~94% less mismatch (Best)"),
         ]
         y = 4.05
         ax.plot([0.95, 7.55], [y, y], color="#111111", linewidth=1.1)
-        ax.text(1.05, y - 0.15, "Mission", fontsize=9.5, fontfamily="serif", fontweight="bold", va="center")
-        ax.text(3.35, y - 0.15, "Location", fontsize=9.5, fontfamily="serif", fontweight="bold", va="center")
-        ax.text(4.85, y - 0.15, "Thermodynamic / Mechanical Scope", fontsize=9.5, fontfamily="serif", fontweight="bold", va="center")
+        ax.text(1.05, y - 0.15, "In-Game Build Combo", fontsize=9.5, fontfamily="serif", fontweight="bold", va="center")
+        ax.text(3.45, y - 0.15, "α_neck / α_str", fontsize=9.5, fontfamily="serif", fontweight="bold", va="center")
+        ax.text(4.75, y - 0.15, "Mismatch", fontsize=9.5, fontfamily="serif", fontweight="bold", va="center")
+        ax.text(5.85, y - 0.15, "Relative Stability", fontsize=9.5, fontfamily="serif", fontweight="bold", va="center")
         ax.plot([0.95, 7.55], [y - 0.30, y - 0.30], color="#111111", linewidth=0.8)
-        cy = y - 0.48
-        for m, loc, sc in tbl:
-            ax.text(1.05, cy, m, fontsize=9.0, fontfamily="serif", va="center")
-            ax.text(3.35, cy, loc, fontsize=9.0, fontfamily="serif", va="center")
-            ax.text(4.85, cy, sc, fontsize=9.0, fontfamily="serif", va="center")
-            cy -= 0.28
-        ax.plot([0.95, 7.55], [cy + 0.10, cy + 0.10], color="#111111", linewidth=1.1)
+        cy = y - 0.50
+        for combo, alphas, gap, rel in tbl:
+            ax.text(1.05, cy, combo, fontsize=9.2, fontfamily="serif", va="center")
+            ax.text(3.45, cy, alphas, fontsize=9.2, fontfamily="serif", va="center")
+            ax.text(4.75, cy, gap, fontsize=9.2, fontfamily="serif", va="center")
+            ax.text(5.85, cy, rel, fontsize=9.2, fontfamily="serif", va="center")
+            cy -= 0.32
+        ax.plot([0.95, 7.55], [cy + 0.12, cy + 0.12], color="#111111", linewidth=1.1)
+
+        y2 = cy - 0.15
+        y2 = usc_heading(ax, y2, "2. How Hardware Combos Work Together:")
+        y2 = usc_para(ax, y2,
+            "• Matched Pairs Beat Single Upgrades: Putting expensive Invar-36 strings (2.0 ppm/K) on a\n"
+            "  Mahogany neck (5.0 ppm/K) still leaves a 3.0 ppm/K gap. Pairing Invar-36 with Carbon Composite\n"
+            "  (1.4 ppm/K) drops the gap to 0.6 ppm/K—over 12x smaller than Maple + Nickel-Steel (7.3 ppm/K)."
+        )
         pdf.savefig(fig, facecolor="white")
         plt.close(fig)
 
-        # Page 4: Results, Second Law, Conclusion & References
+        # Page 4: Bridges, Nuts, Stage Gig & Conclusion
         fig, ax = usc_page(4)
         y = 10.05
-        y = usc_heading(ax, y, "Thermodynamic Verification & Discussion:")
+        y = usc_heading(ax, y, "3. Bridge, Nut & Tuner Combos:")
         y = usc_para(ax, y,
-            "At every discrete integration step Δt, the Python engine evaluates total entropy generation\n"
-            "across the instrument body and thermal reservoir to verify compliance with the Second Law:"
+            "In addition to wood and string alloys, bridge hardware dramatically changes how a player handles\n"
+            "thermal drift during missions and concerts:\n"
+            "• Fixed Tune-O-Matic / Hardtail: Each string is independent, making retuning fast and predictable.\n"
+            "• Floating Tremolo / Floyd Rose: Strings pull against springs together—tightening one string pulls\n"
+            "  others flat. A Floyd Locking Nut (+$55) prevents nut-slot binding and moves tuning to fine tuners.\n"
+            "• Evertune Constant-Tension Bridge (+$120): Uses calibrated saddle springs (Zone 2) to keep string\n"
+            "  tension constant even as temperature shifts, making it the strongest mechanical upgrade in the game."
         )
-        y = usc_eq(ax, y, r"$\dot{S}_{\mathrm{gen}} = \dot{m}c_p\,\frac{dT}{dt}\left(\frac{1}{T} - \frac{1}{T_\infty}\right) + \dot{S}_{\mathrm{rad}} \geq 0$", 4)
+        y = usc_heading(ax, y, "4. Conclusion:")
         y = usc_para(ax, y,
-            "Cross-validation against SciPy's adaptive solve_ivp integrator confirmed numerical step-size\n"
-            "stability across combined convective and radiative regimes. Furthermore, isolated per-session state\n"
-            "in the hosted web server allows multiple browser clients to run concurrent WebGL simulations\n"
-            "without cross-session interference."
-        )
-        y = usc_heading(ax, y, "Conclusion:")
-        y = usc_para(ax, y,
-            "String Theory: Thermal Frontiers successfully bridges tactile 3D gameplay with quantitative\n"
-            "thermodynamic modeling. Separating Mission 2 string mechanics from Missions 3–10 thermal physics\n"
-            "enables students to isolate how CTE, convection, and radiation drive real-world tuning drift."
+            "String Theory: Thermal Frontiers turns guitar building into a hands-on engineering trade-off.\n"
+            "Players start with affordable starter guitars that drift noticeably under cold or heat, earn cash\n"
+            "through live stage gigs and lab missions, and discover firsthand why low-CTE neck/string pairs\n"
+            "(Carbon + Invar-36) and constant-tension bridges (Evertune) outperform standard setups."
         )
         y = usc_heading(ax, y, "References:")
         y = usc_para(ax, y,
-            "[1] USC AME 310 Course Notes & Project Specification (Advanced Interactive Projects).\n"
-            "[2] Moran, Shapiro, Boettner, Bailey. Fundamentals of Engineering Thermodynamics.\n"
-            "[3] String Theory: Thermal Frontiers Python Simulation & Verification Suite (14/14 Tests)."
+            "[1] USC AME 310 Project Requirements & String Theory: Thermal Frontiers Guitar Catalog.\n"
+            "[2] Moran, Shapiro, Boettner, Bailey. Fundamentals of Engineering Thermodynamics."
         )
-        _place_img(fig, [0.28, 0.10, 0.44, 0.22], IMG_GIG)
-        ax.text(4.25, 0.85, "Figure 3. Viterbi Acoustic Stage concert mode integrating player customization and live pitch feedback.",
+        _place_img(fig, [0.28, 0.11, 0.44, 0.23], IMG_GIG)
+        ax.text(4.25, 0.85, "Figure 3. Live Viterbi Stage Gig where players earn cash to unlock Carbon, Invar-36, and Evertune upgrades.",
                 fontsize=9.0, fontfamily="serif", style="italic", ha="center", color="#111111")
         pdf.savefig(fig, facecolor="white")
         plt.close(fig)
+    print(f"Generated {out}")
     print(f"Generated {out}")
 
 
