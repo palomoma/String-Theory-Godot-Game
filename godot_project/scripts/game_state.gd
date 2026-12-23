@@ -8,14 +8,14 @@ enum GuitarLocation { NONE, CHECKOUT, CARRY_CASE, OPEN_CASE, CARRY_GUITAR, HOME_
 const SAVE_PATH := "user://savegame.json"
 
 const THERMAL_STATIONS := {
-	3: {"id": 3, "title": "Frozen Guitar Recovery", "building": "thermal", "pos": Vector3(-17.05, .12, 16.2)},
-	4: {"id": 4, "title": "Heat Chamber Energy Audit", "building": "thermal", "pos": Vector3(-17.05, .12, 19.5)},
-	5: {"id": 5, "title": "Rapid Thermal Transient", "building": "thermal", "pos": Vector3(-17.05, .12, 22.8)},
-	6: {"id": 6, "title": "Live Concert Emergency", "building": "venue", "pos": Vector3(22.0, .12, 37.05)},
-	7: {"id": 7, "title": "Radiation in a Vacuum", "building": "aero", "pos": Vector3(35.5, .12, 4.7)},
-	8: {"id": 8, "title": "String Alloy A/B Test", "building": "materials", "pos": Vector3(-18.0, .12, 34.55)},
-	9: {"id": 9, "title": "Passive Stability & Orbital Synthesis", "building": "aero", "pos": Vector3(35.5, .12, 9.1)},
-	10: {"id": 10, "title": "Zero-Tool Thermal Lock Design", "building": "materials", "pos": Vector3(-18.0, .12, 37.3)},
+	3: {"id": 3, "title": "Frozen Guitar Recovery", "building": "thermal", "pos": Vector3(-14.05, .12, 14.9)},
+	4: {"id": 4, "title": "Heat Chamber Energy Audit", "building": "thermal", "pos": Vector3(-14.05, .12, 18.2)},
+	5: {"id": 5, "title": "Rapid Thermal Transient", "building": "thermal", "pos": Vector3(-14.05, .12, 21.5)},
+	6: {"id": 6, "title": "Live Concert Emergency", "building": "venue", "pos": Vector3(17.0, .12, 34.05)},
+	7: {"id": 7, "title": "Radiation in a Vacuum", "building": "aero", "pos": Vector3(29.2, .12, 4.7)},
+	8: {"id": 8, "title": "String Alloy A/B Test", "building": "materials", "pos": Vector3(-14.0, .12, 33.05)},
+	9: {"id": 9, "title": "Passive Stability & Orbital Synthesis", "building": "aero", "pos": Vector3(29.2, .12, 9.1)},
+	10: {"id": 10, "title": "Zero-Tool Thermal Lock Design", "building": "materials", "pos": Vector3(-14.0, .12, 35.8)},
 }
 
 
@@ -179,7 +179,7 @@ func get_active_waypoint() -> Dictionary:
 	if mission1_stage == 3 or (mission2_stage in [1, 2] and guitar_location == GuitarLocation.HOME_STAND):
 		return {"label": "Apartment", "pos": Vector3(-11.0, 0.0, -5.5)}
 	if mission2_stage in [1, 2]:
-		return {"label": "Vivian Hall · Teaching Studio", "pos": Vector3(21.5, 0.0, 24.5)}
+		return {"label": "Vivian Hall · Teaching Studio (M2)", "pos": Vector3(16.0, 0.0, 20.8)}
 	var next := next_thermal_mission()
 	if next > 0:
 		return get_thermal_target()
@@ -215,7 +215,7 @@ func get_thermal_target() -> Dictionary:
 	if guitar_location == GuitarLocation.HOME_STAND:
 		return {"label": "Pick Up Guitar [E]", "pos": Vector3(-7.55, .25, -7.05), "building": "apt"}
 	if guitar_location == GuitarLocation.STUDIO_BENCH:
-		return {"label": "Lift Guitar from Studio Cradle [E]", "pos": Vector3(23.3, 1.1, 26.8), "building": "studio"}
+		return {"label": "Lift Guitar from Studio Cradle [E]", "pos": Vector3(17.8, 1.1, 23.1), "building": "studio"}
 	var station: Dictionary = THERMAL_STATIONS[id]
 	var target: Vector3 = station["pos"]
 	target.y += .95
