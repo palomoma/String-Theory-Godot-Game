@@ -115,6 +115,58 @@ var _telemetry_lbl: Label
 var _safeguard_lbl: Label
 var _equation_card: EquationCard
 var _complete_btn: Button
+var _intro_overlay: PanelContainer
+var _intro_title: Label
+var _intro_sub: Label
+var _intro_bullets: Label
+
+const MISSION_BULLETS: Dictionary = {
+	2: {
+		"title": "MISSION 2: GETTING IN TUNE",
+		"sub": "Ideal Vibrating String & Mechanical Tension",
+		"bullets": "• Frequency depends on tension F, speaking length L, and mass per length mu:\n  f = (1 / 2L) * sqrt(F / mu)\n• Tightening a peg increases string tension F and raises pitch f.\n• Pitch error is measured in cents (1200 cents = 1 octave; +-3 cents is concert ready).\n• Floating bridges share tension, so tuning one string shifts the others.\n• What you will do: Pluck each string, check the oscilloscope, and spin its tuning peg CW or CCW until all 6 strings are centered."
+	},
+	3: {
+		"title": "MISSION 3: FROZEN GUITAR RECOVERY",
+		"sub": "Thermal Contraction & Asymmetric Warm-Up",
+		"bullets": "• Cooling contracts both metal strings and the wood neck, but at different rates.\n• Thin steel strings have tiny thermal mass, so they warm up in seconds.\n• Thick wood necks hold cold much longer, causing pitch to drift while recovering.\n• Formula: thermal strain = alpha * delta T.\n• What you will do: Pluck the chilled guitar, read the neck temperature probe, and compare E4, E2, and neck recovery."
+	},
+	4: {
+		"title": "MISSION 4: HEAT CHAMBER ENERGY AUDIT",
+		"sub": "First Law of Thermodynamics on a Guitar",
+		"bullets": "• Heat added to the guitar changes its internal energy: Q = delta U (no shaft work).\n• Different materials absorb heat according to their mass and specific heat capacity.\n• Heating relaxes tension across metal strings, shifting pitch flat until equilibrium.\n• Floating and locking hardware react differently when retuned at elevated temperature.\n• What you will do: Expose your guitar to warm chamber air, track energy flow, and retune safely."
+	},
+	5: {
+		"title": "MISSION 5: RAPID THERMAL TRANSIENT",
+		"sub": "Convection, Thermal Time Constants & Overshoot",
+		"bullets": "• Sudden airflow blasts drive rapid convective heat transfer (h * A * delta T).\n• Strings respond almost instantly while the wood neck lags far behind.\n• That mismatch creates a temporary peak pitch error before the guitar settles.\n• Comparing transient peak drift vs final settled drift reveals real thermal lag.\n• What you will do: Pluck a baseline note, send the cold guitar through the airflow cycle, and log its worst drift vs final note."
+	},
+	6: {
+		"title": "MISSION 6: LIVE CONCERT EMERGENCY",
+		"sub": "Stage Heat Loads Under Time Pressure",
+		"bullets": "• Stage spotlights deliver continuous radiative and convective heating during a set.\n• Even a well-tuned guitar drifts noticeably between sound-check and the encore.\n• Knowing whether your guitar drifts sharp or flat lets you retune quickly.\n• Locking nuts require bridge fine tuners unless you release the clamp first.\n• What you will do: Pluck a sound-check note, watch stage heating push pitch off center, and retune before the deadline."
+	},
+	7: {
+		"title": "MISSION 7: RADIATION IN A VACUUM",
+		"sub": "Stefan-Boltzmann Heat Transfer (T^4)",
+		"bullets": "• Without air, convection disappears and radiation dominates: Q_rad = epsilon * sigma * A * (T^4 - T_env^4).\n• Absolute temperature in Kelvin must always be used for radiation math.\n• Surface emissivity and shutter exposure directly govern how fast the strings heat up.\n• Matching two trials isolates the effect of shielding vs direct radiative load.\n• What you will do: Run matched open and closed shutter trials in vacuum and compare energy and pitch readouts."
+	},
+	8: {
+		"title": "MISSION 8: STRING ALLOY A/B TEST",
+		"sub": "Material Selection & Low-CTE Engineering",
+		"bullets": "• Coefficient of thermal expansion (CTE, alpha) controls how much a wire stretches or shrinks with temperature.\n• Nickel-plated steel (~11.5 ppm/K) drifts noticeably across temperature swings.\n• Invar-36 (~1.2 ppm/K) cuts thermal string strain dramatically while keeping the same guitar geometry.\n• Holding every other component constant guarantees a fair scientific A/B test.\n• What you will do: Run the nickel-steel reference trial, fit the Invar-36 core set, and compare peak pitch error."
+	},
+	9: {
+		"title": "MISSION 9: PASSIVE STABILITY & ORBITAL SYNTHESIS",
+		"sub": "System-Level Thermal Engineering",
+		"bullets": "• Combining low-CTE strings, stable neck materials, and bridge compensation minimizes net drift.\n• Extreme orbital hot and cold cycles expose weak links in a guitar build.\n• Every part trades off mass, stiffness, thermal expansion, and playability.\n• A valid engineering design must pass all four matched heating and cooling legs.\n• What you will do: Evaluate candidate hardware builds across all four orbital legs and inspect bridge response."
+	},
+	10: {
+		"title": "MISSION 10: ZERO-TOOL THERMAL LOCK DESIGN",
+		"sub": "Passive Compensation & Final Design Challenge",
+		"bullets": "• Active retuning works, but passive mechanical compensation keeps pitch steady automatically.\n• Flexure stiffness and linkage gain can be tuned to cancel thermal strain.\n• Over-compensating swings drift the opposite direction, while under-compensating leaves drift.\n• Goal: minimize peak pitch error across a full hot and cold cycle without tools.\n• What you will do: Select compensation hardware, adjust flexure compliance with the slider, and verify stability."
+	},
+}
 
 
 func _ready() -> void:
@@ -440,6 +492,63 @@ func _ready() -> void:
 	)
 	right.add_child(_complete_btn)
 
+	# Full-panel pre-mission learning briefing overlay (shown before each mission starts)
+	_intro_overlay = PanelContainer.new()
+	_intro_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var intro_style := AcademyTheme.glass_panel(Color(0.05, 0.06, 0.08, 0.98), AcademyTheme.GOLD, 2, 16, 42, 34, 0.72, 32)
+	_intro_overlay.add_theme_stylebox_override("panel", intro_style)
+	_intro_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_intro_overlay)
+
+	var iv := VBoxContainer.new()
+	iv.alignment = BoxContainer.ALIGNMENT_CENTER
+	iv.add_theme_constant_override("separation", 16)
+	_intro_overlay.add_child(iv)
+
+	var badge := Label.new()
+	badge.text = "PRE-MISSION BRIEFING  ·  USC AME 310"
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.add_theme_font_size_override("font_size", 12)
+	badge.add_theme_color_override("font_color", AcademyTheme.CYAN)
+	iv.add_child(badge)
+
+	_intro_title = Label.new()
+	_intro_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_intro_title.add_theme_font_size_override("font_size", 28)
+	_intro_title.add_theme_color_override("font_color", AcademyTheme.GOLD)
+	iv.add_child(_intro_title)
+
+	_intro_sub = Label.new()
+	_intro_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_intro_sub.add_theme_font_size_override("font_size", 15)
+	_intro_sub.add_theme_color_override("font_color", AcademyTheme.MUTED)
+	iv.add_child(_intro_sub)
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", AcademyTheme.panel(AcademyTheme.CARD, AcademyTheme.EDGE, 1, 10, 26, 22))
+	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	card.custom_minimum_size = Vector2(780, 0)
+	iv.add_child(card)
+
+	_intro_bullets = Label.new()
+	_intro_bullets.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_intro_bullets.add_theme_font_size_override("font_size", 15)
+	_intro_bullets.add_theme_color_override("font_color", AcademyTheme.TEXT)
+	_intro_bullets.add_theme_constant_override("line_spacing", 8)
+	card.add_child(_intro_bullets)
+
+	var start_m_btn := Button.new()
+	start_m_btn.text = "Start Mission"
+	start_m_btn.custom_minimum_size = Vector2(240, 46)
+	start_m_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	AcademyTheme.guide(start_m_btn, true)
+	start_m_btn.pressed.connect(func() -> void:
+		AudioManager.play_click()
+		_intro_overlay.visible = false
+	)
+	iv.add_child(start_m_btn)
+	_intro_overlay.visible = false
+
 	_update_coach_text()
 
 
@@ -542,6 +651,7 @@ func load_purchased_guitar(spec_or_path: Variant) -> void:
 	_header_title.text = "M2 · Physical Guitar Tuner"
 	if _objective_lbl != null:
 		_objective_lbl.text = str(MISSION_BRIEFS[2])
+	_show_mission_intro(2)
 	_close_btn.text = "Step Back [Esc]"
 	_complete_btn.visible = true
 	for c in _guitar_orient.get_children():
@@ -638,6 +748,16 @@ func load_purchased_guitar(spec_or_path: Variant) -> void:
 	_refresh_guidance_ui()
 
 
+func _show_mission_intro(mission_id: int) -> void:
+	if _intro_overlay == null:
+		return
+	var info: Dictionary = MISSION_BULLETS.get(mission_id, MISSION_BULLETS[2])
+	_intro_title.text = str(info["title"])
+	_intro_sub.text = str(info["sub"])
+	_intro_bullets.text = str(info["bullets"])
+	_intro_overlay.visible = true
+
+
 func _spin_dial(dc: float) -> void:
 	_dial_angle += dc * 0.09
 	if _dial_ctrl != null:
@@ -693,6 +813,7 @@ func open_thermal_lab(mission: Dictionary, spec: Dictionary, server_url: String)
 	_header_title.text = "M%d · %s" % [mid, str(mission.get("title", "Thermal Lab"))]
 	if _objective_lbl != null and MISSION_BRIEFS.has(mid):
 		_objective_lbl.text = str(MISSION_BRIEFS[mid])
+	_show_mission_intro(mid)
 	_close_btn.text = "Leave bench [Esc]"
 	_pred_box.hide()
 	_complete_btn.hide()
