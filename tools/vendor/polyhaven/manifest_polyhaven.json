@@ -1,0 +1,304 @@
+{
+  "textures": {
+    "asphalt": {
+      "polyhaven_id": "asphalt_02",
+      "url": "https://polyhaven.com/a/asphalt_02",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/asphalt/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/asphalt/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/asphalt/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/asphalt/ao.jpg"
+      }
+    },
+    "concrete": {
+      "polyhaven_id": "brushed_concrete",
+      "url": "https://polyhaven.com/a/brushed_concrete",
+      "authors": {
+        "Dario Barresi": "Processing",
+        "Dimitrios Savva": "Photography"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/concrete/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/concrete/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/concrete/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/concrete/ao.jpg"
+      }
+    },
+    "brick": {
+      "polyhaven_id": "brick_wall_005",
+      "url": "https://polyhaven.com/a/brick_wall_005",
+      "authors": {
+        "Dario Barresi": "Processing",
+        "Dimitrios Savva": "Photography"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/brick/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/brick/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/brick/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/brick/ao.jpg"
+      }
+    },
+    "stucco": {
+      "polyhaven_id": "grey_plaster",
+      "url": "https://polyhaven.com/a/grey_plaster",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/stucco/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/stucco/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/stucco/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/stucco/ao.jpg"
+      }
+    },
+    "hardwood": {
+      "polyhaven_id": "laminate_floor_02",
+      "url": "https://polyhaven.com/a/laminate_floor_02",
+      "authors": {
+        "Dario Barresi": "Processing",
+        "Charlotte Baglioni": "photography"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/hardwood/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/hardwood/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/hardwood/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/hardwood/ao.jpg"
+      }
+    },
+    "tile": {
+      "polyhaven_id": "checkered_pavement_tiles",
+      "url": "https://polyhaven.com/a/checkered_pavement_tiles",
+      "authors": {
+        "Amal Kumar": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/tile/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/tile/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/tile/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/tile/ao.jpg"
+      }
+    },
+    "fabric": {
+      "polyhaven_id": "cotton_jersey",
+      "url": "https://polyhaven.com/a/cotton_jersey",
+      "authors": {
+        "colormass": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/fabric/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/fabric/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/fabric/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/fabric/ao.jpg"
+      }
+    },
+    "leather": {
+      "polyhaven_id": "brown_leather",
+      "url": "https://polyhaven.com/a/brown_leather",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/leather/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/leather/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/leather/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/leather/ao.jpg"
+      }
+    },
+    "guitar_wood": {
+      "polyhaven_id": "wood_floor",
+      "url": "https://polyhaven.com/a/wood_floor",
+      "authors": {
+        "Dimitrios Savva": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/guitar_wood/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/guitar_wood/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/guitar_wood/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/guitar_wood/ao.jpg"
+      }
+    },
+    "metal_steel": {
+      "polyhaven_id": "metal_plate",
+      "url": "https://polyhaven.com/a/metal_plate",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/metal_steel/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/metal_steel/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/metal_steel/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/metal_steel/ao.jpg"
+      }
+    },
+    "grass": {
+      "polyhaven_id": "grass_ground",
+      "url": "https://polyhaven.com/a/grass_ground",
+      "authors": {
+        "Charlotte Baglioni": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/grass/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/grass/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/grass/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/grass/ao.jpg"
+      }
+    }
+  },
+  "models": {
+    "ph_palm_tree": {
+      "polyhaven_id": "island_tree_01",
+      "url": "https://polyhaven.com/a/island_tree_01",
+      "authors": {
+        "Rob Tuytel": "scanning, processing",
+        "Rico Cilliers": "cleanup, processing"
+      },
+      "license": "CC0 1.0 Universal",
+      "gltf_path": "tools/vendor/polyhaven/ph_palm_tree/island_tree_01_1k.gltf"
+    },
+    "ph_shade_tree": {
+      "polyhaven_id": "jacaranda_tree",
+      "url": "https://polyhaven.com/a/jacaranda_tree",
+      "authors": {
+        "Rob Tuytel": "guidance",
+        "Rico Cilliers": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "gltf_path": "tools/vendor/polyhaven/ph_shade_tree/jacaranda_tree_1k.gltf"
+    },
+    "ph_street_lamp": {
+      "polyhaven_id": "street_lamp_01",
+      "url": "https://polyhaven.com/a/street_lamp_01",
+      "authors": {
+        "Josh Dean": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "gltf_path": "tools/vendor/polyhaven/ph_street_lamp/street_lamp_01_1k.gltf"
+    },
+    "ph_street_bench": {
+      "polyhaven_id": "modular_street_seating",
+      "url": "https://polyhaven.com/a/modular_street_seating",
+      "authors": {
+        "Stuart Attenborrow": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "gltf_path": "tools/vendor/polyhaven/ph_street_bench/modular_street_seating_1k.gltf"
+    },
+    "ph_fire_hydrant": {
+      "polyhaven_id": "fire_hydrant",
+      "url": "https://polyhaven.com/a/fire_hydrant",
+      "authors": {
+        "Gon\u00e7alo Fel\u00edcio": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "gltf_path": "tools/vendor/polyhaven/ph_fire_hydrant/fire_hydrant_1k.gltf"
+    },
+    "ph_planter_box": {
+      "polyhaven_id": "planter_box_01",
+      "url": "https://polyhaven.com/a/planter_box_01",
+      "authors": {
+        "James Ray Cock": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "gltf_path": "tools/vendor/polyhaven/ph_planter_box/planter_box_01_1k.gltf"
+    },
+    "ph_shrub": {
+      "polyhaven_id": "shrub_01",
+      "url": "https://polyhaven.com/a/shrub_01",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "gltf_path": "tools/vendor/polyhaven/ph_shrub/shrub_01_1k.gltf"
+    },
+    "ph_sofa": {
+      "polyhaven_id": "sofa_03",
+      "url": "https://polyhaven.com/a/sofa_03",
+      "authors": {
+        "Fran Calvente": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "gltf_path": "tools/vendor/polyhaven/ph_sofa/sofa_03_1k.gltf"
+    },
+    "ph_coffee_table": {
+      "polyhaven_id": "modern_coffee_table_01",
+      "url": "https://polyhaven.com/a/modern_coffee_table_01",
+      "authors": {
+        "Amin": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "gltf_path": "tools/vendor/polyhaven/ph_coffee_table/modern_coffee_table_01_1k.gltf"
+    },
+    "ph_desk": {
+      "polyhaven_id": "metal_office_desk",
+      "url": "https://polyhaven.com/a/metal_office_desk",
+      "authors": {
+        "Ulan Cabanilla": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "gltf_path": "tools/vendor/polyhaven/ph_desk/metal_office_desk_1k.gltf"
+    },
+    "ph_desk_lamp": {
+      "polyhaven_id": "desk_lamp_arm_01",
+      "url": "https://polyhaven.com/a/desk_lamp_arm_01",
+      "authors": {
+        "Yann Kervran": "Rigging",
+        "Kuutti Siitonen": "Modeling & texturing"
+      },
+      "license": "CC0 1.0 Universal",
+      "gltf_path": "tools/vendor/polyhaven/ph_desk_lamp/desk_lamp_arm_01_1k.gltf"
+    },
+    "ph_lounge_chair": {
+      "polyhaven_id": "mid_century_lounge_chair",
+      "url": "https://polyhaven.com/a/mid_century_lounge_chair",
+      "authors": {
+        "Kuutti Siitonen": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "gltf_path": "tools/vendor/polyhaven/ph_lounge_chair/mid_century_lounge_chair_1k.gltf"
+    },
+    "ph_potted_plant": {
+      "polyhaven_id": "potted_plant_02",
+      "url": "https://polyhaven.com/a/potted_plant_02",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "gltf_path": "tools/vendor/polyhaven/ph_potted_plant/potted_plant_02_1k.gltf"
+    },
+    "ph_bookshelf": {
+      "polyhaven_id": "wooden_bookshelf_worn",
+      "url": "https://polyhaven.com/a/wooden_bookshelf_worn",
+      "authors": {
+        "Ulan Cabanilla": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "gltf_path": "tools/vendor/polyhaven/ph_bookshelf/wooden_bookshelf_worn_1k.gltf"
+    }
+  },
+  "hdris": {
+    "socal_day_1k.hdr": {
+      "polyhaven_id": "citrus_orchard_puresky",
+      "url": "https://polyhaven.com/a/citrus_orchard_puresky",
+      "authors": {
+        "Dimitrios Savva": "Photography",
+        "Jarod Guest": "Processing"
+      },
+      "license": "CC0 1.0 Universal"
+    }
+  }
+}

@@ -16,3 +16,6 @@ Thumbs.db
 .DS_Store
 *.log
 *.tmp
+
+# Raw downloaded CC0 vendor source files (re-fetchable via tools/fetch_polyhaven_benchmark.py)
+tools/vendor/polyhaven/*/
