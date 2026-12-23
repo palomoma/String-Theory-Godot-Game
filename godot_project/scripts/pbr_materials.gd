@@ -98,6 +98,50 @@ static func get_preset(name: String) -> StandardMaterial3D:
 			return get_material("leather", Color(0.85, 0.80, 0.76), 1.10, false, 0.85, 0.0, 0.55)
 		"guitar_wood":
 			return get_material("guitar_wood", Color(0.92, 0.82, 0.72), 1.15, false, 0.62, 0.0, 0.50)
+		"tonewood_walnut":
+			return get_material("tonewood_walnut", Color(0.88, 0.80, 0.74), 1.25, false, 0.42, 0.0, 0.45)
+		"bark":
+			return get_material("bark", Color(0.92, 0.90, 0.88), 0.90, false, 0.98, 0.0, 0.95)
+		"bark_shade":
+			return get_material("bark_shade", Color(0.92, 0.90, 0.88), 0.85, false, 0.96, 0.0, 0.92)
+		"painted_wall":
+			return get_material("painted_wall", Color(1.04, 1.02, 0.99), 0.52, true, 0.88, 0.0, 0.28)
+		"soil":
+			return get_material("soil", Color(0.88, 0.84, 0.80), 0.55, true, 0.98, 0.0, 0.90)
+		"leaves":
+			return get_material("leaves", Color(0.85, 0.94, 0.82), 0.70, true, 0.86, 0.0, 0.72)
+		"aluminum":
+			var al := get_material("metal_steel", Color(0.84, 0.86, 0.89), 1.20, true, 0.34, 0.90, 0.24)
+			al.anisotropy_enabled = true
+			al.anisotropy = 0.55
+			return al
+		"chrome":
+			var ch := StandardMaterial3D.new()
+			ch.albedo_color = Color(0.91, 0.93, 0.95)
+			ch.metallic = 0.98
+			ch.roughness = 0.09
+			ch.clearcoat_enabled = true
+			ch.clearcoat = 0.45
+			ch.clearcoat_roughness = 0.06
+			return ch
+		"nickel":
+			var nk := StandardMaterial3D.new()
+			nk.albedo_color = Color(0.88, 0.86, 0.81)
+			nk.metallic = 0.94
+			nk.roughness = 0.16
+			return nk
+		"plastic":
+			var pl := StandardMaterial3D.new()
+			pl.albedo_color = Color(0.14, 0.15, 0.17)
+			pl.metallic = 0.02
+			pl.roughness = 0.34
+			return pl
+		"rubber":
+			var rb := StandardMaterial3D.new()
+			rb.albedo_color = Color(0.06, 0.06, 0.07)
+			rb.metallic = 0.0
+			rb.roughness = 0.92
+			return rb
 		"steel":
 			return get_material("metal_steel", Color(0.86, 0.88, 0.90), 0.85, true, 0.42, 0.88, 0.45)
 		"grass":

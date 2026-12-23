@@ -35,6 +35,9 @@ var _head_pitch: float = 0.0
 
 var _materials: Dictionary = {} # String -> Array[StandardMaterial3D]
 var _head_att: BoneAttachment3D = null
+var _held_guitar: Node3D = null
+var _held_strap: Node3D = null
+var _holding_guitar: bool = false
 
 # Natural roaming AI within each character's own area
 var _roam_enabled: bool = false
@@ -220,11 +223,74 @@ func enable_roaming(home_pos: Vector3, radius: float = 2.2, speed: float = 0.85)
 
 func set_talking(talking: bool) -> void:
 	_is_talking = talking
-	play_anim("Talk" if talking else "Idle")
+	if _holding_guitar:
+		play_anim("Guitar_Hold")
+	else:
+		play_anim("Talk" if talking else "Idle")
 
 
-func play_anim(anim_name: String) -> void:
-	if _anim == null or _current_anim == anim_name:
+func set_held_guitar(spec: Dictionary, playing: bool = false) -> void:
+	if _held_guitar != null:
+		_held_guitar.queue_free()
+		_held_guitar = null
+	if _held_strap != null:
+		_held_strap.queue_free()
+		_held_strap = null
+	_holding_guitar = not spec.is_empty()
+	if not _holding_guitar:
+		play_anim("Idle")
+		return
+	var packed := load(str(spec.get("glb", "res://assets/models/guitar_strat.glb"))) as PackedScene
+	if packed != null:
+		_held_guitar = packed.instantiate() as Node3D
+		if _held_guitar != null:
+			GuitarCatalog.apply_visual_spec(_held_guitar, spec)
+			_held_guitar.position = Vector3(-0.17, 0.99, 0.215)
+			_held_guitar.rotation_degrees = Vector3(-4.0, -7.1, -60.2)
+			add_child(_held_guitar)
+			_build_npc_strap()
+	play_anim("Guitar_Play" if playing else "Guitar_Hold", true)
+
+
+func _build_npc_strap() -> void:
+	_held_strap = Node3D.new()
+	_held_strap.name = "GuitarStrap"
+	add_child(_held_strap)
+	var strap_m := StandardMaterial3D.new()
+	strap_m.albedo_color = Color(0.11, 0.08, 0.07)
+	strap_m.roughness = 0.78
+	var add_seg := func(p0: Vector3, p1: Vector3, thick: float = 0.012, width: float = 0.048) -> void:
+		var seg := p1 - p0
+		var len_s := seg.length()
+		if len_s < 0.01:
+			return
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(width, len_s, thick)
+		mi.mesh = bm
+		mi.material_override = strap_m
+		mi.position = 0.5 * (p0 + p1)
+		_held_strap.add_child(mi)
+		mi.look_at_from_position(mi.position, p1, Vector3.UP)
+		mi.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+	# Continuous leather strap from StrapFront marker -> over left shoulder -> StrapBack marker
+	var sf := _held_guitar.find_child("Attach_StrapFront", true, false) as Node3D
+	var sb := _held_guitar.find_child("Attach_StrapBack", true, false) as Node3D
+	var p_front := to_local(sf.global_position) if sf != null else Vector3(0.08, 1.18, 0.16)
+	var p_back := to_local(sb.global_position) if sb != null else Vector3(-0.18, 0.99, 0.21)
+	var p_sh_f := Vector3(0.12, 1.44, 0.11)
+	var p_sh_t := Vector3(0.13, 1.49, 0.01)
+	var p_sh_b := Vector3(0.11, 1.42, -0.10)
+	var p_waist := Vector3(-0.04, 1.08, -0.14)
+	add_seg.call(p_front, p_sh_f)
+	add_seg.call(p_sh_f, p_sh_t)
+	add_seg.call(p_sh_t, p_sh_b)
+	add_seg.call(p_sh_b, p_waist)
+	add_seg.call(p_waist, p_back)
+
+
+func play_anim(anim_name: String, instant: bool = false) -> void:
+	if _anim == null or (_current_anim == anim_name and not instant):
 		return
 	var resolved := ""
 	for candidate in _anim.get_animation_list():
@@ -237,7 +303,7 @@ func play_anim(anim_name: String) -> void:
 		var anim_res := _anim.get_animation(resolved)
 		if anim_res != null:
 			anim_res.loop_mode = Animation.LOOP_LINEAR
-		var blend := 0.48 if not _current_anim.is_empty() else 0.0
+		var blend := 0.0 if (instant or _current_anim.is_empty()) else 0.48
 		_anim.play(resolved, blend)
 		_current_anim = anim_name
 

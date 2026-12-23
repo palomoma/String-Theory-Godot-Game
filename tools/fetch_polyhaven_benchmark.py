@@ -27,6 +27,17 @@ TEXTURES = {
     "guitar_wood": "wood_floor",
     "metal_steel": "metal_plate",
     "grass": "grass_ground",
+    "tonewood_maple": "white_maple_veneer",
+    "tonewood_rosewood": "rosewood_veneer1",
+    "tonewood_mahogany": "sapele_veneer",
+    "tonewood_flame": "flamed_black_veneer",
+    "tonewood_spruce": "fine_grained_wood",
+    "tonewood_walnut": "american_walnut_veneer",
+    "bark": "palm_tree_bark",
+    "bark_shade": "tree_bark_03",
+    "painted_wall": "white_stucco_02",
+    "soil": "farm_soil",
+    "leaves": "forest_leaves_02",
 }
 
 MODELS = {

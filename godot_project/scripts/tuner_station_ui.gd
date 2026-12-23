@@ -634,9 +634,12 @@ func open_thermal_lab(mission: Dictionary, spec: Dictionary, server_url: String)
 			if int(mission["id"]) == 9:
 				var bridge_center := (_thermal_bridge as MeshInstance3D).get_aabb().get_center() if _thermal_bridge is MeshInstance3D else Vector3.ZERO
 				_attach_hitbox(_thermal_bridge, Vector3(.088, .038, .028), "bridge", 0, bridge_center + Vector3(0, -.012, .012))
-		var nut := _guitar_inst.find_child("Nut", true, false) as MeshInstance3D
+		var nut := _guitar_inst.find_child("NutRoot", true, false) as Node3D
+		if nut == null:
+			nut = _guitar_inst.find_child("Nut", true, false) as Node3D
 		if nut != null and int(mission["id"]) in [4, 6]:
-			_attach_hitbox(nut, Vector3(.05, .014, .023), "nut", 0, nut.get_aabb().get_center() + Vector3(0, 0, .011))
+			var nbox := (nut as MeshInstance3D).get_aabb() if nut is MeshInstance3D else AABB(Vector3(-0.024, -0.004, -0.006), Vector3(0.048, 0.008, 0.012))
+			_attach_hitbox(nut, Vector3(.05, .016, .025), "nut", 0, nbox.get_center() + Vector3(0, 0, .011))
 	_thermal_lab.mount(int(mission["id"]), spec.get("gear", {}), server_url)
 	_refresh_guidance_ui()
 

@@ -17,5 +17,6 @@ Thumbs.db
 *.log
 *.tmp
 
-# Raw downloaded CC0 vendor source files (re-fetchable via tools/fetch_polyhaven_benchmark.py)
+# Raw downloaded CC0 vendor source files (re-fetchable via tools/fetch_polyhaven_benchmark.py & tools/fetch_blenderkit_cc0.py)
 tools/vendor/polyhaven/*/
+tools/vendor/blenderkit_cc0/*.blend

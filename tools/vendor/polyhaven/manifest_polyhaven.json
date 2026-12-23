@@ -157,6 +157,161 @@
         "roughness": "godot_project/assets/textures/pbr/grass/roughness.jpg",
         "ao": "godot_project/assets/textures/pbr/grass/ao.jpg"
       }
+    },
+    "tonewood_maple": {
+      "polyhaven_id": "white_maple_veneer",
+      "url": "https://polyhaven.com/a/white_maple_veneer",
+      "authors": {
+        "Jenelle van Heerden": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/tonewood_maple/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/tonewood_maple/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/tonewood_maple/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/tonewood_maple/ao.jpg"
+      }
+    },
+    "tonewood_rosewood": {
+      "polyhaven_id": "rosewood_veneer1",
+      "url": "https://polyhaven.com/a/rosewood_veneer1",
+      "authors": {
+        "Jenelle van Heerden": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/tonewood_rosewood/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/tonewood_rosewood/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/tonewood_rosewood/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/tonewood_rosewood/ao.jpg"
+      }
+    },
+    "tonewood_mahogany": {
+      "polyhaven_id": "sapele_veneer",
+      "url": "https://polyhaven.com/a/sapele_veneer",
+      "authors": {
+        "Jenelle van Heerden": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/tonewood_mahogany/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/tonewood_mahogany/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/tonewood_mahogany/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/tonewood_mahogany/ao.jpg"
+      }
+    },
+    "tonewood_flame": {
+      "polyhaven_id": "flamed_black_veneer",
+      "url": "https://polyhaven.com/a/flamed_black_veneer",
+      "authors": {
+        "Jenelle van Heerden": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/tonewood_flame/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/tonewood_flame/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/tonewood_flame/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/tonewood_flame/ao.jpg"
+      }
+    },
+    "tonewood_spruce": {
+      "polyhaven_id": "fine_grained_wood",
+      "url": "https://polyhaven.com/a/fine_grained_wood",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/tonewood_spruce/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/tonewood_spruce/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/tonewood_spruce/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/tonewood_spruce/ao.jpg"
+      }
+    },
+    "tonewood_walnut": {
+      "polyhaven_id": "american_walnut_veneer",
+      "url": "https://polyhaven.com/a/american_walnut_veneer",
+      "authors": {
+        "Jenelle van Heerden": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/tonewood_walnut/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/tonewood_walnut/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/tonewood_walnut/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/tonewood_walnut/ao.jpg"
+      }
+    },
+    "bark": {
+      "polyhaven_id": "palm_tree_bark",
+      "url": "https://polyhaven.com/a/palm_tree_bark",
+      "authors": {
+        "Dimitrios Savva": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/bark/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/bark/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/bark/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/bark/ao.jpg"
+      }
+    },
+    "bark_shade": {
+      "polyhaven_id": "tree_bark_03",
+      "url": "https://polyhaven.com/a/tree_bark_03",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/bark_shade/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/bark_shade/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/bark_shade/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/bark_shade/ao.jpg"
+      }
+    },
+    "painted_wall": {
+      "polyhaven_id": "white_stucco_02",
+      "url": "https://polyhaven.com/a/white_stucco_02",
+      "authors": {
+        "Dimitrios Savva": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/painted_wall/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/painted_wall/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/painted_wall/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/painted_wall/ao.jpg"
+      }
+    },
+    "soil": {
+      "polyhaven_id": "farm_soil",
+      "url": "https://polyhaven.com/a/farm_soil",
+      "authors": {
+        "Amal Kumar": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/soil/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/soil/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/soil/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/soil/ao.jpg"
+      }
+    },
+    "leaves": {
+      "polyhaven_id": "forest_leaves_02",
+      "url": "https://polyhaven.com/a/forest_leaves_02",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0 1.0 Universal",
+      "maps": {
+        "albedo": "godot_project/assets/textures/pbr/leaves/albedo.jpg",
+        "normal": "godot_project/assets/textures/pbr/leaves/normal.jpg",
+        "roughness": "godot_project/assets/textures/pbr/leaves/roughness.jpg",
+        "ao": "godot_project/assets/textures/pbr/leaves/ao.jpg"
+      }
     }
   },
   "models": {

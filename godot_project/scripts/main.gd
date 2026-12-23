@@ -4,6 +4,7 @@ var _player: PlayerController
 var _hud: WorldHUD
 var _thermo: ThermoClient
 var _sun: DirectionalLight3D
+var _world_env: WorldEnvironment
 var _pause_panel: PanelContainer
 var _pause_settings_panel: PanelContainer
 var _home_stand_anchor: Node3D
@@ -49,7 +50,8 @@ var _aerial_orbit_t: float = 0.0
 var _wake_skip_pressed: bool = false
 
 func _stand_pose() -> Transform3D:
-	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(-12.0), 0.0, 0.0)), Vector3(0.0, 0.076, 0.090))
+	# Bottom centered in lower cradles (z=+0.112), back leaning -12 deg to kiss foam BackYoke cleanly
+	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(-12.0), 0.0, 0.0)), Vector3(0.0, 0.064, 0.112))
 
 
 func _case_guitar_pose() -> Transform3D:
@@ -504,9 +506,20 @@ func _held_case_pose() -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(-18.0), deg_to_rad(-72.0), deg_to_rad(12.0))).scaled(Vector3.ONE * 0.42), Vector3(0.0, -0.22, 0.0))
 
 
+func _fp_rig_transform() -> Transform3D:
+	# Exact camera-projected chest-arm rig: RH at (+0.06, -0.24, -0.46), LH at (-0.24, -0.08, -0.43)
+	var b := Basis.from_euler(Vector3(deg_to_rad(-34.0), deg_to_rad(165.0), 0.0)).scaled(Vector3.ONE * 0.78)
+	return Transform3D(b, Vector3(-0.17, -0.752, -0.156))
+
+
 func _held_guitar_pose() -> Transform3D:
-	# Authentic first-person POV guitar playing pose across chest/lap (neck sweeps left, front tilted up toward eyes!)
-	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(-44.0), deg_to_rad(14.0), deg_to_rad(82.0))).scaled(Vector3.ONE * 0.72), Vector3(-0.18, -0.04, 0.12))
+	# Exact Blender-solved guitar transform composed inside _fp_rig_transform() so hands stay locked on neck & strings
+	var rig := _fp_rig_transform()
+	var g_local := Transform3D(
+		Basis.from_euler(Vector3(deg_to_rad(-4.0), deg_to_rad(-7.1), deg_to_rad(-60.2))),
+		Vector3(-0.17, 1.00, 0.215)
+	)
+	return rig * g_local
 
 
 func _sync_fp_arms(show_arms: bool) -> void:
@@ -517,32 +530,60 @@ func _sync_fp_arms(show_arms: bool) -> void:
 		_fp_arms = Node3D.new()
 		_fp_arms.name = "FirstPersonGuitarArms"
 		anchor.add_child(_fp_arms)
-		var sleeve_m := _mat(GameState.jacket_color, 0.78, 0.0)
-		var skin_m := _mat(GameState.skin_color, 0.60, 0.0)
-		var add_part := func(sz: Vector3, pos: Vector3, rot: Vector3, mat: Material, is_cyl: bool = false) -> void:
-			var mi := MeshInstance3D.new()
-			if is_cyl:
-				var cm := CylinderMesh.new()
-				cm.top_radius = sz.x
-				cm.bottom_radius = sz.y
-				cm.height = sz.z
-				mi.mesh = cm
-			else:
-				var bm := BoxMesh.new()
-				bm.size = sz
-				mi.mesh = bm
-			mi.material_override = mat
-			mi.position = pos
-			mi.rotation_degrees = rot
-			_fp_arms.add_child(mi)
-		# Left fretting forearm & fingers wrapping snugly around the guitar neck!
-		add_part.call(Vector3(0.036, 0.044, 0.28), Vector3(-0.56, -0.14, 0.22), Vector3(68.0, -22.0, 12.0), sleeve_m, true)
-		add_part.call(Vector3(0.062, 0.030, 0.068), Vector3(-0.52, -0.03, 0.10), Vector3(-22.0, 14.0, 10.0), skin_m, false)
-		# Right strumming forearm & hand resting directly over the strings/pickups!
-		add_part.call(Vector3(0.036, 0.044, 0.28), Vector3(-0.14, -0.14, 0.23), Vector3(70.0, 20.0, -14.0), sleeve_m, true)
-		add_part.call(Vector3(0.064, 0.028, 0.072), Vector3(-0.20, -0.02, 0.10), Vector3(-34.0, -10.0, -8.0), skin_m, false)
+		var arms_holder := Node3D.new()
+		arms_holder.transform = _fp_rig_transform()
+		_fp_arms.add_child(arms_holder)
+		var packed := load("res://assets/models/fp_guitar_arms.glb") as PackedScene
+		if packed != null:
+			var rig := packed.instantiate() as Node3D
+			if rig != null:
+				arms_holder.add_child(rig)
+				_tint_fp_arms(rig)
+				var ap := rig.find_child("AnimationPlayer", true, false) as AnimationPlayer
+				if ap != null:
+					for cand in ap.get_animation_list():
+						if str(cand).to_lower().contains("guitar_play"):
+							var res := ap.get_animation(cand)
+							if res != null:
+								res.loop_mode = Animation.LOOP_LINEAR
+							ap.play(cand, 0.0)
+							break
+		# Subtle leather guitar strap running in camera/anchor space from upper strap horn back over left shoulder
+		var strap_m: Material = PBRMaterials.get_preset("leather") if GameState.realism_mode else _mat(Color(0.11, 0.08, 0.07), 0.78, 0.0)
+		var strap := MeshInstance3D.new()
+		var sm := BoxMesh.new()
+		sm.size = Vector3(0.034, 0.007, 0.40)
+		strap.mesh = sm
+		strap.material_override = strap_m
+		strap.position = Vector3(-0.23, -0.02, -0.18)
+		strap.rotation_degrees = Vector3(44.0, -10.0, 12.0)
+		_fp_arms.add_child(strap)
 	if _fp_arms != null:
 		_fp_arms.visible = show_arms
+		if show_arms:
+			_tint_fp_arms(_fp_arms)
+
+
+func _tint_fp_arms(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			for s_idx in range(mi.mesh.get_surface_count()):
+				var mat := mi.get_active_material(s_idx) as StandardMaterial3D
+				if mat == null:
+					continue
+				var mn := str(mat.resource_name)
+				if mn.begins_with("Mat_Skin") or mn.begins_with("Mat_Jacket") or mn.begins_with("Mat_Shirt"):
+					var dup := mat.duplicate() as StandardMaterial3D
+					if mn.begins_with("Mat_Skin"):
+						dup.albedo_color = GameState.skin_color
+					elif mn.begins_with("Mat_Jacket"):
+						dup.albedo_color = GameState.jacket_color
+					elif mn.begins_with("Mat_Shirt"):
+						dup.albedo_color = GameState.shirt_color
+					mi.set_surface_override_material(s_idx, dup)
+	for c in node.get_children():
+		_tint_fp_arms(c)
 
 
 func _ensure_props(spec: Dictionary) -> void:
@@ -767,11 +808,49 @@ func _refresh_guitar_props(spec: Dictionary, animate: bool = false) -> void:
 
 func _apply_graphics_preset() -> void:
 	var q := clampi(GameState.graphics_quality, 0, 2)
+	var rm := RenderingServer.get_current_rendering_method()
+	var is_forward := rm == "forward_plus"
 	if _sun != null:
-		_sun.shadow_enabled = q >= 2
+		_sun.shadow_enabled = q >= 1
+		if q >= 2:
+			_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+			_sun.directional_shadow_max_distance = 68.0
+			_sun.shadow_blur = 1.8
+		elif q == 1:
+			_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			_sun.directional_shadow_max_distance = 45.0
+			_sun.shadow_blur = 1.4
+	if _world_env != null and _world_env.environment != null:
+		var e := _world_env.environment
+		if q <= 0:
+			e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+			e.glow_enabled = false
+			e.ssao_enabled = false
+			e.ssr_enabled = false
+			e.ssil_enabled = false
+		elif q == 1:
+			e.tonemap_mode = Environment.TONE_MAPPER_ACES
+			e.tonemap_exposure = 1.03
+			e.glow_enabled = GameState.hyper_real
+			e.glow_intensity = 0.25 if GameState.hyper_real else 0.14
+			e.ssao_enabled = false
+			e.ssr_enabled = false
+			e.ssil_enabled = false
+		else:
+			e.tonemap_mode = Environment.TONE_MAPPER_ACES
+			e.tonemap_exposure = 1.06
+			e.glow_enabled = true
+			e.glow_intensity = 0.36 if GameState.hyper_real else 0.20
+			e.glow_bloom = 0.14 if GameState.hyper_real else 0.06
+			e.ssao_enabled = is_forward
+			e.ssao_radius = 0.95
+			e.ssao_intensity = 1.35
+			e.ssr_enabled = is_forward
+			e.ssr_max_steps = 32
+			e.ssil_enabled = is_forward
 	var vp := get_viewport()
 	if vp != null:
-		vp.msaa_3d = Viewport.MSAA_DISABLED if q <= 1 else Viewport.MSAA_2X
+		vp.msaa_3d = Viewport.MSAA_DISABLED if q <= 0 else (Viewport.MSAA_2X if q == 1 else Viewport.MSAA_4X)
 
 
 func _build_pause_menu() -> void:
@@ -968,7 +1047,7 @@ func _open_pause_menu() -> void:
 
 
 func _setup_lighting() -> void:
-	var env := WorldEnvironment.new()
+	_world_env = WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
@@ -991,24 +1070,30 @@ func _setup_lighting() -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.82, 0.87, 0.92)
-	e.fog_density = 0.0022
-	if GameState.hyper_real:
-		e.tonemap_mode = Environment.TONE_MAPPER_ACES
-		e.tonemap_exposure = 1.06
-		e.glow_enabled = true
-		e.glow_intensity = 0.42
-		e.glow_bloom = 0.18
-	env.environment = e
-	add_child(env)
+	e.fog_density = 0.0020
+	_world_env.environment = e
+	add_child(_world_env)
 
 	_sun = DirectionalLight3D.new()
 	_sun.rotation_degrees = Vector3(-44.0, -28.0, 0.0)
 	_sun.light_energy = 1.02
 	_sun.light_color = Color(1.0, 0.95, 0.86)
-	_sun.shadow_enabled = (GameState.graphics_quality >= 2)
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	_sun.directional_shadow_max_distance = 40.0
 	add_child(_sun)
+	_apply_graphics_preset()
+
+	# Reflection probes for glossy showroom guitars/lacquer & university studio
+	for rp_cfg in [
+		["ShopReflectionProbe", Vector3(13.0, 2.8, -4.0), Vector3(22.0, 8.0, 18.0)],
+		["StudioReflectionProbe", Vector3(16.0, 2.6, 20.8), Vector3(14.0, 6.0, 14.0)],
+	]:
+		var rp := ReflectionProbe.new()
+		rp.name = str(rp_cfg[0])
+		rp.position = rp_cfg[1] as Vector3
+		rp.size = rp_cfg[2] as Vector3
+		rp.update_mode = ReflectionProbe.UPDATE_ONCE
+		rp.interior = true
+		rp.intensity = 0.85
+		add_child(rp)
 
 
 func _build_district_streets_and_landscaping() -> void:
@@ -1531,14 +1616,14 @@ func _build_guitar_store() -> void:
 	for i in range(12):
 		var spec: Dictionary = _shop_catalog[i]
 		var gx := -8.25 + float(i) * 1.50
-		var mnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(gx, 2.45, -7.20), Vector3.ZERO)
+		var mnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(gx, 2.265, -7.20), Vector3.ZERO)
 		if mnt != null:
 			add_child(mnt)
-		var g_node := _spawn_glb(str(spec["glb"]), origin + Vector3(gx, 1.40, -7.10), Vector3.ZERO)
+		var g_node := _spawn_glb(str(spec["glb"]), origin + Vector3(gx, 1.48, -7.08), Vector3.ZERO)
 		if g_node != null:
 			GuitarCatalog.apply_visual_spec(g_node, spec)
 			add_child(g_node)
-		_add_guitar_tag(origin + Vector3(gx, 1.06, -7.05), Vector3.ZERO, spec)
+		_add_guitar_tag(origin + Vector3(gx, 1.34, -7.05), Vector3.ZERO, spec)
 		_make_interact_box(
 			"Inspect_" + str(spec["id"]),
 			Vector3(1.15, 1.28, .62),
@@ -1564,7 +1649,7 @@ func _build_guitar_store() -> void:
 		var guitar := _spawn_glb(str(spec["glb"]), pos, Vector3.ZERO)
 		GuitarCatalog.apply_visual_spec(guitar, spec)
 		add_child(guitar)
-		var mount := _spawn_glb("res://assets/models/wall_mount.glb", pos + Vector3(0, .84, -.13), Vector3.ZERO)
+		var mount := _spawn_glb("res://assets/models/wall_mount.glb", pos + Vector3(0, 0.785, -0.12), Vector3.ZERO)
 		add_child(mount)
 		_add_guitar_tag(origin + Vector3(gx, .16, -6.97), Vector3.ZERO, spec)
 		_make_interact_box("Inspect_" + str(spec["id"]), Vector3(1.06, 1.07, .55),
@@ -1576,10 +1661,10 @@ func _build_guitar_store() -> void:
 	for i in range(8):
 		var spec: Dictionary = _shop_catalog[12 + i]
 		var gz := -5.90 + float(i) * 0.88
-		var mnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(-9.68, 2.45, gz), Vector3(0, 90, 0))
+		var mnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(-9.68, 2.185, gz), Vector3(0, 90, 0))
 		if mnt != null:
 			add_child(mnt)
-		var g_node := _spawn_glb(str(spec["glb"]), origin + Vector3(-9.56, 1.40, gz), Vector3(0, 90, 0))
+		var g_node := _spawn_glb(str(spec["glb"]), origin + Vector3(-9.54, 1.40, gz), Vector3(0, 90, 0))
 		if g_node != null:
 			GuitarCatalog.apply_visual_spec(g_node, spec)
 			add_child(g_node)
@@ -1597,10 +1682,10 @@ func _build_guitar_store() -> void:
 	for i in range(8):
 		var spec: Dictionary = _shop_catalog[28 + i]
 		var gz := -5.80 + float(i) * 0.90
-		var mnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(9.68, 2.45, gz), Vector3(0, -90, 0))
+		var mnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(9.68, 2.185, gz), Vector3(0, -90, 0))
 		if mnt != null:
 			add_child(mnt)
-		var g_node := _spawn_glb(str(spec["glb"]), origin + Vector3(9.52, 1.38, gz), Vector3(0, -90, 0))
+		var g_node := _spawn_glb(str(spec["glb"]), origin + Vector3(9.54, 1.38, gz), Vector3(0, -90, 0))
 		if g_node != null:
 			GuitarCatalog.apply_visual_spec(g_node, spec)
 			add_child(g_node)
@@ -1624,7 +1709,7 @@ func _build_guitar_store() -> void:
 		var st := _spawn_glb("res://assets/models/guitar_stand.glb", origin + Vector3(rack_x[i], 0.22, rack_z[i]), Vector3(0, rack_rot[i], 0))
 		if st != null:
 			add_child(st)
-			var g_node := _spawn_glb(str(spec["glb"]), Vector3(0.0, 0.076, 0.090), Vector3(-12.0, 0.0, 0.0))
+			var g_node := _spawn_glb(str(spec["glb"]), _stand_pose().origin, Vector3(-12.0, 0.0, 0.0))
 			if g_node != null:
 				GuitarCatalog.apply_visual_spec(g_node, spec)
 				st.add_child(g_node)
@@ -1808,7 +1893,7 @@ func _build_guitar_store() -> void:
 	for wi in range(6):
 		var gz := -6.1 + float(wi) * 1.32
 		var wspec: Dictionary = _shop_catalog[(36 + wi) % _shop_catalog.size()]
-		var wmnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(-9.68, mez_y + 2.38, gz), Vector3(0, 90, 0))
+		var wmnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(-9.68, mez_y + 2.125, gz), Vector3(0, 90, 0))
 		if wmnt != null:
 			add_child(wmnt)
 		var wg := _spawn_glb(str(wspec["glb"]), origin + Vector3(-9.54, mez_y + 1.34, gz), Vector3(0, 90, 0))
@@ -1819,7 +1904,7 @@ func _build_guitar_store() -> void:
 		_make_interact_box("Inspect2W_%d" % wi, Vector3(0.95, 1.50, 1.05), origin + Vector3(-9.20, mez_y + 1.6, gz), "[E] Inspect %s ($%d)" % [str(wspec["name"]), int(wspec["price"])], func(_actor: Node) -> void: _open_guitar_inspect(wspec))
 
 		var espec: Dictionary = _shop_catalog[(40 + wi) % _shop_catalog.size()]
-		var emnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(9.68, mez_y + 2.38, gz), Vector3(0, -90, 0))
+		var emnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(9.68, mez_y + 2.125, gz), Vector3(0, -90, 0))
 		if emnt != null:
 			add_child(emnt)
 		var eg := _spawn_glb(str(espec["glb"]), origin + Vector3(9.54, mez_y + 1.34, gz), Vector3(0, -90, 0))
@@ -1842,7 +1927,7 @@ func _build_guitar_store() -> void:
 		var ustand := _spawn_glb("res://assets/models/guitar_stand.glb", origin + Vector3(ux, mez_y, uz), Vector3.ZERO)
 		if ustand != null:
 			add_child(ustand)
-			var ug := _spawn_glb(str(uspec["glb"]), Vector3(0.0, 0.076, 0.090), Vector3(-12.0, 0.0, 0.0))
+			var ug := _spawn_glb(str(uspec["glb"]), _stand_pose().origin, Vector3(-12.0, 0.0, 0.0))
 			if ug != null:
 				GuitarCatalog.apply_visual_spec(ug, uspec)
 				ustand.add_child(ug)
@@ -1865,7 +1950,7 @@ func _build_guitar_store() -> void:
 	for vi in range(mini(6, maxi(0, _shop_catalog.size() - 46))):
 		var vspec: Dictionary = _shop_catalog[46 + vi]
 		var vx: float = vault_x[vi]
-		var mnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(vx, mez_y + 2.28, -7.16), Vector3.ZERO)
+		var mnt := _spawn_glb("res://assets/models/wall_mount.glb", origin + Vector3(vx, mez_y + 2.165, -7.16), Vector3.ZERO)
 		if mnt != null:
 			add_child(mnt)
 		var vg := _spawn_glb(str(vspec["glb"]), origin + Vector3(vx, mez_y + 1.38, -7.02), Vector3.ZERO)
@@ -2762,6 +2847,14 @@ func _apply_foliage_pbr(node: Node) -> void:
 				if mat == null:
 					continue
 				var mname := str(mat.resource_name).to_lower()
+				if mat.albedo_texture != null:
+					# Preserve embedded botanical CC0 textures; ensure clean double-sided alpha-cutout leaves & low-cost culling
+					if "leaf" in mname or "leaves" in mname or "canopy" in mname or "frond" in mname or "shrub" in mname:
+						mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+						if mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+							mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+							mat.alpha_scissor_threshold = 0.38
+					continue
 				var kind := ""
 				var uv_sc := 1.8
 				if "leaf" in mname or "frond" in mname or "shrub" in mname:

@@ -290,14 +290,119 @@ def bake_retargeted_animations(tgt_arm: bpy.types.Object) -> None:
         set_rot("UpperArm.R", -1.12 - 0.08 * s, 0.0, 0.26 + 0.08 * c)
         set_rot("LowerArm.R", 0.0, 0.0, 0.68 + 0.14 * s)
 
+    def _pose_guitar_hands(strum: float, fret_shift: float) -> None:
+        # Left fretting arm: reaches neck ~fret 5; Hand.L twisted palm-up toward neck back; ax=0 curls fingers down!
+        set_rot("Shoulder.L", -0.08, 0.0, 0.0)
+        set_rot("UpperArm.L", -0.69 + fret_shift * 0.03, -0.24, 0.30)
+        set_rot("LowerArm.L", 0.0, 0.0, -1.21)
+        set_rot("Hand.L", 0.25, 1.35, -0.22)
+        for fn in ("Index", "Middle", "Ring", "Pinky"):
+            set_rot(f"{fn}2.L", -0.62, 0.0, 0.0)
+            set_rot(f"{fn}3.L", -0.78, 0.0, 0.0)
+            set_rot(f"{fn}4.L", -0.45, 0.0, 0.0)
+        set_rot("Thumb2.L", -0.30, 0.25, 0.15)
+        set_rot("Thumb3.L", -0.25, 0.0, 0.0)
+
+        # Right picking arm: elbow angled over Strat forearm contour, Hand.R positioned right over strings/pickups
+        set_rot("Shoulder.R", -0.08, 0.0, -0.05)
+        set_rot("UpperArm.R", -1.48, 0.42, 0.26)
+        set_rot("LowerArm.R", -0.46 + strum * 0.06, -0.78, 0.80 + strum * 0.16)
+        set_rot("Hand.R", -0.22 + strum * 0.16, 0.18, -0.16)
+        for fn in ("Index", "Middle", "Ring", "Pinky"):
+            set_rot(f"{fn}2.R", -0.58, 0.0, 0.0)
+            set_rot(f"{fn}3.R", -0.68, 0.0, 0.0)
+        set_rot("Thumb2.R", -0.28, -0.18, 0.0)
+
+    def guitar_hold_keys(u: float) -> None:
+        s = math.sin(u * math.tau)
+        set_rot("Chest", 0.02 * s, 0.015 * s, 0.0)
+        set_rot("Head", -0.03 + 0.02 * s, -0.08, 0.0)
+        _pose_guitar_hands(strum=0.04 * s, fret_shift=0.0)
+
+    def guitar_play_keys(u: float) -> None:
+        s = math.sin(u * math.tau)
+        s2 = math.sin(u * math.tau * 2.0)
+        set_rot("Torso", 0.02, 0.04 * s, 0.0)
+        set_rot("Chest", 0.035 * s2, 0.05 * s, 0.02 * s)
+        set_rot("Head", 0.08 + 0.045 * s2, 0.06 * s, 0.03 * s)
+        _pose_guitar_hands(strum=s2, fret_shift=s)
+
     make_cycle("Idle", 48, idle_keys)
     make_cycle("Walk", 32, walk_keys)
     make_cycle("Talk", 48, talk_keys)
+    make_cycle("Guitar_Hold", 48, guitar_hold_keys)
+    make_cycle("Guitar_Play", 40, guitar_play_keys)
     bpy.ops.object.mode_set(mode="OBJECT")
 
     for act in list(bpy.data.actions):
-        if act.name not in ("Idle", "Walk", "Talk"):
+        if act.name not in ("Idle", "Walk", "Talk", "Guitar_Hold", "Guitar_Play"):
             bpy.data.actions.remove(act)
+
+
+def build_fp_guitar_arms() -> None:
+    """Extract clean sculpted sleeved forearms & articulated 5-finger hands for First-Person POV."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=str(VENDOR_DIR / "man_suit.glb"))
+    arm_obj = next((o for o in bpy.data.objects if o.type == "ARMATURE"), None)
+    if arm_obj is None:
+        return
+    standardize_materials(arm_obj, "man_suit")
+
+    keep_groups = {
+        "LowerArm.L", "Hand.L", "Index2.L", "Index3.L", "Index4.L",
+        "Middle2.L", "Middle3.L", "Middle4.L", "Ring2.L", "Ring3.L", "Ring4.L",
+        "Pinky2.L", "Pinky3.L", "Pinky4.L", "Thumb2.L", "Thumb3.L",
+        "LowerArm.R", "Hand.R", "Index2.R", "Index3.R", "Index4.R",
+        "Middle2.R", "Middle3.R", "Middle4.R", "Ring2.R", "Ring3.R", "Ring4.R",
+        "Pinky2.R", "Pinky3.R", "Pinky4.R", "Thumb2.R", "Thumb3.R",
+    }
+
+    body_obj = None
+    for obj in list(bpy.data.objects):
+        if obj.type != "MESH":
+            continue
+        if "body" not in obj.name.lower():
+            bpy.data.objects.remove(obj, do_unlink=True)
+        else:
+            body_obj = obj
+    if body_obj is None:
+        return
+
+    # Keep only forearm & articulated hand vertices; delete torso/shoulder caps cleanly
+    vg_idx_keep = {g.index for g in body_obj.vertex_groups if g.name in keep_groups}
+    upper_idx = {g.index for g in body_obj.vertex_groups if g.name in ("UpperArm.L", "UpperArm.R")}
+    bm = bmesh.new()
+    bm.from_mesh(body_obj.data)
+    bm.verts.ensure_lookup_table()
+    mesh_verts = body_obj.data.vertices
+    del_verts = []
+    for i, mv in enumerate(mesh_verts):
+        w_keep = sum(g.weight for g in mv.groups if g.group in vg_idx_keep)
+        w_up = sum(g.weight for g in mv.groups if g.group in upper_idx)
+        if w_keep < 0.45 or w_up > 0.35:
+            del_verts.append(bm.verts[i])
+    if del_verts:
+        bmesh.ops.delete(bm, geom=del_verts, context="VERTS")
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.00012)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(body_obj.data)
+    bm.free()
+    for p in body_obj.data.polygons:
+        p.use_smooth = True
+
+    bake_retargeted_animations(arm_obj)
+
+    bpy.ops.object.select_all(action="SELECT")
+    out_path = OUT_DIR / "fp_guitar_arms.glb"
+    bpy.ops.export_scene.gltf(
+        filepath=str(out_path),
+        export_format="GLB",
+        use_selection=True,
+        export_animations=True,
+        export_nla_strips=True,
+        export_materials="EXPORT",
+    )
+    print(f"Exported {out_path}")
 
 
 def build_variant(src_file: str, out_file: str, profile: str, with_glasses: bool = False) -> None:
@@ -336,6 +441,7 @@ def main() -> None:
     build_variant("man_suit.glb", "character_male_suit.glb", "man_suit", with_glasses=False)
     # Keep character_human.glb synced as man_casual alias for compatibility
     build_variant("man_casual.glb", "character_human.glb", "man_casual", with_glasses=False)
+    build_fp_guitar_arms()
 
 
 if __name__ == "__main__":

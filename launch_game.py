@@ -53,6 +53,24 @@ def find_godot() -> Path | None:
     return None
 
 
+def _preferred_rendering_method() -> str:
+    if "--compat" in sys.argv:
+        return "gl_compatibility"
+    if "--forward-plus" in sys.argv:
+        return "forward_plus"
+    appdata = os.environ.get("APPDATA", "")
+    if appdata:
+        save_p = Path(appdata) / "Godot" / "app_userdata" / "String Theory- Thermal Frontiers" / "savegame.json"
+        if save_p.is_file():
+            try:
+                data = json.loads(save_p.read_text(encoding="utf-8"))
+                q = int(data.get("graphics_quality", 1))
+                return "gl_compatibility" if q <= 0 else "forward_plus"
+            except Exception:
+                pass
+    return "forward_plus"
+
+
 def main() -> int:
     godot_exe = find_godot()
     if godot_exe is None:
@@ -102,9 +120,10 @@ def main() -> int:
 
         print("[Launcher] Python thermo server is ONLINE.")
 
+    rm = _preferred_rendering_method()
     try:
-        print(f"[Launcher] Launching Godot 4: {godot_exe.name}")
-        result = subprocess.run([str(godot_exe), "--path", str(GODOT_PROJECT_DIR)], check=False)
+        print(f"[Launcher] Launching Godot 4 ({rm}): {godot_exe.name}")
+        result = subprocess.run([str(godot_exe), "--path", str(GODOT_PROJECT_DIR), "--rendering-method", rm], check=False)
         return int(result.returncode)
     finally:
         if started_server and server_proc is not None and server_proc.poll() is None:

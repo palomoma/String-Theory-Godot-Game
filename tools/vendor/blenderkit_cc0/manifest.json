@@ -1,0 +1,68 @@
+[
+  {
+    "slug": "palm_tree_cc0",
+    "id": "a0afd1bf-1b58-4123-b197-b5f90d239097",
+    "asset_base_id": "f9c65ca8-8ad7-4b2b-80c1-b3634862da1d",
+    "name": "Palm Tree Medium Dense",
+    "author": "Amanpreet Bajwa",
+    "license": "CC0 1.0 Universal",
+    "source_url": "https://www.blenderkit.com/asset-gallery-detail/f9c65ca8-8ad7-4b2b-80c1-b3634862da1d/",
+    "local_file": "tools\\vendor\\blenderkit_cc0\\palm_tree_cc0.blend",
+    "size_mb": 24.5
+  },
+  {
+    "slug": "urban_tree_cc0",
+    "id": "8775e08b-6ac7-4af3-86ad-9f3d56d65afd",
+    "asset_base_id": "c8af7417-b4d3-4cff-8a7a-b0afdb5a577f",
+    "name": "Decorative Urban Tree",
+    "author": "Davide Tirindelli",
+    "license": "CC0 1.0 Universal",
+    "source_url": "https://www.blenderkit.com/asset-gallery-detail/c8af7417-b4d3-4cff-8a7a-b0afdb5a577f/",
+    "local_file": "tools\\vendor\\blenderkit_cc0\\urban_tree_cc0.blend",
+    "size_mb": 207.57
+  },
+  {
+    "slug": "hh_guitar_stand_cc0",
+    "id": "73aaeeda-0e93-41de-8145-dccb68ee919f",
+    "asset_base_id": "e641b80c-75ec-4888-b900-d63ef76057fe",
+    "name": "HH Guitar with stand",
+    "author": "Rexodus ",
+    "license": "CC0 1.0 Universal",
+    "source_url": "https://www.blenderkit.com/asset-gallery-detail/e641b80c-75ec-4888-b900-d63ef76057fe/",
+    "local_file": "tools\\vendor\\blenderkit_cc0\\hh_guitar_stand_cc0.blend",
+    "size_mb": 54.31
+  },
+  {
+    "slug": "classic_guitar_cc0",
+    "id": "f29d35dc-78af-46db-b9b9-50064ea02dcc",
+    "asset_base_id": "8e698ef0-7ab1-4fab-acd6-e5accda027c1",
+    "name": "Classic Guitar",
+    "author": "Rohma Ansari",
+    "license": "CC0 1.0 Universal",
+    "source_url": "https://www.blenderkit.com/asset-gallery-detail/8e698ef0-7ab1-4fab-acd6-e5accda027c1/",
+    "local_file": "tools\\vendor\\blenderkit_cc0\\classic_guitar_cc0.blend",
+    "size_mb": 16.58
+  },
+  {
+    "slug": "mayones_superstrat_cc0",
+    "id": "b4d7afa9-d166-46ae-8ac5-eece3927e477",
+    "asset_base_id": "97a1b115-70ff-433b-82c8-cb96ca915d1d",
+    "name": "E-Guitar Mayones  Duvell QATSI 2.0",
+    "author": "Joachim Bornemann",
+    "license": "CC0 1.0 Universal",
+    "source_url": "https://www.blenderkit.com/asset-gallery-detail/97a1b115-70ff-433b-82c8-cb96ca915d1d/",
+    "local_file": "tools\\vendor\\blenderkit_cc0\\mayones_superstrat_cc0.blend",
+    "size_mb": 177.68
+  },
+  {
+    "slug": "guitar_kitbash_cc0",
+    "id": "362941a2-a3cd-41e1-9960-6b179e433348",
+    "asset_base_id": "992ebb75-e970-4893-b076-e4525c274d21",
+    "name": "Guitar parts kitbash nr.1",
+    "author": "Joachim Bornemann",
+    "license": "CC0 1.0 Universal",
+    "source_url": "https://www.blenderkit.com/asset-gallery-detail/992ebb75-e970-4893-b076-e4525c274d21/",
+    "local_file": "tools\\vendor\\blenderkit_cc0\\guitar_kitbash_cc0.blend",
+    "size_mb": 256.69
+  }
+]

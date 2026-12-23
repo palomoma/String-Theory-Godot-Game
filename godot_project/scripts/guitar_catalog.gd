@@ -302,13 +302,13 @@ static func _get_finish_texture(fin: Dictionary) -> Texture2D:
 				grain = clampf(0.52 + plank + fine + cross_ray, 0.0, 1.0)
 				burst *= 0.30
 			elif kind == "flake":
-				# High-definition automotive metallic lacquer micro-flake
-				var gx := floorf(u * 240.0)
-				var gy := floorf(v * 240.0)
+				# Subtle automotive metallic lacquer micro-flake (smooth satin-gloss reflection)
+				var gx := floorf(u * 280.0)
+				var gy := floorf(v * 280.0)
 				var hval := fmod(sin(gx * 12.9898 + gy * 78.233 + seed_off) * 43758.5453, 1.0)
-				var glint := smoothstep(0.72, 0.99, absf(hval))
-				grain = clampf(0.38 + absf(hval) * 0.42 + glint * 0.35, 0.0, 1.0)
-				burst *= 0.16
+				var glint := smoothstep(0.78, 0.99, absf(hval))
+				grain = clampf(0.76 + absf(hval) * 0.14 + glint * 0.12, 0.0, 1.0)
+				burst *= 0.12
 			else:
 				# Crisp bookmatched flame maple stripes with fine vertical grain
 				var wave := sin(v * 68.0 + sin(u * 8.0 + seed_off) * 1.6)
@@ -337,7 +337,42 @@ static func apply_visual_spec(root: Node3D, spec: Dictionary) -> void:
 	var neck := find_item(NECKS, str(gear.get("neck", "mahogany")))
 	var str_mat := find_item(STRINGS, str(gear.get("str_mat", "nickel_steel")))
 	var is_floyd := str(gear.get("bridge", "tom")) == "floyd"
-	var show_clamp := str(gear.get("nut", "open_nut")) == "locking_nut" and bool(gear.get("nut_locked", true))
+	var bridge_id := str(gear.get("bridge", "tom"))
+	var nut_id := str(gear.get("nut", "open_nut"))
+	var show_clamp := nut_id == "locking_nut" and bool(gear.get("nut_locked", true))
+
+	# Toggle modular Bridge assemblies (falls back cleanly on single-bridge GLBs)
+	for br_pair in [
+		["trem", "BridgeAssembly_Trem"],
+		["floyd", "BridgeAssembly_Floyd"],
+		["hardtail", "BridgeAssembly_Hardtail"],
+		["tom", "BridgeAssembly_TOM"],
+		["evertune", "BridgeAssembly_Evertune"],
+	]:
+		var bn := root.find_child(str(br_pair[1]), true, false) as Node3D
+		if bn != null:
+			bn.visible = (str(br_pair[0]) == bridge_id)
+
+	# Toggle modular Nut assemblies
+	for nt_pair in [
+		["open_nut", "NutAssembly_Open"],
+		["roller_nut", "NutAssembly_Roller"],
+		["locking_nut", "NutAssembly_Locking"],
+	]:
+		var nn := root.find_child(str(nt_pair[1]), true, false) as Node3D
+		if nn != null:
+			nn.visible = (str(nt_pair[0]) == nut_id)
+
+	# Toggle modular Pickup configurations
+	for pk_pair in [
+		["sss", "Pickups_SSS"],
+		["hss", "Pickups_HSS"],
+		["hh_covered", "Pickups_HH_Covered"],
+		["hh_active", "Pickups_HH_Active"],
+	]:
+		var pn := root.find_child(str(pk_pair[1]), true, false) as Node3D
+		if pn != null:
+			pn.visible = (str(pk_pair[0]) == pk_id)
 
 	var clamp_node := root.find_child("NutClamps", true, false) as Node3D
 	if clamp_node != null:
@@ -348,6 +383,10 @@ static func apply_visual_spec(root: Node3D, spec: Dictionary) -> void:
 			fp.visible = is_floyd
 
 	_recurse_apply(root, fin, pg, fb, hw, pk_id, neck, str_mat)
+
+
+static func _load_wood_map(kind: String, map_name: String) -> Texture2D:
+	return PBRMaterials._load_tex(kind, map_name)
 
 
 static func _recurse_apply(
@@ -371,19 +410,53 @@ static func _recurse_apply(
 				var color := base.albedo_color
 				var roughness := base.roughness
 				var metallic := base.metallic
+				var wood_kind := ""
+				var extra_id := ""
 				if mname.begins_with("BodyMat") or mname.begins_with("SpruceTop"):
 					if fin.has("shader"):
 						var mmat := _get_mastery_material(fin)
 						if mmat != null:
 							mi.set_surface_override_material(s, mmat)
 							continue
-					color = fin["color"]
-					roughness = float(fin["rough"])
-					metallic = float(fin["metal"])
+					if mname == "BodyMatBack" and str(fin.get("tex", "")) in ["flame", "burl"]:
+						# Dark natural mahogany/walnut back on burst finishes
+						color = fin.get("edge", Color(0.18, 0.08, 0.05))
+						wood_kind = "tonewood_mahogany"
+						roughness = 0.22
+						metallic = 0.04
+					else:
+						color = fin["color"]
+						roughness = float(fin["rough"])
+						metallic = float(fin["metal"])
+						if str(fin.get("tex", "")) == "flame":
+							wood_kind = "tonewood_flame"
+						elif str(fin.get("tex", "")) in ["grain", "burl"]:
+							wood_kind = "tonewood_spruce" if mname.begins_with("SpruceTop") else "tonewood_maple"
+					extra_id = str(fin.get("id", "")) + "_" + mname
 				elif mname.begins_with("NeckMat"):
 					color = neck["color"]
+					extra_id = str(neck.get("id", ""))
+					if str(neck.get("id", "")) == "mahogany":
+						wood_kind = "tonewood_mahogany"
+						roughness = 0.34
+					elif str(neck.get("id", "")) in ["maple", "roasted"]:
+						wood_kind = "tonewood_maple"
+						roughness = 0.32
+					elif str(neck.get("id", "")) == "carbon":
+						roughness = 0.24
+						metallic = 0.28
 				elif mname.begins_with("FretboardMat") or mname.begins_with("Ebony"):
 					color = fb["color"]
+					extra_id = str(fb.get("id", ""))
+					if str(fb.get("id", "")) == "rosewood":
+						wood_kind = "tonewood_rosewood"
+						roughness = 0.44
+					elif str(fb.get("id", "")) == "maple_fb":
+						wood_kind = "tonewood_maple"
+						roughness = 0.28
+					else:
+						wood_kind = "tonewood_rosewood"
+						roughness = 0.36
 				elif mname.begins_with("Pickguard"):
 					mi.visible = bool(pg.get("visible", true))
 					color = pg["color"]
@@ -416,24 +489,41 @@ static func _recurse_apply(
 						color = Color(0.94, 0.92, 0.86)
 				elif mname.begins_with("StringMat") or mname.begins_with("BronzeStr"):
 					color = str_item["color"]
-				if color == base.albedo_color and roughness == base.roughness and metallic == base.metallic:
+				if color == base.albedo_color and roughness == base.roughness and metallic == base.metallic and wood_kind.is_empty():
 					mi.set_surface_override_material(s, null)
 					continue
-				var key := [base.get_instance_id(), color, roughness, metallic, str(fin.get("id", "")) if (mname.begins_with("BodyMat") or mname.begins_with("SpruceTop")) else ""]
+				var key := [base.get_instance_id(), color, roughness, metallic, extra_id, wood_kind]
 				if not _finish_materials.has(key):
 					var finish := base.duplicate() as StandardMaterial3D
-					finish.albedo_color = Color.WHITE if ((mname.begins_with("BodyMat") or mname.begins_with("SpruceTop")) and fin.has("tex")) else color
-					if mname.begins_with("BodyMat") or mname.begins_with("SpruceTop"):
+					var is_top := (mname == "BodyMat" or mname.begins_with("SpruceTop"))
+					finish.albedo_color = Color.WHITE if (is_top and fin.has("tex")) else color
+					if is_top:
 						var ftex := _get_finish_texture(fin)
 						if ftex != null:
 							finish.albedo_texture = ftex
 							finish.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-							finish.uv1_triplanar = true
-							finish.uv1_scale = Vector3(2.6, 2.1, 2.6)
-							finish.uv1_offset = Vector3(0.5, 0.04, 0.5)
 							finish.clearcoat_enabled = true
-							finish.clearcoat = 0.65
+							finish.clearcoat = 0.68
+							finish.clearcoat_roughness = 0.12
+						elif float(fin.get("metal", 0.0)) < 0.45:
+							finish.clearcoat_enabled = true
+							finish.clearcoat = 0.52
 							finish.clearcoat_roughness = 0.14
+					if not wood_kind.is_empty():
+						if not is_top and str(neck.get("id", "")) != "carbon":
+							var alb := _load_wood_map(wood_kind, "albedo")
+							if alb != null and not mname.begins_with("BodyMat"):
+								finish.albedo_texture = alb
+								finish.albedo_color = color if (mname.begins_with("FretboardMat") and str(fb.get("id", "")) == "ebony") else color.lightened(0.18)
+						var nrm := _load_wood_map(wood_kind, "normal")
+						if nrm != null:
+							finish.normal_enabled = true
+							finish.normal_texture = nrm
+							finish.normal_scale = 0.32 if is_top else 0.48
+						var rgh := _load_wood_map(wood_kind, "roughness")
+						if rgh != null and not is_top:
+							finish.roughness_texture = rgh
+							finish.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 					finish.roughness = roughness
 					finish.metallic = metallic
 					_finish_materials[key] = finish
