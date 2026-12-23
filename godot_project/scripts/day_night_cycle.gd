@@ -27,10 +27,10 @@ uniform vec3 sun_color : source_color = vec3(1.0, 0.94, 0.82);
 uniform float sun_intensity = 1.0;
 uniform float mie_glow = 0.25;
 uniform float star_alpha = 0.0;
-uniform float cloud_cover = 0.38;
-uniform float cloud_speed = 0.012;
-uniform vec3 cloud_lit : source_color = vec3(1.0, 0.97, 0.92);
-uniform vec3 cloud_shade : source_color = vec3(0.55, 0.62, 0.74);
+uniform float cloud_cover = 0.52;
+uniform float cloud_speed = 0.010;
+uniform vec3 cloud_lit : source_color = vec3(1.0, 0.97, 0.94);
+uniform vec3 cloud_shade : source_color = vec3(0.56, 0.62, 0.78);
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -52,9 +52,10 @@ float vnoise(vec2 p) {
 float fbm(vec2 p) {
 	float v = 0.0;
 	float a = 0.5;
-	for (int i = 0; i < 4; i++) {
+	mat2 rot = mat2(vec2(0.80, -0.60), vec2(0.60, 0.80));
+	for (int i = 0; i < 5; i++) {
 		v += a * vnoise(p);
-		p *= 2.03;
+		p = rot * p * 2.04 + vec2(1.7, 9.2);
 		a *= 0.5;
 	}
 	return v;
@@ -89,14 +90,25 @@ void sky() {
 		col += vec3(0.88, 0.93, 1.0) * bright * star_alpha * smoothstep(0.02, 0.25, up) * 1.1;
 	}
 
-	// Layered soft moving clouds above horizon
-	if (up > 0.03 && cloud_cover > 0.01) {
-		vec2 cuv = dir.xz / (up + 0.24) * 1.65 + vec2(TIME * cloud_speed, TIME * cloud_speed * 0.35);
-		float n = fbm(cuv);
-		float mask = smoothstep(1.0 - cloud_cover - 0.18, 1.0 - cloud_cover + 0.26, n);
-		mask *= smoothstep(0.03, 0.22, up);
-		vec3 ccol = mix(cloud_shade, cloud_lit, smoothstep(0.25, 0.85, n) * 0.6 + pow(cos_s, 3.0) * 0.45);
-		col = mix(col, ccol, mask * 0.72);
+	// Soft semi-transparent Fortnite-inspired domain-warped layered clouds with silver-lining rim
+	if (up > 0.01 && cloud_cover > 0.01) {
+		vec2 base_uv = dir.xz / (up + 0.14);
+		vec2 drift = vec2(TIME * cloud_speed, TIME * cloud_speed * 0.32);
+		vec2 warp = vec2(fbm(base_uv * 1.15 + drift * 0.6), fbm(base_uv * 1.15 + vec2(5.2, 1.3) + drift * 0.5));
+		float n_billow = fbm(base_uv * 1.25 + warp * 0.55 + drift);
+		float n_wisp = fbm(base_uv * 2.75 - drift * 0.8 + warp * 0.35);
+		float density = mix(n_billow, n_wisp, 0.25);
+		float thresh = 0.90 - cloud_cover;
+		float mask = smoothstep(thresh - 0.10, thresh + 0.20, density);
+		mask *= smoothstep(0.01, 0.13, up);
+		vec2 s_off = normalize(sdir.xz + vec2(0.0001)) * 0.10;
+		float n_sun = fbm((base_uv + s_off) * 1.25 + warp * 0.55 + drift);
+		float light_grad = clamp((n_sun - n_billow) * 3.1 + 0.62, 0.0, 1.0);
+		float silver_lining = pow(cos_s, 4.0) * (1.0 - smoothstep(0.35, 0.88, density)) * 0.72 * sun_intensity;
+		vec3 ccol = mix(cloud_shade, cloud_lit, light_grad);
+		ccol += sun_color * silver_lining;
+		float cloud_alpha = mask * mix(0.48, 0.84, smoothstep(thresh, thresh + 0.26, density));
+		col = mix(col, ccol, clamp(cloud_alpha, 0.0, 0.84));
 	}
 
 	if (up < 0.0) {
