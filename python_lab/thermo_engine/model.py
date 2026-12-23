@@ -193,10 +193,12 @@ def create_rig(
 
 
 def is_floating_bridge(rig: Rig) -> bool:
+    # checks if bridge floats
     return bool(rig.gear["bridge"]["floating"] and not rig.gear.get("tremol_no", False))
 
 
 def node_conductance(temp: float, env: Environment, area: float, neck_tau: float = 0.0) -> tuple[float, float]:
+    # gets convection and radiation
     conv = env.h * area
     if neck_tau > 0.0:
         conv /= 1.0 + conv * neck_tau / THERMO["neck_capacity"]
@@ -210,6 +212,7 @@ def node_conductance(temp: float, env: Environment, area: float, neck_tau: float
 
 
 def thermal_node(temp: float, env: Environment, area: float, capacity: float, dt: float, neck_tau: float = 0.0) -> tuple[float, float, float, float, float]:
+    # updates node temp and entropy
     conv, rad = node_conductance(temp, env, area, neck_tau)
     nxt = temp + (env.temp - temp) * (-math.expm1(-(conv + rad) * dt / capacity))
     change = nxt - temp
@@ -219,6 +222,7 @@ def thermal_node(temp: float, env: Environment, area: float, capacity: float, dt
 
 
 def thermal_geometry(rig: Rig, s: StringState, bridge_float_override: float | None = None) -> dict[str, float]:
+    # computes thermal expansion geometry
     d = rig.design
     g = rig.gear
     mode = d["mode"]
@@ -255,6 +259,7 @@ def thermal_geometry(rig: Rig, s: StringState, bridge_float_override: float | No
 
 
 def _force_for_pitch(s: StringState, support: float, stiffness: float, freq: float) -> float:
+    # solves force for target pitch
     factor = 4.0 * s.mass * (freq ** 2)
     if math.isinf(stiffness):
         return factor * support
@@ -262,6 +267,7 @@ def _force_for_pitch(s: StringState, support: float, stiffness: float, freq: flo
 
 
 def solve_tension(s: StringState, geom: dict[str, float], travel: float, active: bool) -> dict[str, float]:
+    # solves string tension and cents
     natural = geom["nat"] + (travel if active else 0.0)
     support = geom["L"] + (0.0 if active else travel)
     nominal_strain = s.F0 / s.EA
@@ -348,6 +354,7 @@ def evaluate_rig(rig: Rig, dt: float) -> None:
 
 
 def advance_rig(rig: Rig, env: Environment, dt: float, max_step: float = THERMO["max_step"]) -> None:
+    # steps thermal ODE forward
     if dt <= 0.0:
         return
     n = max(1, math.ceil(dt / max_step))
@@ -372,10 +379,12 @@ def advance_rig(rig: Rig, env: Environment, dt: float, max_step: float = THERMO[
 
 
 def nut_blocks_pegs(gear: dict[str, Any]) -> bool:
+    # checks locked nut state
     return bool(gear["nut"]["has_lock"] and gear.get("nut_locked", True) and not gear["bridge"]["has_fine_tuners"])
 
 
 def retune_rig(rig: Rig, string_index: int, delta_cents: float) -> bool:
+    # retunes string within limits
     s = rig.strings[string_index]
     if not math.isfinite(delta_cents) or nut_blocks_pegs(rig.gear):
         return False

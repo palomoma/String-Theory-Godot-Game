@@ -99,6 +99,7 @@ MISSIONS: list[dict] = [
 
 
 def default_gear() -> dict:
+    # returns default guitar parts
     return {
         "body": dict(BODIES["lp"]),
         "neck": dict(NECKS["mahogany"]),
@@ -116,6 +117,7 @@ def default_gear() -> dict:
 
 def resolve_gear(spec: dict | None = None) -> dict:
     """Build a full gear dictionary from ID strings or partial dicts."""
+    # maps IDs to full gear
     gear = default_gear()
     if not spec:
         return gear
@@ -144,6 +146,7 @@ def resolve_gear(spec: dict | None = None) -> dict:
 
 
 def catalog_payload() -> dict:
+    # returns UI catalog options
     return {
         "bodies": list(BODIES.values()),
         "necks": list(NECKS.values()),

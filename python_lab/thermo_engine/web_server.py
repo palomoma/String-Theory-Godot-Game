@@ -24,6 +24,7 @@ MAX_REQUEST_BYTES = 16_384
 
 
 class ChamberSessions:
+    # isolates browser player sessions
     def __init__(self):
         self._states = OrderedDict()
         self._lock = threading.Lock()
@@ -64,6 +65,7 @@ class WebHandler(ThermoHandler, SimpleHTTPRequestHandler):
         super().end_headers()
 
     def _select_session(self):
+        # loads or creates session cookie
         jar = SimpleCookie()
         try:
             jar.load(self.headers.get("Cookie", ""))
@@ -77,6 +79,7 @@ class WebHandler(ThermoHandler, SimpleHTTPRequestHandler):
             self._session_cookie = f"{SESSION_COOKIE}={token}; Path=/api/; HttpOnly; SameSite=Strict{secure}"
 
     def do_GET(self):
+        # serves static game or API
         self.path = urlsplit(self.path).path
         if self.path == "/ready":
             self._send_json(200, {"ok": True})
@@ -91,6 +94,7 @@ class WebHandler(ThermoHandler, SimpleHTTPRequestHandler):
             SimpleHTTPRequestHandler.do_GET(self)
 
     def do_POST(self):
+        # routes JSON API POST calls
         self.path = urlsplit(self.path).path
         if self.path not in POST_ROUTES:
             self._send_json(404, {"error": "Unknown endpoint"})
@@ -116,6 +120,7 @@ class WebHandler(ThermoHandler, SimpleHTTPRequestHandler):
 
 
 def main():
+    # starts threaded web and API
     project_root = Path(__file__).resolve().parents[2]
     build = Path(os.environ.get("WEB_BUILD_DIR", project_root / "web_build"))
     if not (build / "index.html").is_file():
