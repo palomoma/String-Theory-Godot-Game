@@ -2,6 +2,7 @@ class_name WorldHUD
 extends CanvasLayer
 
 signal dialogue_closed
+signal modal_opened
 signal pause_requested
 signal guitar_purchased(spec: Dictionary)
 signal custom_setup_applied(spec: Dictionary)
@@ -1045,6 +1046,7 @@ func open_stage_gig() -> void:
 	_prompt_label.text = ""
 	_prompt_pill.visible = false
 	_rhythm_ui.open_stage()
+	modal_opened.emit()
 
 
 func close_stage_gig() -> void:
@@ -1127,14 +1129,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_N:
 			_refresh_notebook()
 			_notebook_panel.visible = true
+			modal_opened.emit()
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_TAB:
 			_full_map_panel.visible = true
+			modal_opened.emit()
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_H:
 			_help_panel.visible = true
+			modal_opened.emit()
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_F1:

@@ -97,6 +97,10 @@ func _ready() -> void:
 	_player.bed_state_changed.connect(_on_bed_state_changed)
 	_hud.dialogue_closed.connect(_on_modal_closed)
 	_hud.inspection_closed.connect(_on_modal_closed)
+	_hud.modal_opened.connect(func() -> void:
+		if _player != null:
+			_player.set_ui_locked(true)
+	)
 	_hud.tuner_closed.connect(_on_modal_closed)
 	_hud.tuner_completed.connect(_on_mission2_tuner_completed)
 	_hud.thermal_completed.connect(GameState.log_thermal_experiment)
