@@ -1368,12 +1368,12 @@ def build_reference_stratocaster() -> None:
         add_cyl(f"TunerGearbox_{i}", 0.0068, 0.0105, (post_x - 0.001, y_hs_front + 0.0185, post_z), hw_mat, rot=(math.radians(90), 0, 0), bevel_caps=0.0016, segs=16)
         add_box(f"TunerScrewTab_{i}", (0.004, 0.0028, 0.005), (post_x + 0.0045, y_hs_front + 0.0165, post_z - 0.0055), hw_mat, rot=(0, math.radians(-35), 0), bevel=0.0006)
 
-        shaft_exit_x = post_x - 0.0072
+        shaft_exit_x = post_x - 0.0125
         shaft_y = y_hs_front + 0.0188
         peg_piv = ensure_empty(f"PegBtn_{i}", (shaft_exit_x, shaft_y, post_z))
-        add_cyl(f"PegCollar_{i}", 0.0028, 0.0028, (-0.0014, 0.0, 0.0), hw_mat, rot=(0.0, math.radians(90), 0.0), bevel_caps=0.0005, segs=12, parent=peg_piv)
-        add_cyl(f"PegShaft_{i}", 0.0017, 0.013, (-0.0068, 0.0, 0.0), hw_mat, rot=(0.0, math.radians(90), 0.0), segs=12, parent=peg_piv)
-        add_sculpted_tuner_button(f"PegPaddle_{i}", (-0.0155, 0.0, 0.0), hw_mat, parent=peg_piv)
+        add_cyl(f"PegCollar_{i}", 0.0032, 0.0032, (-0.0018, 0.0, 0.0), hw_mat, rot=(0.0, math.radians(90), 0.0), bevel_caps=0.0005, segs=12, parent=peg_piv)
+        add_cyl(f"PegShaft_{i}", 0.0020, 0.027, (-0.0145, 0.0, 0.0), hw_mat, rot=(0.0, math.radians(90), 0.0), segs=12, parent=peg_piv)
+        add_sculpted_tuner_button(f"PegPaddle_{i}", (-0.0295, 0.0, 0.0), hw_mat, parent=peg_piv)
         peg_wrap_pts.append((post_x + 0.0026, y_hs_front - 0.0072, post_z))
 
     # 9. Six Graduated Strings + StringSaddle_i / StringNut_i Markers
@@ -1446,13 +1446,13 @@ def _build_tilted_headstock_and_tuners(
             slot_i = i if i < 3 else (5 - i)
             dz = 0.036 + slot_i * 0.038
             post_x = side * (0.0205 + slot_i * 0.0005)
-            gear_edge_x = side * 0.0285
+            gear_edge_x = side * 0.0355
             tang_in = -side * 0.0026
         else:
             side = -1.0
             dz = 0.035 + i * 0.0226
             post_x = -0.0195 - i * 0.0004
-            gear_edge_x = post_x - 0.0072
+            gear_edge_x = post_x - 0.0125
             tang_in = 0.0026
 
         py_plane = y_hs_front + math.sin(tilt) * dz
@@ -1482,11 +1482,11 @@ def _build_tilted_headstock_and_tuners(
             hw_mat, rot=(math.radians(90) + tilt, 0, 0), bevel_caps=0.0015, segs=14,
         )
 
-        # PegBtn_i pivot at shaft exit; local +X is perpendicular outward along shaft so Vector3.RIGHT spins cleanly in place!
+        # PegBtn_i pivot at shaft exit; extend shaft cleanly outward past headstock silhouette for easy clicking
         peg_piv = ensure_empty(f"PegBtn_{i}", (gear_edge_x, py_plane + ny * 0.0188, pz_plane + nz * 0.0188), rot=(tilt, 0, 0))
-        add_cyl(f"PegCollar_{i}", 0.0027, 0.0026, (side * 0.0014, 0.0, 0.0), hw_mat, rot=(0.0, math.radians(90), 0.0), bevel_caps=0.0005, segs=10, parent=peg_piv)
-        add_cyl(f"PegShaft_{i}", 0.0017, 0.013, (side * 0.0066, 0.0, 0.0), hw_mat, rot=(0.0, math.radians(90), 0.0), segs=10, parent=peg_piv)
-        add_sculpted_tuner_button(f"PegPaddle_{i}", (side * 0.0152, 0.0, 0.0), bmat, parent=peg_piv, style=btn_style)
+        add_cyl(f"PegCollar_{i}", 0.0031, 0.0030, (side * 0.0018, 0.0, 0.0), hw_mat, rot=(0.0, math.radians(90), 0.0), bevel_caps=0.0005, segs=10, parent=peg_piv)
+        add_cyl(f"PegShaft_{i}", 0.0020, 0.027, (side * 0.0145, 0.0, 0.0), hw_mat, rot=(0.0, math.radians(90), 0.0), segs=10, parent=peg_piv)
+        add_sculpted_tuner_button(f"PegPaddle_{i}", (side * 0.0295, 0.0, 0.0), bmat, parent=peg_piv, style=btn_style)
         peg_wrap_pts.append((post_x + tang_in, py_plane - ny * 0.0072, pz_plane - nz * 0.0072))
 
     return peg_wrap_pts
