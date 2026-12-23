@@ -38,6 +38,8 @@ var _campus_lab_bounds: Dictionary = {}
 var _mat_cache: Dictionary = {}
 var _glass_mat_cached: StandardMaterial3D = null
 var _fountain_jet: MeshInstance3D = null
+var _fountain_jets: Array[MeshInstance3D] = []
+const STUDIO_ORIGIN := Vector3(21.5, 0.0, 24.5)
 var _fp_arms: Node3D = null
 var _pbr_cache: Dictionary = {}
 var _water_shader_mat: ShaderMaterial = null
@@ -111,12 +113,12 @@ func _ready() -> void:
 	_hud.setup_minimap(_player, [
 		{"label": "Apartment", "pos": Vector3(-11.0, 0.0, -5.5), "color": Color(0.35, 0.85, 0.55)},
 		{"label": "Guitar Store", "pos": Vector3(10.5, 0.0, -9.0), "color": Color(0.98, 0.72, 0.25)},
-		{"label": "Epstein Plaza", "pos": Vector3(2.8, 0.0, 14.2), "color": Color(0.86, 0.28, 0.26)},
-		{"label": "Vivian Hall (M2)", "pos": Vector3(11.0, 0.0, 21.5), "color": Color(0.32, 0.82, 0.98)},
-		{"label": "Olin Cryo Lab", "pos": Vector3(-5.5, 0.0, 21.5), "color": Color(0.60, 0.64, 0.70)},
-		{"label": "Materials", "pos": Vector3(-19.5, 0.0, 21.5), "color": Color(0.60, 0.64, 0.70)},
-		{"label": "Venue", "pos": Vector3(24.5, 0.0, 18.0), "color": Color(0.80, 0.69, 0.52)},
-		{"label": "Aerospace", "pos": Vector3(35.5, 0.0, 6.5), "color": Color(0.61, 0.75, 0.95)},
+		{"label": "Epstein Plaza", "pos": Vector3(2.2, 0.0, 19.8), "color": Color(0.86, 0.28, 0.26)},
+		{"label": "Vivian Hall (M2)", "pos": STUDIO_ORIGIN, "color": Color(0.32, 0.82, 0.98)},
+		{"label": "Olin Hall (OHE)", "pos": Vector3(-18.0, 0.0, 19.5), "color": Color(0.60, 0.64, 0.70)},
+		{"label": "Ronald Tutor (RTH)", "pos": Vector3(-18.5, 0.0, 35.5), "color": Color(0.60, 0.64, 0.70)},
+		{"label": "Acoustic Stage", "pos": Vector3(22.5, 0.0, 38.0), "color": Color(0.80, 0.69, 0.52)},
+		{"label": "Aerospace (VHE)", "pos": Vector3(35.5, 0.0, 6.5), "color": Color(0.61, 0.75, 0.95)},
 	])
 
 	_thermo = ThermoClient.new()
@@ -398,7 +400,14 @@ func _process(delta: float) -> void:
 	if _player != null and _player.is_in_bed():
 		_hud.set_prompt("Lying in Bed  ·  [Mouse] Look Around  ·  [E / Space] Get Up")
 	_update_world_guidance(delta)
-	if _fountain_jet != null:
+	if not _fountain_jets.is_empty():
+		var t := Time.get_ticks_msec() * 0.0045
+		for ji in range(_fountain_jets.size()):
+			var j := _fountain_jets[ji]
+			if j != null:
+				var ph := t + float(ji) * 0.65
+				j.scale = Vector3(0.96 + 0.08 * cos(ph * 1.3), 0.88 + 0.18 * sin(ph), 0.96 + 0.08 * sin(ph * 1.3))
+	elif _fountain_jet != null:
 		var t := Time.get_ticks_msec() * 0.004
 		var sc := 0.92 + 0.14 * sin(t)
 		_fountain_jet.scale = Vector3(1.0 + 0.06 * cos(t * 1.4), sc, 1.0 + 0.06 * sin(t * 1.4))
@@ -963,18 +972,26 @@ func _setup_lighting() -> void:
 	var e := Environment.new()
 	e.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.22, 0.48, 0.82)
-	sky_mat.sky_horizon_color = Color(0.84, 0.88, 0.94)
-	sky_mat.ground_bottom_color = Color(0.24, 0.25, 0.24)
-	sky_mat.ground_horizon_color = Color(0.70, 0.72, 0.74)
-	sky.sky_material = sky_mat
+	var hdr_path := "res://assets/hdri/socal_day_1k.hdr"
+	if GameState.graphics_quality >= 1 and ResourceLoader.exists(hdr_path):
+		var pmat := PanoramaSkyMaterial.new()
+		pmat.panorama = load(hdr_path) as Texture2D
+		sky.sky_material = pmat
+		e.ambient_light_sky_contribution = 0.65
+		e.ambient_light_energy = 0.56
+	else:
+		var sky_mat := ProceduralSkyMaterial.new()
+		sky_mat.sky_top_color = Color(0.22, 0.48, 0.82)
+		sky_mat.sky_horizon_color = Color(0.84, 0.88, 0.94)
+		sky_mat.ground_bottom_color = Color(0.24, 0.25, 0.24)
+		sky_mat.ground_horizon_color = Color(0.70, 0.72, 0.74)
+		sky.sky_material = sky_mat
+		e.ambient_light_energy = 0.58
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.58
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.82, 0.87, 0.92)
-	e.fog_density = 0.0028
+	e.fog_density = 0.0022
 	if GameState.hyper_real:
 		e.tonemap_mode = Environment.TONE_MAPPER_ACES
 		e.tonemap_exposure = 1.06
@@ -995,39 +1012,37 @@ func _setup_lighting() -> void:
 
 
 func _build_district_streets_and_landscaping() -> void:
-	var grass := _mat(Color(0.28, 0.43, 0.24), 0.92, 0.0)
-	var concrete := _mat(Color(0.73, 0.72, 0.69), 0.88, 0.0)
-	var asphalt := _mat(Color(0.18, 0.19, 0.21), 0.90, 0.0)
+	var grass := PBRMaterials.get_preset("grass")
+	var concrete := PBRMaterials.get_preset("concrete")
+	var asphalt := PBRMaterials.get_preset("asphalt")
 	var stripe := _mat(Color(0.94, 0.82, 0.30), 0.80, 0.0)
 	var crosswalk := _mat(Color(0.92, 0.92, 0.90), 0.85, 0.0)
-	var dark_metal := _mat(Color(0.16, 0.18, 0.20), 0.45, 0.75)
 	var wood := _mat(Color(0.46, 0.29, 0.17), 0.66, 0.0)
 
-	# District ground (y = 0.0) + wide horizon skirt so the world never drops off abruptly
-	_static_box("Ground", Vector3(110.0, 0.4, 90.0), Vector3(3.0, -0.2, 8.0), grass)
-	_deco_box(Vector3(340.0, 0.2, 340.0), Vector3(3.0, -0.22, 8.0), _mat(Color(0.24, 0.36, 0.21), 0.96, 0.0))
+	# District ground (y = 0.0) + wide horizon skirt enclosing Downey Way, McClintock Ave & Viterbi Quad
+	_static_box("Ground", Vector3(140.0, 0.4, 120.0), Vector3(2.0, -0.2, 16.0), grass)
+	_deco_box(Vector3(360.0, 0.2, 360.0), Vector3(2.0, -0.22, 16.0), _mat(Color(0.24, 0.36, 0.21), 0.96, 0.0))
 
-	# Main University Avenue (z = 3.0 to 10.0) & North-South Cross Street (x = -4.5 to -0.5)
-	_static_box("UniversityAve", Vector3(84.0, 0.04, 7.0), Vector3(3.0, 0.02, 6.5), asphalt)
-	_deco_box(Vector3(240.0, 0.03, 7.0), Vector3(3.0, 0.01, 6.5), asphalt)
-	_static_box("CrossStreet", Vector3(4.0, 0.04, 56.0), Vector3(-2.5, 0.02, 8.0), asphalt)
-	_deco_box(Vector3(4.0, 0.03, 220.0), Vector3(-2.5, 0.01, 8.0), asphalt)
+	# Downey Way (main E-W avenue z = 3.0..10.0) & North Cross Street (z < 3.0 so Epstein Plaza stays open)
+	_static_box("UniversityAve", Vector3(94.0, 0.04, 7.0), Vector3(1.0, 0.02, 6.5), asphalt)
+	_deco_box(Vector3(240.0, 0.03, 7.0), Vector3(1.0, 0.01, 6.5), asphalt)
+	_static_box("CrossStreet", Vector3(4.0, 0.04, 22.0), Vector3(-2.5, 0.02, -8.0), asphalt)
 
-	# Perimeter low campus garden walls & hedges enclosing playable edge cleanly
+	# Perimeter campus garden walls & hedges
 	var wall_m := _mat(Color(0.72, 0.68, 0.61), 0.86, 0.0)
 	var hedge_m := _mat(Color(0.18, 0.38, 0.18), 0.84, 0.0)
-	for side_x in [-30.8, 44.6]:
-		_deco_box(Vector3(0.45, 0.85, 48.0), Vector3(side_x, 0.42, 8.0), wall_m)
-		_deco_box(Vector3(0.95, 1.05, 46.0), Vector3(side_x + (1.0 if side_x > 0 else -1.0), 0.55, 8.0), hedge_m)
+	for side_x in [-35.8, 45.6]:
+		_deco_box(Vector3(0.45, 0.85, 66.0), Vector3(side_x, 0.42, 16.0), wall_m)
+		_deco_box(Vector3(0.95, 1.05, 64.0), Vector3(side_x + (1.0 if side_x > 0 else -1.0), 0.55, 16.0), hedge_m)
 
-	# Sidewalks (y_top = 0.11; smooth step-up + curb ramps at crosswalks!)
+	# Sidewalks (y_top = 0.11; smooth step-up + level continuation into Epstein Family Plaza)
 	_static_box("NorthSidewalkW", Vector3(24.0, 0.11, 4.5), Vector3(-16.5, 0.055, 0.75), concrete)
 	_static_box("NorthSidewalkE", Vector3(36.0, 0.11, 4.5), Vector3(17.5, 0.055, 0.75), concrete)
-	_static_box("SouthSidewalkW", Vector3(24.0, 0.11, 4.2), Vector3(-16.5, 0.055, 12.1), concrete)
-	_static_box("SouthSidewalkE", Vector3(36.0, 0.11, 4.2), Vector3(17.5, 0.055, 12.1), concrete)
+	_static_box("SouthSidewalkW", Vector3(24.0, 0.11, 2.8), Vector3(-16.5, 0.055, 11.4), concrete)
+	_static_box("SouthSidewalkE", Vector3(38.0, 0.11, 2.8), Vector3(16.5, 0.055, 11.4), concrete)
 
-	# Dashed road centerlines & crosswalks
-	for x in range(-28, 34, 4):
+	# Dashed road centerlines & crosswalks on Downey Way
+	for x in range(-34, 34, 4):
 		if x < -5 or x > 0:
 			_deco_box(Vector3(1.8, 0.02, 0.14), Vector3(float(x), 0.045, 6.5), stripe)
 	for z_off in [-2.0, -1.0, 0.0, 1.0, 2.0]:
@@ -1035,14 +1050,13 @@ func _build_district_streets_and_landscaping() -> void:
 		_deco_box(Vector3(1.9, 0.02, 0.42), Vector3(-6.2, 0.045, 6.5 + z_off), crosswalk)
 	for x_off in [-1.1, 0.0, 1.1]:
 		_deco_box(Vector3(0.45, 0.02, 1.8), Vector3(-2.5 + x_off, 0.045, 1.5), crosswalk)
-		_deco_box(Vector3(0.45, 0.02, 1.8), Vector3(-2.5 + x_off, 0.045, 11.5), crosswalk)
 
-	# Streetlamps, Palm Trees, Broadleaf Trees, Planter Shrubs, Parked Cars, Campus Students
-	for lx in [-22.0, -13.0, 3.0, 14.0, 24.0]:
-		var lamp := _spawn_glb("res://assets/models/streetlamp.glb", Vector3(lx, 0.11, 2.65), Vector3.ZERO)
+	# Benchmark CC0 Streetlamps, California Fan Palms, Planters & Courtyard Trees along Downey Way
+	for lx in [-24.0, -13.0, 3.0, 14.0, 24.0]:
+		var lamp := _spawn_glb("res://assets/models/benchmark/ph_street_lamp.glb", Vector3(lx, 0.11, 2.65), Vector3.ZERO)
 		if lamp != null:
 			add_child(lamp)
-		var palm := _spawn_glb("res://assets/models/palm_tree.glb", Vector3(lx + 2.6, 0.11, 2.45), Vector3(0.0, lx * 21.0, 0.0))
+		var palm := _spawn_glb("res://assets/models/benchmark/ph_palm_tree.glb", Vector3(lx + 2.6, 0.11, 2.45), Vector3(0.0, lx * 21.0, 0.0))
 		if palm != null:
 			add_child(palm)
 
@@ -1052,15 +1066,16 @@ func _build_district_streets_and_landscaping() -> void:
 			add_child(planter)
 		_static_box("PlanterCol_" + str(px), Vector3(1.15, 0.9, 1.15), Vector3(px, 0.56, -0.65), _invisible_mat())
 
-	for tx in [-16.0, -7.0, 7.0, 19.0]:
-		var tree := _spawn_glb("res://assets/models/street_tree.glb", Vector3(tx, 0.11, 10.6), Vector3(0.0, tx * 15.0, 0.0))
+	for tx in [-22.0, -12.5, 16.5, 25.0]:
+		var tree := _spawn_glb("res://assets/models/benchmark/ph_courtyard_tree.glb", Vector3(tx, 0.11, 10.6), Vector3(0.0, tx * 15.0, 0.0))
 		if tree != null:
+			tree.scale = Vector3.ONE * 0.78
 			add_child(tree)
 
-	# Ambient campus students near Cafe & Plaza (preserving Andrew as the sole established male story character)
+	# Ambient campus students in Epstein Family Plaza (preserving Andrew as the sole established male story character)
 	var stu1 := StylizedCharacter.new()
-	stu1.position = Vector3(24.5, 0.11, -0.4)
-	stu1.rotation_degrees = Vector3(0, -35, 0)
+	stu1.position = Vector3(6.8, 0.11, 14.8)
+	stu1.rotation_degrees = Vector3(0, -135, 0)
 	add_child(stu1)
 	stu1.setup(
 		Color(0.76, 0.56, 0.42),
@@ -1073,10 +1088,10 @@ func _build_district_streets_and_landscaping() -> void:
 		"res://assets/models/character_female_casual.glb",
 		false
 	)
-	stu1.enable_roaming(Vector3(-4.0, 0.14, 12.2), 2.4, 0.82)
+	stu1.enable_roaming(Vector3(6.8, 0.11, 14.8), 2.2, 0.78)
 	var stu2 := StylizedCharacter.new()
-	stu2.position = Vector3(26.2, 0.11, 11.2)
-	stu2.rotation_degrees = Vector3(0, 155, 0)
+	stu2.position = Vector3(-4.8, 0.11, 24.5)
+	stu2.rotation_degrees = Vector3(0, 65, 0)
 	add_child(stu2)
 	stu2.setup(
 		Color(0.95, 0.80, 0.69),
@@ -1089,9 +1104,9 @@ func _build_district_streets_and_landscaping() -> void:
 		"res://assets/models/character_female_casual.glb",
 		false
 	)
-	stu2.enable_roaming(Vector3(26.2, 0.11, 11.2), 2.4, 0.80)
+	stu2.enable_roaming(Vector3(-4.8, 0.11, 24.5), 2.2, 0.76)
 
-	# Parked sedans along the avenue
+	# Parked sedans along Downey Way
 	for cx in [-15.5, 16.5]:
 		var car := _spawn_glb("res://assets/models/parked_car.glb", Vector3(cx, 0.04, 4.15), Vector3(0.0, 0.0, 0.0))
 		if car != null:
@@ -1103,11 +1118,11 @@ func _build_district_streets_and_landscaping() -> void:
 		_static_box("BenchSeat_" + str(bx), Vector3(1.7, 0.08, 0.48), Vector3(bx, 0.52, 0.4), wood)
 		_static_box("BenchBack_" + str(bx), Vector3(1.7, 0.42, 0.08), Vector3(bx, 0.76, 0.20), wood)
 
-	# District perimeter boundaries
-	_static_box("BoundW", Vector3(0.5, 4.0, 70.0), Vector3(-31.0, 2.0, 8.0), _invisible_mat())
-	_static_box("BoundE", Vector3(0.5, 4.0, 70.0), Vector3(45.0, 2.0, 8.0), _invisible_mat())
-	_static_box("BoundN", Vector3(78.0, 4.0, 0.5), Vector3(6.0, 2.0, -18.0), _invisible_mat())
-	_static_box("BoundS", Vector3(78.0, 4.0, 0.5), Vector3(6.0, 2.0, 32.0), _invisible_mat())
+	# District perimeter boundaries enclosing McClintock Ave, Downey Way & South Viterbi Quad
+	_static_box("BoundW", Vector3(0.5, 4.0, 86.0), Vector3(-36.5, 2.0, 16.0), _invisible_mat())
+	_static_box("BoundE", Vector3(0.5, 4.0, 86.0), Vector3(46.5, 2.0, 16.0), _invisible_mat())
+	_static_box("BoundN", Vector3(86.0, 4.0, 0.5), Vector3(4.0, 2.0, -18.0), _invisible_mat())
+	_static_box("BoundS", Vector3(86.0, 4.0, 0.5), Vector3(4.0, 2.0, 46.5), _invisible_mat())
 
 
 func _build_apartment() -> void:
@@ -2019,11 +2034,11 @@ func _build_cafe_and_bookstore() -> void:
 
 
 func _build_teaching_studio() -> void:
-	# Mission 2: University Teaching Studio on South side of University Ave!
-	var origin := Vector3(11.0, 0.0, 20.5) # x in [5.5, 16.5], z in [16.0, 25.0], faces North (-Z)
-	var wall_ext := _mat(Color(0.56, 0.24, 0.20), 0.86, 0.0) # USC brick tone
-	var wall_int := _mat(Color(0.90, 0.88, 0.85), 0.85, 0.0)
-	var floor_mat := _mat(Color(0.45, 0.34, 0.24), 0.52, 0.0)
+	# Mission 2: Vivian Hall Teaching Studio on East side of Epstein Family Plaza!
+	var origin := STUDIO_ORIGIN
+	var wall_ext := PBRMaterials.get_material("brick", Color(0.92, 0.52, 0.44), 0.48, true, 0.94, 0.0, 0.78)
+	var wall_int := PBRMaterials.get_preset("wall_int")
+	var floor_mat := PBRMaterials.get_preset("hardwood")
 	var roof_mat := _mat(Color(0.24, 0.22, 0.22), 0.85, 0.0)
 
 	_static_box("StudioFloor", Vector3(11.0, 0.12, 9.0), origin + Vector3(0, 0.06, 0), floor_mat)
@@ -2063,8 +2078,8 @@ func _build_teaching_studio() -> void:
 	var sign := _add_sign(origin + Vector3(0, 3.25, -4.60), "VIVIAN HALL · TEACHING STUDIO (M2)", Color(0.98, 0.86, 0.44))
 	sign.rotation_degrees = Vector3(0, 180, 0)
 
-	# Concrete patio walkway connecting SouthSidewalk (z=14.2) to Studio door (z=16.12)
-	_static_box("StudioWalk", Vector3(3.6, 0.11, 2.2), Vector3(origin.x, 0.055, 15.1), _mat(Color(0.73, 0.72, 0.69), 0.88, 0.0))
+	# Concrete patio walkway connecting Biegler/Epstein Plaza promenade to Studio door
+	_static_box("StudioWalk", Vector3(4.2, 0.11, 2.8), Vector3(origin.x, 0.055, origin.z - 5.2), PBRMaterials.get_preset("concrete"))
 
 	for lx in [-2.8, 2.8]:
 		var sl := OmniLight3D.new()
@@ -2234,17 +2249,17 @@ func _build_teaching_studio() -> void:
 
 
 func _build_upcoming_campus_buildings() -> void:
-	var brick := _mat(Color(0.54, 0.22, 0.19), 0.88, 0.0)
-	var stone := _mat(Color(0.84, 0.80, 0.74), 0.82, 0.0)
-	var slate := _mat(Color(0.32, 0.38, 0.46), 0.84, 0.0)
+	var brick := PBRMaterials.get_material("brick", Color(0.92, 0.52, 0.44), 0.48, true, 0.94, 0.0, 0.78)
+	var stone := PBRMaterials.get_material("concrete", Color(1.12, 1.10, 1.06), 0.42, true, 0.88, 0.0, 0.35)
+	var slate := PBRMaterials.get_material("stucco", Color(0.68, 0.74, 0.82), 0.45, true, 0.85, 0.0, 0.35)
 
-	# Thermal Engineering & Cryo Lab (South-Center, expanded!) + Katrina (Cryo Specialist, female)
-	_build_lab_shell("thermal", Vector3(-5.5, 0, 22.0), Vector2(13.2, 11.5), slate, "OLIN HALL · THERMAL & CRYO LAB", Color("#b6e9f2"))
+	# Olin Hall of Engineering (OHE): West side of Epstein Plaza, facing East (-90°) + Katrina (Cryo Specialist)
+	_build_lab_shell("thermal", Vector3(-18.0, 0, 19.5), Vector2(13.2, 11.5), slate, "OLIN HALL · THERMAL & CRYO LAB", Color("#b6e9f2"), -90.0)
 
 	_katrina_char = StylizedCharacter.new()
 	_katrina_char.name = "KatrinaNPC"
-	_katrina_char.position = Vector3(-5.5, 0.11, 14.2)
-	_katrina_char.rotation_degrees = Vector3(0, 180, 0)
+	_katrina_char.position = Vector3(-10.2, 0.11, 19.5)
+	_katrina_char.rotation_degrees = Vector3(0, 90, 0)
 	add_child(_katrina_char)
 	_katrina_char.setup(
 		Color(0.95, 0.79, 0.66),
@@ -2258,28 +2273,28 @@ func _build_upcoming_campus_buildings() -> void:
 		false,
 		"lab_coat"
 	)
-	_katrina_char.enable_roaming(Vector3(-5.5, 0.11, 14.2), 1.8, 0.65)
+	_katrina_char.enable_roaming(Vector3(-10.2, 0.11, 19.5), 1.6, 0.65)
 	_make_interact_box(
 		"KatrinaTrigger",
 		Vector3(1.3, 1.9, 1.3),
-		Vector3(-5.5, 1.05, 14.2),
+		Vector3(-10.2, 1.05, 19.5),
 		"[E] Speak with Katrina (Cryo Specialist)",
 		func(_actor: Node) -> void:
 			_open_dialogue("Katrina — Cryo Specialist", [
-				"Finish Dr. Penkova's tuning lesson, then bring your guitar to the cryo cradle just inside.",
+				"Finish Dr. Penkova's tuning lesson, then bring your guitar to Olin Hall's cryo cradle right behind me.",
 				"Pluck it cold. Once the air warms it, measure the outer strings and the neck to see which recovers first."
 			], _katrina_char)
 	)
 
-	# Materials Science & Luthiery Forge (South-West, expanded!)
-	_build_lab_shell("materials", Vector3(-20.0, 0, 22.0), Vector2(12.4, 11.5), _mat(Color(.33, .38, .36), .86, 0.0), "RONALD TUTOR · MATERIALS LAB", Color("#d9e8b4"))
+	# Ronald Tutor Hall (RTH): McClintock Ave & Bloom Walk SW corner (Materials Lab, M8 & M10)
+	_build_lab_shell("materials", Vector3(-18.5, 0, 35.5), Vector2(12.4, 11.5), brick, "RONALD TUTOR · MATERIALS LAB", Color("#d9e8b4"), 0.0)
 
-	# Acoustics & Performance Venue (South-East, expanded!) + Stephanie (Thermal & Orbital Engineer, female)
-	_build_lab_shell("venue", Vector3(25.0, 0, 22.0), Vector2(13.0, 11.5), _mat(Color(.30, .28, .36), .86, 0.0), "VITERBI ACOUSTIC STAGE", Color("#f4ce91"))
+	# Viterbi Acoustic Stage (SE along Bloom Walk, M6 + Rhythm Gig) + Stephanie
+	_build_lab_shell("venue", Vector3(22.5, 0, 38.0), Vector2(13.0, 11.5), _mat(Color(.30, .28, .36), .86, 0.0), "VITERBI ACOUSTIC STAGE", Color("#f4ce91"), 0.0)
 
 	_stephanie_char = StylizedCharacter.new()
 	_stephanie_char.name = "StephanieNPC"
-	_stephanie_char.position = Vector3(22.8, 0.11, 14.2)
+	_stephanie_char.position = Vector3(20.5, 0.11, 30.8)
 	_stephanie_char.rotation_degrees = Vector3(0, 180, 0)
 	add_child(_stephanie_char)
 	_stephanie_char.setup(
@@ -2294,11 +2309,11 @@ func _build_upcoming_campus_buildings() -> void:
 		false,
 		"lab_coat"
 	)
-	_stephanie_char.enable_roaming(Vector3(22.8, 0.11, 14.2), 1.8, 0.65)
+	_stephanie_char.enable_roaming(Vector3(20.5, 0.11, 30.8), 1.6, 0.65)
 	_make_interact_box(
 		"StephanieTrigger",
 		Vector3(1.3, 1.9, 1.3),
-		Vector3(22.8, 1.05, 14.2),
+		Vector3(20.5, 1.05, 30.8),
 		"[E] Speak with Stephanie (Thermal & Orbital Engineer)",
 		func(_actor: Node) -> void:
 			_open_dialogue("Stephanie — Thermal & Orbital Engineer", [
@@ -2307,7 +2322,7 @@ func _build_upcoming_campus_buildings() -> void:
 			], _stephanie_char)
 	)
 
-	# USC Campus Entrance Arch & Aerospace Wing (East end of University Ave)
+	# USC Campus Entrance Arch & Aerospace Wing (East end of Downey Way)
 	var gate := Vector3(31.0, 0.0, 6.5)
 	var lamp_glow := StandardMaterial3D.new()
 	lamp_glow.albedo_color = Color(1.0, 0.90, 0.62)
@@ -2324,20 +2339,19 @@ func _build_upcoming_campus_buildings() -> void:
 	_deco_box(Vector3(1.22, 0.20, 7.25), gate + Vector3(0, 5.26, 0), brick)
 	_deco_box(Vector3(1.32, 0.14, 7.40), gate + Vector3(0, 4.26, 0), brick)
 	_add_sign(gate + Vector3(-0.55, 4.75, 0), "USC VITERBI ENGINEERING", Color(0.98, 0.84, 0.38)).rotation_degrees = Vector3(0, -90, 0)
-	_build_epstein_family_plaza()
-	_build_lab_shell("aero", Vector3(37.5, 0, 6.5), Vector2(9.5, 14.4), slate, "VITERBI AEROSPACE WING", Color("#bfd5f2"), true)
+	_fountain_jets = USCEpsteinPlaza.build_plaza_and_halls(self, _get_water_shader(), _tinted_window_mat())
+	_build_lab_shell("aero", Vector3(37.5, 0, 6.5), Vector2(9.5, 14.4), slate, "VITERBI AEROSPACE WING", Color("#bfd5f2"), 90.0)
 	for entry: Dictionary in GameState.THERMAL_STATIONS.values():
 		_build_lab_cradle(entry)
 
 
-func _build_lab_shell(key: String, center: Vector3, size: Vector2, mat: Material, label: String, accent: Color, west_entry: bool = false) -> void:
-	var width := size.y if west_entry else size.x
-	var depth := size.x if west_entry else size.y
-	var turn := Basis(Vector3.UP, PI * .5) if west_entry else Basis.IDENTITY
+func _build_lab_shell(key: String, center: Vector3, size: Vector2, mat: Material, label: String, accent: Color, facing_yaw_deg: float = 0.0) -> void:
+	var width := size.x
+	var depth := size.y
+	var sideways := absf(facing_yaw_deg) > 45.0
+	var turn := Basis(Vector3.UP, deg_to_rad(facing_yaw_deg))
 	var slab := func(tag: String, dimensions: Vector3, offset: Vector3, material: Material) -> void:
-		var dimensions_world := dimensions
-		if west_entry:
-			dimensions_world = Vector3(dimensions.z, dimensions.y, dimensions.x)
+		var dimensions_world := Vector3(dimensions.z, dimensions.y, dimensions.x) if sideways else dimensions
 		_static_box(key + tag, dimensions_world, center + turn * offset, material)
 
 	slab.call("Floor", Vector3(width, .12, depth), Vector3(0, .06, 0), _mat(Color(.21, .24, .27), .87, .0))
@@ -2353,7 +2367,7 @@ func _build_lab_shell(key: String, center: Vector3, size: Vector2, mat: Material
 	var lab_steel := _mat(Color(0.16, 0.19, 0.24), 0.40, 0.70)
 	var lab_accent := _mat(accent.lerp(Color.WHITE, 0.15), 0.45, 0.25)
 	var deco := func(dimensions: Vector3, offset: Vector3, material: Material) -> void:
-		var dw := Vector3(dimensions.z, dimensions.y, dimensions.x) if west_entry else dimensions
+		var dw := Vector3(dimensions.z, dimensions.y, dimensions.x) if sideways else dimensions
 		_deco_box(dw, center + turn * offset, material)
 	deco.call(Vector3(width + 0.55, 0.22, depth + 0.55), Vector3(0, 3.60, 0), lab_stone)
 	deco.call(Vector3(width + 0.24, 0.56, depth + 0.24), Vector3(0, 3.96, 0), mat)
@@ -2485,7 +2499,7 @@ func _build_lab_shell(key: String, center: Vector3, size: Vector2, mat: Material
 				], _penkova_char)
 		)
 	var sign := _add_sign(center + turn * Vector3(0, 3.05, -depth * .5 - .08), label, accent)
-	sign.rotation.y = (PI * .5 if west_entry else 0.0) + PI
+	sign.rotation.y = deg_to_rad(facing_yaw_deg) + PI
 	sign.pixel_size = .0039
 	var light := OmniLight3D.new()
 	light.position = center + Vector3(0, 2.94, 0)
@@ -2493,31 +2507,35 @@ func _build_lab_shell(key: String, center: Vector3, size: Vector2, mat: Material
 	light.omni_range = 9
 	light.light_energy = 1.0
 	add_child(light)
-	_campus_lab_bounds[key] = {"center": center, "size": size, "entry": center + turn * Vector3(0, .15, -depth * .5 - .30)}
+	var half_xz := Vector2(depth * 0.5, width * 0.5) if sideways else Vector2(width * 0.5, depth * 0.5)
+	_campus_lab_bounds[key] = {"center": center, "size": size, "half_xz": half_xz, "entry": center + turn * Vector3(0, .15, -depth * .5 - .30)}
 
 
 func _build_lab_cradle(mission: Dictionary) -> void:
 	var id := int(mission["id"])
 	var pos: Vector3 = mission["pos"]
-	var west: bool = mission["building"] == "aero"
-	var table := Vector3(1.08, .86, 2.14) if west else Vector3(2.14, .86, 1.08)
+	var bldg := str(mission["building"])
+	var west: bool = bldg == "aero"
+	var east: bool = bldg == "thermal"
+	var sideways: bool = west or east
+	var table := Vector3(1.08, .86, 2.14) if sideways else Vector3(2.14, .86, 1.08)
 	_static_box("ThermalTable%d" % id, table, pos + Vector3.UP * .43, _invisible_mat())
 	var cradle := Node3D.new()
 	cradle.position = pos + Vector3.UP * .90
-	cradle.rotation_degrees.y = -90 if west else 180
+	cradle.rotation_degrees.y = -90 if west else (90 if east else 180)
 	add_child(cradle)
 	_thermal_anchors[id] = cradle
 	var station_colors := [Color("#65cde7"), Color("#ef9c58"), Color("#7ccbd8"),
 		Color("#eea682"), Color("#9daff8"), Color("#a2d18a"), Color("#a8b7fc"), Color("#52e8c0")]
 	var station_color: Color = station_colors[clampi(id - 3, 0, station_colors.size() - 1)]
 	_furnish_lab_bench(cradle, station_color, id)
-	var sign_pos := pos + (Vector3(.38, 1.16, 0) if west else Vector3(0, 1.16, .38))
-	var nameplate := _add_sign(sign_pos, "M%d  %s" % [id, mission["title"]], Color("#b3e1eb"))
-	nameplate.rotation_degrees.y = -90 if west else 180
+	var sign_off := Vector3(.38, 1.16, 0) if west else (Vector3(-.38, 1.16, 0) if east else Vector3(0, 1.16, .38))
+	var nameplate := _add_sign(pos + sign_off, "M%d  %s" % [id, mission["title"]], Color("#b3e1eb"))
+	nameplate.rotation_degrees.y = -90 if west else (90 if east else 180)
 	nameplate.pixel_size = .0019
-	var point := pos + (Vector3(-.34, 1.02, 0) if west else Vector3(0, 1.02, -.34))
-	var size := Vector3(.49, .79, 1.93) if west else Vector3(1.93, .79, .49)
-	_make_interact_box("CampusMission%d" % id, size, point, "[E] Mount Guitar · M%d" % id,
+	var pt_off := Vector3(-.34, 1.02, 0) if west else (Vector3(.34, 1.02, 0) if east else Vector3(0, 1.02, -.34))
+	var size := Vector3(.49, .79, 1.93) if sideways else Vector3(1.93, .79, .49)
+	_make_interact_box("CampusMission%d" % id, size, pos + pt_off, "[E] Mount Guitar · M%d" % id,
 		func(_actor: Node) -> void: _open_campus_mission(id))
 
 
@@ -2594,14 +2612,14 @@ func _build_background_skyline() -> void:
 	var win_band := _tinted_window_mat()
 	var cap_mat := _mat(Color(0.32, 0.35, 0.40), 0.78, 0.12)
 	var specs := [
-		# North & South main rows
+		# North & South skyline rows (Seaver Science Center & Seeley G. Mudd outer horizon)
 		Vector3(-28, 0, -24), Vector3(-12, 0, -25), Vector3(6, 0, -26), Vector3(22, 0, -25), Vector3(38, 0, -22),
-		Vector3(-26, 0, 34), Vector3(-6, 0, 35), Vector3(12, 0, 35), Vector3(28, 0, 34),
-		# West & East outer city blocks + far skyline ring so NO abrupt world edge is ever visible!
-		Vector3(-42, 0, -8), Vector3(-42, 0, 12), Vector3(-42, 0, 26),
-		Vector3(50, 0, -10), Vector3(50, 0, 10), Vector3(50, 0, 26),
-		Vector3(-46, 0, -34), Vector3(-18, 0, -40), Vector3(14, 0, -42), Vector3(44, 0, -36),
-		Vector3(-44, 0, 48), Vector3(-10, 0, 50), Vector3(22, 0, 50), Vector3(48, 0, 46),
+		Vector3(-26, 0, 52), Vector3(-6, 0, 53), Vector3(12, 0, 53), Vector3(28, 0, 52),
+		# West & East outer city blocks + far skyline ring
+		Vector3(-48, 0, -8), Vector3(-48, 0, 12), Vector3(-48, 0, 30),
+		Vector3(52, 0, -10), Vector3(52, 0, 10), Vector3(52, 0, 30),
+		Vector3(-48, 0, -34), Vector3(-18, 0, -40), Vector3(14, 0, -42), Vector3(44, 0, -36),
+		Vector3(-44, 0, 64), Vector3(-10, 0, 66), Vector3(22, 0, 66), Vector3(48, 0, 62),
 	]
 	for i in range(specs.size()):
 		var h := 11.0 + float((i * 3) % 7) * 2.4 + (4.0 if i >= 9 else 0.0)
@@ -2913,13 +2931,13 @@ func _building_for_pos(p: Vector3) -> String:
 		return "apt"
 	if p.x >= 0.5 and p.x <= 20.5 and p.z >= -16.5 and p.z <= -1.5:
 		return "shop"
-	if p.x >= 5.5 and p.x <= 16.5 and p.z >= 16.0 and p.z <= 25.0:
+	if absf(p.x - STUDIO_ORIGIN.x) < 5.5 and absf(p.z - STUDIO_ORIGIN.z) < 4.5:
 		return "studio"
 	for key: String in _campus_lab_bounds:
 		var lab: Dictionary = _campus_lab_bounds[key]
 		var center: Vector3 = lab["center"]
-		var size: Vector2 = lab["size"]
-		if absf(p.x - center.x) < size.x * .5 and absf(p.z - center.z) < size.y * .5:
+		var half_xz: Vector2 = lab.get("half_xz", Vector2(lab["size"].x * 0.5, lab["size"].y * 0.5))
+		if absf(p.x - center.x) < half_xz.x and absf(p.z - center.z) < half_xz.y:
 			return key
 	return ""
 
@@ -2928,7 +2946,7 @@ func _doorway_pos(bldg: String) -> Vector3:
 	match bldg:
 		"apt": return Vector3(-11.0, 0.16, -1.62)
 		"shop": return Vector3(10.5, 0.16, -1.62)
-		"studio": return Vector3(11.0, 0.16, 16.12)
+		"studio": return STUDIO_ORIGIN + Vector3(0.0, 0.16, -4.38)
 	if _campus_lab_bounds.has(bldg):
 		return _campus_lab_bounds[bldg]["entry"]
 	return Vector3.ZERO
@@ -2949,7 +2967,7 @@ func _update_world_guidance(delta: float) -> void:
 
 	if GameState.sandbox_mode:
 		target_bldg = "shop" if GameState.purchased_guitar.is_empty() else "venue"
-		target_pos = Vector3(10.5, 0.25, -2.5) if GameState.purchased_guitar.is_empty() else Vector3(25.0, 0.35, 25.4)
+		target_pos = Vector3(10.5, 0.25, -2.5) if GameState.purchased_guitar.is_empty() else Vector3(22.5, 0.35, 41.4)
 		target_label = "Browse Guitar Store [E]" if GameState.purchased_guitar.is_empty() else "Viterbi Stage Gig [E]"
 	elif GameState.mission1_stage == 0:
 		target_bldg = "shop"
@@ -2992,15 +3010,15 @@ func _update_world_guidance(delta: float) -> void:
 			target_label = "Pick Up Guitar for Studio [E]"
 		else:
 			target_bldg = "studio"
-			target_pos = Vector3(9.2, 0.25, 22.8)
+			target_pos = STUDIO_ORIGIN + Vector3(-1.8, 0.25, 2.3)
 			target_label = "Meet Dr. Penkova [E]"
 	elif GameState.mission2_stage == 2:
 		target_bldg = "studio"
 		if loc != GameState.GuitarLocation.STUDIO_BENCH:
-			target_pos = Vector3(12.8, 1.10, 22.8)
+			target_pos = STUDIO_ORIGIN + Vector3(1.80, 1.10, 2.3)
 			target_label = "Set Guitar in Studio Cradle [E]"
 		else:
-			target_pos = Vector3(11.8, 1.10, 22.6)
+			target_pos = STUDIO_ORIGIN + Vector3(0.80, 1.10, 2.1)
 			target_label = "Tune at Workbench [E]"
 
 	if target_bldg == "":
@@ -3093,132 +3111,6 @@ func _update_nav_trail(from_pos: Vector3, to_pos: Vector3) -> void:
 			d.rotation.y = yaw
 
 
-func _build_epstein_family_plaza() -> void:
-	# USC Viterbi School of Engineering — Epstein Family Engineering Plaza!
-	var center := Vector3(2.8, 0.0, 13.8)
-	var red_brick := _mat(Color(0.54, 0.23, 0.19), 0.88, 0.0)
-	var light_brick := _mat(Color(0.68, 0.38, 0.30), 0.86, 0.0)
-	var stone := _mat(Color(0.79, 0.75, 0.68), 0.80, 0.0)
-	var cardinal := _mat(Color(0.60, 0.11, 0.13), 0.72, 0.0)
-	var usc_gold := _mat(Color(0.92, 0.72, 0.22), 0.40, 0.35)
-	var bronze := _mat(Color(0.42, 0.32, 0.20), 0.38, 0.72)
-	var water_m := _get_water_shader()
-
-	# Classic USC Viterbi Epstein Family Engineering Plaza (E-Quad): green grassy lawns, red-brick promenades & Pascal Fountain!
-	var lawn_m := _mat(Color(0.22, 0.44, 0.21), 0.94, 0.0)
-	for lx in [-6.8, 6.8]:
-		_deco_box(Vector3(6.2, 0.065, 5.2), center + Vector3(lx, 0.098, 0.0), lawn_m)
-		_build_3d_grass_patch(center + Vector3(lx, 0.13, 0.0), Vector2(5.4, 4.4), 1800)
-		_deco_box(Vector3(6.4, 0.06, 0.24), center + Vector3(lx, 0.105, -2.65), stone)
-		_deco_box(Vector3(6.4, 0.06, 0.24), center + Vector3(lx, 0.105, 2.65), stone)
-	_deco_box(Vector3(16.0, 0.06, 6.2), center + Vector3(0, 0.09, 0), red_brick)
-	_deco_box(Vector3(16.5, 0.05, 0.36), center + Vector3(0, 0.10, -3.15), stone)
-	_deco_box(Vector3(16.5, 0.05, 0.36), center + Vector3(0, 0.10, 3.15), stone)
-	_deco_box(Vector3(5.6, 0.065, 5.6), center + Vector3(0, 0.095, 0), light_brick)
-	# Solar-powered student charging kiosks on the E-Quad
-	for kx in [-3.4, 3.4]:
-		_deco_box(Vector3(0.32, 1.35, 0.22), center + Vector3(kx, 0.72, 2.35), bronze)
-		_deco_box(Vector3(0.46, 0.06, 0.36), center + Vector3(kx, 1.44, 2.35), _mat(Color(0.08, 0.18, 0.34), 0.2, 0.6))
-
-	# "The Graduates" / Pascal Fountain centerpiece (with safe cylinder base collision)
-	var basin := MeshInstance3D.new()
-	var bm := CylinderMesh.new()
-	bm.top_radius = 2.05
-	bm.bottom_radius = 2.15
-	bm.height = 0.56
-	bm.radial_segments = 16
-	basin.mesh = bm
-	basin.material_override = stone
-	basin.position = center + Vector3(0, 0.34, 0)
-	add_child(basin)
-	var fcol_body := StaticBody3D.new()
-	fcol_body.position = center + Vector3(0, 0.34, 0)
-	var fcol := CollisionShape3D.new()
-	var fsh := CylinderShape3D.new()
-	fsh.radius = 2.10
-	fsh.height = 0.65
-	fcol.shape = fsh
-	fcol_body.add_child(fcol)
-	add_child(fcol_body)
-
-	var water := MeshInstance3D.new()
-	var wm := CylinderMesh.new()
-	wm.top_radius = 1.78
-	wm.bottom_radius = 1.78
-	wm.height = 0.12
-	wm.radial_segments = 16
-	water.mesh = wm
-	water.material_override = water_m
-	water.position = center + Vector3(0, 0.58, 0)
-	add_child(water)
-
-	var ped := MeshInstance3D.new()
-	var pm := CylinderMesh.new()
-	pm.top_radius = 0.42
-	pm.bottom_radius = 0.58
-	pm.height = 1.05
-	pm.radial_segments = 12
-	ped.mesh = pm
-	ped.material_override = bronze
-	ped.position = center + Vector3(0, 0.88, 0)
-	add_child(ped)
-
-	_fountain_jet = MeshInstance3D.new()
-	var jm := CylinderMesh.new()
-	jm.top_radius = 0.10
-	jm.bottom_radius = 0.24
-	jm.height = 0.92
-	jm.radial_segments = 10
-	_fountain_jet.mesh = jm
-	_fountain_jet.material_override = water_m
-	_fountain_jet.position = center + Vector3(0, 1.72, 0)
-	add_child(_fountain_jet)
-
-	# Curved-feeling corner brick seating walls & USC Cardinal/Gold umbrella tables!
-	for sx in [-1.0, 1.0]:
-		_deco_box(Vector3(2.8, 0.50, 0.55), center + Vector3(sx * 4.8, 0.34, -2.0), red_brick)
-		_deco_box(Vector3(2.9, 0.08, 0.65), center + Vector3(sx * 4.8, 0.62, -2.0), stone)
-		# Patio table + Cardinal/Gold umbrella
-		var tx: float = center.x + float(sx) * 5.2
-		var tz: float = center.z + 1.05
-		_deco_box(Vector3(0.08, 2.35, 0.08), Vector3(tx, 1.25, tz), bronze)
-		var table_m := MeshInstance3D.new()
-		var tm := CylinderMesh.new()
-		tm.top_radius = 0.72
-		tm.bottom_radius = 0.72
-		tm.height = 0.08
-		table_m.mesh = tm
-		table_m.material_override = stone
-		table_m.position = Vector3(tx, 0.84, tz)
-		add_child(table_m)
-		var umb := MeshInstance3D.new()
-		var um := CylinderMesh.new()
-		um.top_radius = 0.08
-		um.bottom_radius = 1.45
-		um.height = 0.52
-		um.radial_segments = 8
-		umb.mesh = um
-		umb.material_override = cardinal if sx < 0 else usc_gold
-		umb.position = Vector3(tx, 2.48, tz)
-		add_child(umb)
-
-	# Astronaut / Engineering Pioneer Tribute Pedestal facing Aerospace Wing
-	var stat_pos := Vector3(28.0, 0.0, 10.6)
-	_deco_box(Vector3(1.15, 1.15, 1.15), stat_pos + Vector3(0, 0.62, 0), stone)
-	_deco_box(Vector3(1.28, 0.14, 1.28), stat_pos + Vector3(0, 1.22, 0), bronze)
-	_deco_box(Vector3(0.42, 1.25, 0.28), stat_pos + Vector3(0, 1.92, 0), bronze) # stylized figure silhouette
-	var head_m := MeshInstance3D.new()
-	var hm := SphereMesh.new()
-	hm.radius = 0.16
-	head_m.mesh = hm
-	head_m.material_override = bronze
-	head_m.position = stat_pos + Vector3(0, 2.72, 0)
-	add_child(head_m)
-	var ep_sign := _add_sign(center + Vector3(0, 2.45, -2.95), "EPSTEIN FAMILY ENGINEERING PLAZA", Color(0.98, 0.86, 0.44))
-	ep_sign.rotation_degrees = Vector3(0, 180, 0)
-	ep_sign.pixel_size = 0.0034
-
-
 func _get_water_shader() -> ShaderMaterial:
 	if _water_shader_mat != null:
 		return _water_shader_mat
@@ -3240,7 +3132,7 @@ void vertex() {
 
 void fragment() {
 	float t = TIME;
-	float r = length(w_pos.xz - vec2(2.8, 13.8));
+	float r = length(w_pos.xz - vec2(2.2, 19.8));
 	float ripple1 = sin(r * 14.0 - t * 4.5);
 	float ripple2 = cos((w_pos.x * 9.0 + w_pos.z * 7.0) + t * 2.6);
 	float ripple3 = sin((w_pos.x * 13.0 - w_pos.z * 11.0) - t * 3.1);
