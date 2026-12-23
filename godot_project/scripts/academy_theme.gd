@@ -1,16 +1,20 @@
 class_name AcademyTheme
 extends RefCounted
 
-# Refined Studio Palette inspired by String Theory Classic Lab
-const GOLD := Color("#e8bd7b")      # Signature champagne gold
-const CYAN := Color("#84c7df")      # Studio ice-blue
-const EMERALD := Color("#8ed8c7")   # Mint sage accent
-const LAVENDER := Color("#ad88d7")  # Classic Lab royal lavender
-const TEXT := Color("#f1eee7")      # Warm ivory text
-const MUTED := Color("#a9b5c1")     # Muted slate-silver
-const PANEL := Color(0.063, 0.082, 0.106, 0.92) # #10151b
-const CARD := Color(0.094, 0.122, 0.157, 0.95)  # #181f28
-const EDGE := Color(0.188, 0.235, 0.286, 0.78)  # #303c49
+# Original String Theory: Thermal Frontiers Design System
+# Editorial university engineering + boutique guitar workbench palette
+const CHARCOAL := Color("#111317")  # Deep charcoal canvas
+const CARDINAL := Color("#a22c29")  # Muted USC-inspired cardinal accent
+const GOLD := Color("#d8af6a")      # Brushed brass / gold
+const CYAN := Color("#78b8d0")      # Restrained scientific ice-blue
+const EMERALD := Color("#74c3a8")   # Balanced mint-sage confirmation
+const LAVENDER := Color("#a58bc6")  # Subtle instrumentation lavender
+const WOOD := Color("#8b5e3c")      # Natural tonewood accent
+const TEXT := Color("#f2ede4")      # Warm ivory text
+const MUTED := Color("#9ca8b4")     # Calm slate gray
+const PANEL := Color(0.067, 0.075, 0.090, 0.94) # #111317
+const CARD := Color(0.098, 0.110, 0.133, 0.96)  # #191c22
+const EDGE := Color(0.20, 0.23, 0.28, 0.72)     # #333b47
 static var _theme: Theme
 static var _glow: StyleBoxFlat
 static var _glow_hover: StyleBoxFlat
@@ -53,27 +57,27 @@ static func shared_theme() -> Theme:
 		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 			var colors := {
 				"normal": [CARD, EDGE, 1],
-				"hover": [Color(0.11, 0.19, 0.30, 0.96), CYAN, 1],
-				"pressed": [Color(0.14, 0.25, 0.38, 0.98), GOLD, 2],
-				"disabled": [Color(0.045, 0.064, 0.095, 0.78), Color(0.18, 0.24, 0.32, 0.42), 1],
-				"focus": [Color.TRANSPARENT, CYAN, 2],
+				"hover": [Color(0.145, 0.165, 0.20, 0.98), GOLD, 1],
+				"pressed": [Color(0.22, 0.11, 0.11, 0.98), CARDINAL, 2],
+				"disabled": [Color(0.055, 0.062, 0.075, 0.78), Color(0.18, 0.20, 0.24, 0.42), 1],
+				"focus": [Color.TRANSPARENT, GOLD, 2],
 			}
 			for kind in ["Button", "OptionButton", "CheckButton"]:
-				var sb := panel(colors[state][0], colors[state][1], colors[state][2], 10, 14, 7)
+				var sb := panel(colors[state][0], colors[state][1], colors[state][2], 6, 14, 7)
 				sb.anti_aliasing = true
 				if state == "hover":
-					sb.shadow_color = Color(0.31, 0.85, 1.0, 0.24)
-					sb.shadow_size = 8
-				elif state == "pressed":
-					sb.shadow_color = Color(0.96, 0.80, 0.43, 0.22)
+					sb.shadow_color = Color(0.847, 0.686, 0.416, 0.18)
 					sb.shadow_size = 6
+				elif state == "pressed":
+					sb.shadow_color = Color(0.635, 0.173, 0.161, 0.24)
+					sb.shadow_size = 5
 				_theme.set_stylebox(state, kind, sb)
 				_theme.set_color("font_color", kind, TEXT)
 				_theme.set_color("font_hover_color", kind, Color.WHITE)
 				_theme.set_color("font_pressed_color", kind, GOLD)
-				_theme.set_color("font_disabled_color", kind, Color("#6e829c"))
-		var slider_bg := panel(Color(0.09, 0.13, 0.20, 0.95), Color(0.24, 0.36, 0.50, 0.55), 1, 5, 2, 4)
-		var slider_fill := panel(CYAN, CYAN, 0, 5, 2, 4)
+				_theme.set_color("font_disabled_color", kind, Color("#6b7683"))
+		var slider_bg := panel(Color(0.08, 0.095, 0.12, 0.95), EDGE, 1, 4, 2, 4)
+		var slider_fill := panel(GOLD, GOLD, 0, 4, 2, 4)
 		_theme.set_stylebox("slider", "HSlider", slider_bg)
 		_theme.set_stylebox("grabber_area", "HSlider", slider_fill)
 		_theme.set_stylebox("grabber_area_highlight", "HSlider", panel(GOLD, GOLD, 0, 5, 2, 4))

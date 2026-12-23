@@ -605,15 +605,15 @@ func _build_notebook_panel(dstyle: StyleBoxFlat) -> void:
 
 func _refresh_notebook() -> void:
 	var g_name := str(GameState.purchased_guitar.get("name", "None yet"))
-	var g_neck := str(GameState.purchased_guitar.get("neck", "—"))
-	var g_str := str(GameState.purchased_guitar.get("strings", "—"))
+	var g_neck := str(GameState.purchased_guitar.get("neck", "None"))
+	var g_str := str(GameState.purchased_guitar.get("strings", "None"))
 	var m1_str := "Completed" if GameState.mission1_stage >= 4 else "In Progress"
 	var m2_str := "Completed (+100$ Research Stipend)" if GameState.mission2_stage >= 3 else ("In Progress" if GameState.mission2_stage >= 1 else "Locked (Finish M1 first)")
 	_notebook_body.text = (
 		"Engineer: %s   |   Purchased Guitar: %s\n" % [GameState.player_name, g_name]
 		+ "Specs: %s   |   %s\n\n" % [g_neck, g_str]
 		+ "Mission 1 (Your First Guitar): %s\n" % m1_str
-		+ "Mission 2 (Getting in Tune — Ideal Vibrating String): %s\n\n" % m2_str
+		+ "Mission 2 (Getting in Tune: Ideal Vibrating String): %s\n\n" % m2_str
 		+ "Key Takeaway: Increasing tension F increases frequency f as sqrt(F) when L and mu are fixed. "
 		+ "The campus labs track how unequal warming changes length and tension.
 "
@@ -917,13 +917,13 @@ func open_guitar_inspection(spec: Dictionary) -> void:
 			_inspect_root.add_child(inst)
 			_inspect_model = inst
 
-	_inspect_title.text = "%s — $%d" % [str(spec.get("name", "Guitar")), int(spec.get("price", 0))]
+	_inspect_title.text = "%s: $%d" % [str(spec.get("name", "Guitar")), int(spec.get("price", 0))]
 	var bridge_id := str(spec.get("gear", {}).get("bridge", "tom"))
 	var bridge_note := ""
 	if bridge_id == "evertune":
 		bridge_note = "\n[Evertune System] Constant-tension mechanical spring saddle cancels small thermal & bending drift (Zone 2 lock)."
 	elif bridge_id == "floyd":
-		bridge_note = "\n[Floyd Rose] Double-locking floating bridge. Balance tension carefully — changing one string shifts the others!"
+		bridge_note = "\n[Floyd Rose] Double-locking floating bridge. Balance tension carefully: changing one string shifts the others!"
 	elif bridge_id == "trem":
 		bridge_note = "\n[Floating Tremolo] Spring-balanced bridge couples string tensions together."
 	_inspect_specs.text = (

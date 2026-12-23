@@ -168,7 +168,8 @@ func _input(event: InputEvent) -> void:
 		rotate_y(-event.relative.x * sens)
 		var max_pitch := deg_to_rad(88.0) if _in_bed else deg_to_rad(82.0)
 		var min_pitch := deg_to_rad(-25.0) if _in_bed else deg_to_rad(-82.0)
-		_pitch = clampf(_pitch - event.relative.y * sens, min_pitch, max_pitch)
+		var y_sign := -1.0 if GameState.invert_y else 1.0
+		_pitch = clampf(_pitch - event.relative.y * sens * y_sign, min_pitch, max_pitch)
 		_camera.rotation.x = _pitch
 
 
@@ -243,13 +244,15 @@ func _physics_process(delta: float) -> void:
 		if _step_accum >= (1.65 if sprinting else 1.45):
 			_step_accum = 0.0
 			AudioManager.play_footstep()
-		if GameState.head_bob_enabled:
+		if GameState.head_bob_enabled and not GameState.reduced_motion:
 			_bob_time += delta * (11.5 if sprinting else 8.2)
-			bob_y = sin(_bob_time) * (0.040 if sprinting else 0.022)
+			bob_y = sin(_bob_time) * (0.036 if sprinting else 0.020)
 
 	_camera.position.y = lerpf(_camera.position.y, _base_cam_y + bob_y + _cam_step_offset, clampf(18.0 * delta, 0.0, 1.0))
 	if _hand_anchor != null:
-		_hand_anchor.position.y = -0.32 + bob_y * 0.45
+		var sway_mult := 0.0 if GameState.reduced_motion else GameState.sway_intensity
+		var breath := sin(Time.get_ticks_msec() * 0.0014) * 0.004 * sway_mult
+		_hand_anchor.position.y = lerpf(_hand_anchor.position.y, -0.32 + bob_y * 0.25 * sway_mult + breath, clampf(10.0 * delta, 0.0, 1.0))
 	_update_interaction_ray()
 
 

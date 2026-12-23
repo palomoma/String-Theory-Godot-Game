@@ -118,6 +118,7 @@ func _ready() -> void:
 		{"label": "Epstein Plaza", "pos": Vector3(1.5, 0.0, 18.2), "color": Color(0.86, 0.28, 0.26)},
 		{"label": "Vivian Hall (M2)", "pos": STUDIO_ORIGIN, "color": Color(0.32, 0.82, 0.98)},
 		{"label": "Olin Hall (M3-5)", "pos": Vector3(-15.0, 0.0, 18.2), "color": Color(0.60, 0.64, 0.70)},
+		{"label": "Research Offices", "pos": Vector3(-1.5, 0.0, 33.8), "color": Color(0.92, 0.62, 0.72)},
 		{"label": "Tutor Hall (M8/10)", "pos": Vector3(-14.5, 0.0, 34.0), "color": Color(0.60, 0.64, 0.70)},
 		{"label": "Stage (M6 & Gig)", "pos": Vector3(17.5, 0.0, 35.0), "color": Color(0.80, 0.69, 0.52)},
 		{"label": "Aerospace (M7/9)", "pos": Vector3(31.2, 0.0, 6.5), "color": Color(0.61, 0.75, 0.95)},
@@ -237,7 +238,7 @@ func _capture_snapshots() -> void:
 
 func _play_intro() -> void:
 	_open_dialogue(GameState.player_name, [
-		"Morning in Los Angeles—another semester of AME 310 Thermodynamics ahead, and I finally saved $%d for my first electric guitar." % GameState.credits,
+		"Morning in Los Angeles: another semester of AME 310 Thermodynamics ahead, and I finally saved $%d for my first electric guitar." % GameState.credits,
 		"Thermal Fret & Luthiery is right across the side street to the east. Time to head out the front door and check out their showroom."
 	])
 
@@ -340,12 +341,12 @@ func _play_wake_intro_sequence() -> void:
 
 	# 3. Unknown random quotes fade in before Character Customization
 	var quotes := [
-		["\"Everything in the universe is vibrating—even when you think it's standing still.\"", "— ???"],
-		["\"Tension is a promise. Temperature is how the world tests whether you can keep it.\"", "— ???"],
-		["\"Heat is just motion you forgot to count.\"", "— ???"],
-		["\"Every wire remembers the cold it survived and the fire that shaped it.\"", "— ???"],
-		["\"Wake up. Your strings are already drifting.\"", "— ???"],
-		["\"Before you play a single note, physics is already tuning the room.\"", "— ???"],
+		["\"Everything in the universe is vibrating, even when you think it's standing still.\"", "Unknown"],
+		["\"Tension is a promise. Temperature is how the world tests whether you can keep it.\"", "Unknown"],
+		["\"Heat is just motion you forgot to count.\"", "Unknown"],
+		["\"Every wire remembers the cold it survived and the fire that shaped it.\"", "Unknown"],
+		["\"Wake up. Your strings are already drifting.\"", "Unknown"],
+		["\"Before you play a single note, physics is already tuning the room.\"", "Unknown"],
 	]
 	quotes.shuffle()
 	for qi in range(2):
@@ -578,9 +579,10 @@ func _tint_fp_arms(node: Node) -> void:
 					if mn.begins_with("Mat_Skin"):
 						dup.albedo_color = GameState.skin_color
 					elif mn.begins_with("Mat_Jacket"):
-						dup.albedo_color = GameState.jacket_color
+						dup.albedo_color = Color(0.94, 0.94, 0.93) if GameState.wearing_lab_coat else GameState.jacket_color
+						dup.roughness = 0.88 if GameState.wearing_lab_coat else 0.72
 					elif mn.begins_with("Mat_Shirt"):
-						dup.albedo_color = GameState.shirt_color
+						dup.albedo_color = Color(0.92, 0.93, 0.95) if GameState.wearing_lab_coat else GameState.shirt_color
 					mi.set_surface_override_material(s_idx, dup)
 	for c in node.get_children():
 		_tint_fp_arms(c)
@@ -894,10 +896,10 @@ func _build_pause_menu() -> void:
 	_add_pause_btn(pv, "Sandbox Mode (Safe, No Save Overwrite)", func() -> void:
 		if GameState.sandbox_mode:
 			GameState.exit_sandbox_mode()
-			_hud.show_notification("Exited Sandbox — career save restored.")
+			_hud.show_notification("Exited Sandbox: career save restored.")
 		else:
 			GameState.enable_sandbox_mode()
-			_hud.show_notification("SANDBOX ON — career save will NOT be overwritten!")
+			_hud.show_notification("SANDBOX ON: career save will NOT be overwritten!")
 		_pause_panel.visible = false
 		_player.set_ui_locked(false)
 	)
@@ -983,7 +985,7 @@ func _build_pause_menu() -> void:
 	hyper_chk.toggled.connect(func(on: bool) -> void:
 		GameState.hyper_real = on
 		GameState.save_game()
-		_hud.show_notification("Hyper-Real %s — reload scene to apply." % ("ON" if on else "OFF"))
+		_hud.show_notification("Hyper-Real %s: reload scene to apply." % ("ON" if on else "OFF"))
 	)
 	sv.add_child(hyper_chk)
 
@@ -993,7 +995,7 @@ func _build_pause_menu() -> void:
 	real_chk.toggled.connect(func(on: bool) -> void:
 		GameState.realism_mode = on
 		GameState.save_game()
-		_hud.show_notification("Realism Mode %s — reload scene to apply textures." % ("ON" if on else "OFF"))
+		_hud.show_notification("Realism Mode %s: reload scene to apply textures." % ("ON" if on else "OFF"))
 	)
 	sv.add_child(real_chk)
 
@@ -1261,7 +1263,7 @@ func _build_apartment() -> void:
 	_apt_door.position = origin + Vector3(-0.60, 0.12, 3.88)
 	add_child(_apt_door)
 	_apt_door.setup(1.20, 2.20, 0.07, Color(0.38, 0.24, 0.15), "Apartment Door", 1.0)
-	_add_sign(origin + Vector3(0, 2.86, 4.08), "APT 4B — STUDENT HOME", Color(0.98, 0.96, 0.90))
+	_add_sign(origin + Vector3(0, 2.86, 4.08), "APT 4B: STUDENT HOME", Color(0.98, 0.96, 0.90))
 
 	var apt_light := OmniLight3D.new()
 	apt_light.position = origin + Vector3(0, 2.85, 0)
@@ -1320,6 +1322,33 @@ func _build_apartment() -> void:
 				_hud.show_notification("Experiment telemetry hidden")
 	)
 
+	# Interactive Wardrobe Closet (West wall between bed & sofa)
+	var ward_pos := origin + Vector3(-3.98, 0.12, -0.75)
+	_static_box("AptWardrobeBody", Vector3(0.68, 2.24, 1.50), ward_pos + Vector3(0.0, 1.12, 0.0), floor_wood)
+	_deco_box(Vector3(0.06, 2.12, 0.68), ward_pos + Vector3(0.35, 1.12, -0.36), _mat(Color(0.42, 0.29, 0.19), 0.48, 0.0))
+	_deco_box(Vector3(0.06, 2.12, 0.68), ward_pos + Vector3(0.35, 1.12, 0.36), _mat(Color(0.42, 0.29, 0.19), 0.48, 0.0))
+	_deco_box(Vector3(0.03, 1.40, 0.42), ward_pos + Vector3(0.39, 1.24, -0.36), _mat(Color(0.76, 0.82, 0.86), 0.08, 0.85))
+	_deco_box(Vector3(0.04, 0.20, 0.03), ward_pos + Vector3(0.40, 1.08, -0.06), _mat(Color(0.84, 0.66, 0.32), 0.30, 0.85))
+	_deco_box(Vector3(0.04, 0.20, 0.03), ward_pos + Vector3(0.40, 1.08, 0.06), _mat(Color(0.84, 0.66, 0.32), 0.30, 0.85))
+	_add_sign(ward_pos + Vector3(0.36, 2.40, 0.0), "WARDROBE & LAB COAT", Color(0.95, 0.84, 0.56)).rotation_degrees = Vector3(0, 90, 0)
+	_make_interact_box(
+		"WardrobeInteract",
+		Vector3(1.15, 2.2, 1.65),
+		ward_pos + Vector3(0.28, 1.1, 0.0),
+		"[E] Open Wardrobe (Outfits & Lab Coat)",
+		func(_actor: Node) -> void:
+			GameState.set_meta("return_to_world", true)
+			GameState.save_game()
+			get_tree().change_scene_to_file("res://scenes/character_creator.tscn")
+	)
+
+	# Bathroom Door & Brass Handle (West-South corner)
+	var bath_pos := origin + Vector3(-4.24, 0.12, 3.05)
+	_deco_box(Vector3(0.06, 2.15, 0.96), bath_pos + Vector3(0.0, 1.08, 0.0), _mat(Color(0.90, 0.88, 0.84), 0.55, 0.0))
+	_deco_box(Vector3(0.09, 2.22, 1.06), bath_pos + Vector3(-0.02, 1.11, 0.0), trim)
+	_deco_box(Vector3(0.06, 0.05, 0.12), bath_pos + Vector3(0.06, 1.02, -0.32), _mat(Color(0.84, 0.66, 0.32), 0.30, 0.85))
+	_add_sign(bath_pos + Vector3(0.07, 2.32, 0.0), "BATHROOM", Color(0.82, 0.86, 0.90)).rotation_degrees = Vector3(0, 90, 0)
+
 	# Kitchenette nook (East-South interior corner) + upper cabinet, coffee mug & faucet
 	_static_box("KitchenCounter", Vector3(0.72, 0.90, 2.2), origin + Vector3(3.85, 0.57, 1.6), tile)
 	_deco_box(Vector3(0.36, 0.68, 2.1), origin + Vector3(4.06, 2.15, 1.6), floor_wood)
@@ -1330,9 +1359,12 @@ func _build_apartment() -> void:
 	_deco_box(Vector3(0.52, 0.54, 0.52), origin + Vector3(-2.05, 0.39, -3.20), floor_wood)
 	_deco_box(Vector3(0.18, 0.28, 0.18), origin + Vector3(-2.05, 0.80, -3.20), _mat(Color(0.98, 0.88, 0.62), 0.35, 0.0))
 	_deco_box(Vector3(0.75, 0.42, 1.25), origin + Vector3(-1.35, 0.33, 1.15), floor_wood)
-	_deco_box(Vector3(0.08, 1.55, 0.08), origin + Vector3(-3.95, 0.90, 2.65), trim)
-	_deco_box(Vector3(0.32, 0.26, 0.32), origin + Vector3(-3.95, 1.72, 2.65), _mat(Color(0.98, 0.90, 0.70), 0.45, 0.0))
-	_deco_box(Vector3(0.88, 0.62, 0.03), origin + Vector3(-3.15, 1.98, -3.72), _mat(Color(0.58, 0.24, 0.20), 0.55, 0.0))
+	_deco_box(Vector3(0.08, 1.55, 0.08), origin + Vector3(-3.95, 0.90, 2.05), trim)
+	_deco_box(Vector3(0.32, 0.26, 0.32), origin + Vector3(-3.95, 1.72, 2.05), _mat(Color(0.98, 0.90, 0.70), 0.45, 0.0))
+	var apt_poster_m := StandardMaterial3D.new()
+	apt_poster_m.albedo_color = Color(0.58, 0.20, 0.18)
+	apt_poster_m.roughness = 0.55
+	_deco_box(Vector3(0.88, 0.62, 0.03), origin + Vector3(-3.15, 1.98, -3.72), apt_poster_m)
 	_deco_box(Vector3(0.62, 0.82, 0.03), origin + Vector3(1.10, 1.92, -3.72), _mat(Color(0.18, 0.36, 0.50), 0.55, 0.0))
 	_deco_box(Vector3(0.03, 0.72, 1.10), origin + Vector3(-4.23, 1.85, -1.35), _mat(Color(0.24, 0.42, 0.34), 0.55, 0.0))
 	_deco_box(Vector3(2.95, 0.012, 2.25), origin + Vector3(-1.4, 0.128, 1.15), _mat(Color(0.22, 0.16, 0.14), 0.95, 0.0))
@@ -1785,7 +1817,7 @@ func _build_guitar_store() -> void:
 			AudioManager.play_door()
 			slide_doors.call(ed_f1_l, ed_f1_r, func() -> void:
 				_player.unstuck_to(origin + Vector3(elev_x, mez_y + 0.14, elev_z - 1.85), 180.0)
-				_hud.show_notification("2nd Floor — Tim Henson TOD10, Mastery Vault & Amps!")
+				_hud.show_notification("2nd Floor: Tim Henson TOD10, Mastery Vault & Amps!")
 			)
 	)
 	_make_interact_box(
@@ -1797,7 +1829,7 @@ func _build_guitar_store() -> void:
 			AudioManager.play_door()
 			slide_doors.call(ed_f2_l, ed_f2_r, func() -> void:
 				_player.unstuck_to(origin + Vector3(elev_x, 0.24, elev_z + 1.85), 0.0)
-				_hud.show_notification("1st Floor — Main Showroom & Checkout!")
+				_hud.show_notification("1st Floor: Main Showroom & Checkout!")
 			)
 	)
 
@@ -2074,17 +2106,17 @@ func _build_guitar_store() -> void:
 				GameState.mission1_stage = 2
 				GameState.save_game()
 				GameState.state_changed.emit()
-				_open_dialogue("Andrew — Master Luthier", [
+				_open_dialogue("Andrew: Master Luthier", [
 					"Welcome to Thermal Fret & Luthiery, %s! Browse all 36 guitars on our Electric Wall, Custom Alcove, Acoustic Gallery, and center racks." % GameState.player_name,
-					"Inspect at least 3 guitars to compare finishes, bridges, scale lengths, and alloys—or step to my Custom 3D Luthiery Bench right here to build your own!",
+					"Inspect at least 3 guitars to compare finishes, bridges, scale lengths, and alloys, or step to my Custom 3D Luthiery Bench right here to build your own!",
 					"Once you purchase, carry the hardshell case home to your apartment, unlatch it, and place your guitar onto its stand."
 				], _andrew_char)
 			elif GameState.mission1_stage == 2:
-				_open_dialogue("Andrew — Master Luthier", [
-					"You've inspected %d/3 guitars so far. Press [E] on any wall/rack guitar to inspect—or build one on the Custom 3D Workbench!" % mini(GameState.inspected_guitars.size(), 3)
+				_open_dialogue("Andrew: Master Luthier", [
+					"You've inspected %d/3 guitars so far. Press [E] on any wall/rack guitar to inspect, or build one on the Custom 3D Workbench!" % mini(GameState.inspected_guitars.size(), 3)
 				], _andrew_char)
 			else:
-				_open_dialogue("Andrew — Master Luthier", [
+				_open_dialogue("Andrew: Master Luthier", [
 					"That %s is an awesome pick! Take your guitar home or visit Dr. Anita Penkova across University Ave at the Teaching Studio." % str(GameState.purchased_guitar.get("name", "guitar"))
 				], _andrew_char)
 	)
@@ -2341,74 +2373,17 @@ func _build_upcoming_campus_buildings() -> void:
 	var stone := PBRMaterials.get_material("concrete", Color(1.12, 1.10, 1.06), 0.42, true, 0.88, 0.0, 0.35)
 	var slate := PBRMaterials.get_material("stucco", Color(0.68, 0.74, 0.82), 0.45, true, 0.85, 0.0, 0.35)
 
-	# Olin Hall of Engineering (OHE): West side of Epstein Plaza, facing East (-90°) + Katrina (Cryo Specialist)
-	_build_lab_shell("thermal", Vector3(-15.0, 0, 18.2), Vector2(13.2, 11.5), slate, "OLIN HALL · CRYO & THERMAL (M3–M5)", Color("#b6e9f2"), -90.0)
-
-	_katrina_char = StylizedCharacter.new()
-	_katrina_char.name = "KatrinaNPC"
-	_katrina_char.position = Vector3(-8.0, 0.11, 20.2)
-	_katrina_char.rotation_degrees = Vector3(0, 90, 0)
-	add_child(_katrina_char)
-	_katrina_char.setup(
-		Color(0.95, 0.79, 0.66),
-		Color(0.12, 0.16, 0.22),
-		Color(0.22, 0.74, 0.96), # Cryo Cyan sweater
-		Color(0.92, 0.94, 0.96),
-		Color(0.16, 0.20, 0.28),
-		Color(0.14, 0.14, 0.16),
-		_player,
-		"res://assets/models/character_female_casual.glb",
-		false,
-		"lab_coat"
-	)
-	_katrina_char.enable_roaming(Vector3(-8.0, 0.11, 20.2), 1.4, 0.65)
-	_make_interact_box(
-		"KatrinaTrigger",
-		Vector3(1.3, 1.9, 1.3),
-		Vector3(-8.0, 1.05, 20.2),
-		"[E] Speak with Katrina (Cryo Specialist)",
-		func(_actor: Node) -> void:
-			_open_dialogue("Katrina — Cryo Specialist", [
-				"Finish Dr. Penkova's tuning lesson in Vivian Hall, then bring your guitar to Olin Hall's cryo cradles right behind me (M3–M5).",
-				"Pluck it cold. Once the air warms it, measure the outer strings and the neck to see which recovers first."
-			], _katrina_char)
-	)
+	# Olin Hall of Engineering (OHE): West side of Epstein Plaza, facing East (-90 deg)
+	_build_lab_shell("thermal", Vector3(-15.0, 0, 18.2), Vector2(13.2, 11.5), slate, "OLIN HALL · CRYO & THERMAL (M3 to M5)", Color("#b6e9f2"), -90.0)
 
 	# Ronald Tutor Hall (RTH): SW Quad on Bloom Walk (Materials Lab, M8 & M10)
 	_build_lab_shell("materials", Vector3(-14.5, 0, 34.0), Vector2(12.4, 11.5), brick, "RONALD TUTOR · MATERIALS (M8 & M10)", Color("#d9e8b4"), 0.0)
 
-	# Viterbi Acoustic Stage (SE along Bloom Walk, M6 + Rhythm Gig) + Stephanie
+	# Viterbi Acoustic Stage (SE along Bloom Walk, M6 + Rhythm Gig)
 	_build_lab_shell("venue", Vector3(17.5, 0, 35.0), Vector2(13.0, 11.5), _mat(Color(.30, .28, .36), .86, 0.0), "ACOUSTIC STAGE (M6 & GIG)", Color("#f4ce91"), 0.0)
 
-	_stephanie_char = StylizedCharacter.new()
-	_stephanie_char.name = "StephanieNPC"
-	_stephanie_char.position = Vector3(14.5, 0.11, 26.2)
-	_stephanie_char.rotation_degrees = Vector3(0, 180, 0)
-	add_child(_stephanie_char)
-	_stephanie_char.setup(
-		Color(0.95, 0.79, 0.66),
-		Color(0.47, 0.21, 0.08),
-		Color(0.94, 0.45, 0.71), # Thermal rose top
-		Color(0.94, 0.94, 0.96),
-		Color(0.18, 0.20, 0.28),
-		Color(0.14, 0.14, 0.16),
-		_player,
-		"res://assets/models/character_female_casual.glb",
-		false,
-		"lab_coat"
-	)
-	_stephanie_char.enable_roaming(Vector3(14.5, 0.11, 26.2), 1.4, 0.65)
-	_make_interact_box(
-		"StephanieTrigger",
-		Vector3(1.3, 1.9, 1.3),
-		Vector3(14.5, 1.05, 26.2),
-		"[E] Speak with Stephanie (Thermal & Orbital Engineer)",
-		func(_actor: Node) -> void:
-			_open_dialogue("Stephanie — Thermal & Orbital Engineer", [
-				"Hi %s! I'm Stephanie. We run M6 stage lights right here, plus M7 vacuum radiation & M9 orbital tests through the Aerospace gate!" % GameState.player_name,
-				"The stage lights do more than illuminate the guitar. Pluck a sound-check note, then tune during the warm-up before the encore."
-			], _stephanie_char)
-	)
+	# Shared Accessible Research Offices (Rooms 101 Katrina & 102 Stephanie) along Bloom Walk
+	_build_research_offices()
 
 	# USC Campus Entrance Arch & Compact Aerospace Wing (East end of Downey Way)
 	var gate := Vector3(24.5, 0.0, 6.5)
@@ -2431,6 +2406,144 @@ func _build_upcoming_campus_buildings() -> void:
 	_build_lab_shell("aero", Vector3(31.2, 0, 6.5), Vector2(9.5, 14.4), slate, "AEROSPACE WING (M7 & M9)", Color("#bfd5f2"), 90.0)
 	for entry: Dictionary in GameState.THERMAL_STATIONS.values():
 		_build_lab_cradle(entry)
+
+
+func _build_research_offices() -> void:
+	# Shared accessible suite on Bloom Walk between Tutor Hall (x=-8.3) and Acoustic Stage (x=11.0)
+	var center := Vector3(-1.5, 0.0, 34.0) # x in [-7.5, 4.5], z in [29.8, 38.2]
+	var brick := PBRMaterials.get_material("brick", Color(0.88, 0.48, 0.40), 0.50, true, 0.94, 0.0, 0.78)
+	var wall_int := PBRMaterials.get_material("painted_wall", Color(0.93, 0.91, 0.87), 0.86, true, 0.88, 0.0, 0.25)
+	var stone := PBRMaterials.get_material("concrete", Color(0.92, 0.90, 0.86), 0.45, true, 0.85, 0.0, 0.35)
+	var floor_wood := PBRMaterials.get_material("hardwood", Color(0.56, 0.42, 0.28), 0.52, true, 0.62, 0.0, 0.22)
+	var trim := _mat(Color(0.20, 0.18, 0.17), 0.48, 0.25)
+	var cardinal := _mat(Color(0.58, 0.14, 0.14), 0.65, 0.05)
+
+	# Floor slab flush with Bloom Walk (top = 0.12) and ceiling
+	_static_box("OfficeFloor", Vector3(12.0, 0.12, 8.4), center + Vector3(0.0, 0.06, 0.0), floor_wood)
+	_static_box("OfficeRoof", Vector3(12.5, 0.24, 8.9), center + Vector3(0.0, 3.45, 0.0), stone)
+	_deco_box(Vector3(12.6, 0.16, 9.0), center + Vector3(0.0, 3.64, 0.0), cardinal)
+	_static_box("OfficeBack", Vector3(12.0, 3.30, 0.22), center + Vector3(0.0, 1.77, 4.09), wall_int)
+	_static_box("OfficeWest", Vector3(0.22, 3.30, 8.4), center + Vector3(-5.89, 1.77, 0.0), brick)
+	_static_box("OfficeEast", Vector3(0.22, 3.30, 8.4), center + Vector3(5.89, 1.77, 0.0), brick)
+
+	# North front facade facing Bloom Walk with wide open 2.8m entry corridor
+	_static_box("OfficeFrontL", Vector3(4.6, 3.30, 0.22), center + Vector3(-3.7, 1.77, -4.09), brick)
+	_static_box("OfficeFrontR", Vector3(4.6, 3.30, 0.22), center + Vector3(3.7, 1.77, -4.09), brick)
+	_static_box("OfficeFrontLintel", Vector3(2.8, 0.72, 0.22), center + Vector3(0.0, 3.06, -4.09), brick)
+	_deco_box(Vector3(12.2, 0.14, 0.40), center + Vector3(0.0, 2.74, -4.22), stone)
+	_add_framed_window(center + Vector3(-3.6, 1.75, -4.22), Vector2(1.9, 1.4), 180.0, trim, _glass_mat(), 1, 1, 0.14)
+	_add_framed_window(center + Vector3(3.6, 1.75, -4.22), Vector2(1.9, 1.4), 180.0, trim, _glass_mat(), 1, 1, 0.14)
+	_add_sign(center + Vector3(0.0, 3.22, -4.34), "RESEARCH OFFICES: KATRINA (101) & STEPHANIE (102)", Color(0.98, 0.90, 0.62)).rotation_degrees = Vector3(0, 180, 0)
+
+	# Central hallway partition walls with wide 1.8m open archways into Room 101 (West) & Room 102 (East)
+	for sx in [-1.45, 1.45]:
+		_static_box("OfficeHallWallN" + str(sx), Vector3(0.18, 3.20, 2.3), center + Vector3(sx, 1.72, -2.85), wall_int)
+		_static_box("OfficeHallWallS" + str(sx), Vector3(0.18, 3.20, 2.4), center + Vector3(sx, 1.72, 2.85), wall_int)
+		_static_box("OfficeHallLintel" + str(sx), Vector3(0.18, 0.75, 3.4), center + Vector3(sx, 2.95, 0.0), wall_int)
+	_add_sign(center + Vector3(-1.32, 2.55, 0.0), "101: KATRINA TANG\nCRYO LAB", Color(0.68, 0.90, 0.98)).rotation_degrees = Vector3(0, 90, 0)
+	_add_sign(center + Vector3(1.32, 2.55, 0.0), "102: STEPHANIE ESCOTO-LARA\nTHERMAL & ORBITAL", Color(0.96, 0.74, 0.84)).rotation_degrees = Vector3(0, -90, 0)
+
+	# Interior warm lighting across hallway & both offices
+	for lp in [Vector3(0.0, 2.95, -0.5), Vector3(-3.6, 2.95, 0.2), Vector3(3.6, 2.95, 0.2)]:
+		var ol := OmniLight3D.new()
+		ol.position = center + lp
+		ol.light_color = Color(1.0, 0.95, 0.86)
+		ol.light_energy = 1.8
+		ol.omni_range = 7.5
+		add_child(ol)
+
+	# Room 101 furnishings (Katrina: West office, desk, bookshelf, cryo chart poster)
+	var desk_k := _spawn_glb("res://assets/models/study_desk.glb", center + Vector3(-4.2, 0.12, 2.3), Vector3(0, 180, 0))
+	if desk_k != null:
+		add_child(desk_k)
+	_static_box("KatrinaDeskCol", Vector3(1.55, 0.82, 0.78), center + Vector3(-4.2, 0.52, 2.3), _invisible_mat())
+	var shelf_k := _spawn_glb("res://assets/models/bookshelf.glb", center + Vector3(-5.35, 0.12, -1.6), Vector3(0, 90, 0))
+	if shelf_k != null:
+		add_child(shelf_k)
+	var poster_k := StandardMaterial3D.new()
+	poster_k.albedo_color = Color(0.16, 0.52, 0.68)
+	poster_k.roughness = 0.55
+	_deco_box(Vector3(0.04, 0.95, 1.35), center + Vector3(-5.74, 1.85, 1.2), poster_k)
+
+	# Room 102 furnishings (Stephanie: East office, desk, bookshelf, orbital chart, spare stand)
+	var desk_s := _spawn_glb("res://assets/models/study_desk.glb", center + Vector3(4.2, 0.12, 2.3), Vector3(0, 180, 0))
+	if desk_s != null:
+		add_child(desk_s)
+	_static_box("StephanieDeskCol", Vector3(1.55, 0.82, 0.78), center + Vector3(4.2, 0.52, 2.3), _invisible_mat())
+	var shelf_s := _spawn_glb("res://assets/models/bookshelf.glb", center + Vector3(5.35, 0.12, -1.6), Vector3(0, -90, 0))
+	if shelf_s != null:
+		add_child(shelf_s)
+	var poster_s := StandardMaterial3D.new()
+	poster_s.albedo_color = Color(0.66, 0.26, 0.44)
+	poster_s.roughness = 0.55
+	_deco_box(Vector3(0.04, 0.95, 1.35), center + Vector3(5.74, 1.85, 1.2), poster_s)
+	var stand_s := _spawn_glb("res://assets/models/guitar_stand.glb", center + Vector3(5.05, 0.12, -0.15), Vector3(0, -90, 0))
+	if stand_s != null:
+		add_child(stand_s)
+
+	# Katrina Tang NPC grounded cleanly in Room 101
+	var k_pos := center + Vector3(-3.3, 0.12, 0.2)
+	_katrina_char = StylizedCharacter.new()
+	_katrina_char.name = "KatrinaNPC"
+	_katrina_char.position = k_pos
+	_katrina_char.rotation_degrees = Vector3(0, 90, 0)
+	add_child(_katrina_char)
+	_katrina_char.setup(
+		Color(0.95, 0.79, 0.66),
+		Color(0.12, 0.16, 0.22),
+		Color(0.22, 0.74, 0.96),
+		Color(0.92, 0.94, 0.96),
+		Color(0.16, 0.20, 0.28),
+		Color(0.14, 0.14, 0.16),
+		_player,
+		"res://assets/models/character_female_casual.glb",
+		false,
+		"lab_coat"
+	)
+	_katrina_char.enable_roaming(k_pos, 0.75, 0.55)
+	_make_interact_box(
+		"KatrinaTrigger",
+		Vector3(1.5, 1.9, 1.5),
+		k_pos + Vector3(0, 0.95, 0),
+		"[E] Speak with Katrina (Room 101: Cryo Specialist)",
+		func(_actor: Node) -> void:
+			_open_dialogue("Katrina Tang: Cryo Specialist", [
+				"Welcome to Room 101! Finish Dr. Penkova's tuning lesson in Vivian Hall, then bring your guitar to Olin Hall's cryo cradles for M3 to M5.",
+				"Pluck it cold. Once the air warms it, measure the outer strings and the neck to see which recovers first."
+			], _katrina_char)
+	)
+
+	# Stephanie Escoto-Lara NPC grounded cleanly in Room 102 (right across the corridor from Katrina!)
+	var s_pos := center + Vector3(3.3, 0.12, 0.2)
+	_stephanie_char = StylizedCharacter.new()
+	_stephanie_char.name = "StephanieNPC"
+	_stephanie_char.position = s_pos
+	_stephanie_char.rotation_degrees = Vector3(0, -90, 0)
+	add_child(_stephanie_char)
+	_stephanie_char.setup(
+		Color(0.95, 0.79, 0.66),
+		Color(0.47, 0.21, 0.08),
+		Color(0.94, 0.45, 0.71),
+		Color(0.94, 0.94, 0.96),
+		Color(0.18, 0.20, 0.28),
+		Color(0.14, 0.14, 0.16),
+		_player,
+		"res://assets/models/character_female_casual.glb",
+		false,
+		"lab_coat"
+	)
+	_stephanie_char.enable_roaming(s_pos, 0.75, 0.55)
+	_make_interact_box(
+		"StephanieTrigger",
+		Vector3(1.5, 1.9, 1.5),
+		s_pos + Vector3(0, 0.95, 0),
+		"[E] Speak with Stephanie (Room 102: Thermal & Orbital)",
+		func(_actor: Node) -> void:
+			_open_dialogue("Stephanie Escoto-Lara: Thermal & Orbital", [
+				"Hi %s! I'm right across from Katrina in Room 102. We run M6 stage lights at the Acoustic Stage, plus M7 radiation and M9 orbital tests in the Aerospace wing." % GameState.player_name,
+				"The stage lights do more than light up the guitar. Pluck a sound-check note, then tune during the warm-up before the encore."
+			], _stephanie_char)
+	)
 
 
 func _build_lab_shell(key: String, center: Vector3, size: Vector2, mat: Material, label: String, accent: Color, facing_yaw_deg: float = 0.0) -> void:
@@ -2583,7 +2696,7 @@ func _build_lab_shell(key: String, center: Vector3, size: Vector2, mat: Material
 				GameState.add_credits(250, "M10 Zero-Tool Thermal Lock Grant")
 				_open_dialogue("Dr. Anita Penkova", [
 					"Brilliant engineering, %s! Your Zero-Tool Cam-Lever Nut + Spring-Tension Saddle locks strings tool-free and holds +/-1.1 cents from -10 C to +45 C!" % GameState.player_name,
-					"You have completed the full USC AME 310 String Theory campaign—combining mechanical wave physics, transient conduction, radiation, and passive thermal stability!"
+					"You have completed the full USC AME 310 String Theory campaign, combining mechanical wave physics, transient conduction, radiation, and passive thermal stability!"
 				], _penkova_char)
 		)
 	var sign := _add_sign(center + turn * Vector3(0, 3.05, -depth * .5 - .08), label, accent)

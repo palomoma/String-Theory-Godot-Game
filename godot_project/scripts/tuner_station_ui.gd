@@ -381,7 +381,7 @@ func _ready() -> void:
 	right.add_child(_safeguard_lbl)
 
 	_complete_btn = Button.new()
-	_complete_btn.text = "All 6 Strings In Tune — Complete Lesson!"
+	_complete_btn.text = "All 6 Strings In Tune: Complete Lesson!"
 	_complete_btn.custom_minimum_size = Vector2(0, 38)
 	_complete_btn.disabled = true
 	_complete_btn.pressed.connect(func() -> void:
@@ -1094,7 +1094,7 @@ func _refresh_guidance_ui() -> void:
 		return
 
 	if _all_in_tune:
-		_coach_label.text = "STEP 4: All 6 strings are tuned within +-3.0 cents! Click 'All 6 Strings In Tune — Complete Lesson!' below."
+		_coach_label.text = "STEP 4: All 6 strings are tuned within +-3.0 cents! Click 'All 6 Strings In Tune: Complete Lesson!' below."
 		return
 
 	if _lesson_step == 0:

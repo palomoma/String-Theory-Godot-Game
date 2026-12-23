@@ -170,15 +170,16 @@ func _ready() -> void:
 	var title_col := VBoxContainer.new()
 	title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_child(title_col)
+	var is_wardrobe := bool(GameState.get_meta("return_to_world", false))
 	var eyebrow := Label.new()
-	eyebrow.text = "CHARACTER STUDIO"
+	eyebrow.text = "APARTMENT 4B WARDROBE  ·  BUDGET: $%d" % GameState.credits if is_wardrobe else "CHARACTER STUDIO"
 	eyebrow.add_theme_font_size_override("font_size", 11)
-	eyebrow.add_theme_color_override("font_color", AcademyTheme.CYAN)
+	eyebrow.add_theme_color_override("font_color", AcademyTheme.GOLD)
 	title_col.add_child(eyebrow)
 	var title := Label.new()
-	title.text = "Create Yourself"
+	title.text = "Outfits & Appearance" if is_wardrobe else "Create Yourself"
 	title.add_theme_font_size_override("font_size", 24)
-	title.add_theme_color_override("font_color", AcademyTheme.GOLD)
+	title.add_theme_color_override("font_color", AcademyTheme.TEXT)
 	title_col.add_child(title)
 
 	var rand_btn := Button.new()
@@ -243,16 +244,20 @@ func _ready() -> void:
 	lv.add_child(foot)
 
 	var back_btn := Button.new()
-	back_btn.text = "Back"
-	back_btn.custom_minimum_size = Vector2(105, 44)
+	back_btn.text = "Return Home" if bool(GameState.get_meta("return_to_world", false)) else "Back"
+	back_btn.custom_minimum_size = Vector2(115, 44)
 	back_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
-		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+		if bool(GameState.get_meta("return_to_world", false)):
+			GameState.set_meta("return_to_world", false)
+			get_tree().change_scene_to_file("res://scenes/main.tscn")
+		else:
+			get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 	)
 	foot.add_child(back_btn)
 
 	var start_btn := Button.new()
-	start_btn.text = "Wake Up & Begin"
+	start_btn.text = "Save Outfit & Return" if bool(GameState.get_meta("return_to_world", false)) else "Wake Up & Begin"
 	start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	start_btn.custom_minimum_size = Vector2(0, 44)
 	var cta_st := StyleBoxFlat.new()
@@ -427,6 +432,53 @@ func _build_hair_tab(parent: VBoxContainer) -> void:
 
 func _build_outfit_tab(parent: VBoxContainer) -> void:
 	var v := _make_tab_page(parent, "outfit")
+	_add_section_label(v, "Laboratory Clothing (Free for AME 310)")
+	var lab_btn := CheckButton.new()
+	lab_btn.text = "Equip AME 310 Lab Coat (FREE)"
+	lab_btn.button_pressed = GameState.wearing_lab_coat
+	lab_btn.toggled.connect(func(on: bool) -> void:
+		AudioManager.play_click()
+		GameState.wearing_lab_coat = on
+		_rebuild_preview_char()
+	)
+	v.add_child(lab_btn)
+
+	_add_section_label(v, "Outfit Presets (Budget: $%d)" % GameState.credits)
+	var presets: Array[Dictionary] = [
+		{"id": "basic_tee", "label": "Campus Casual (Free)", "cost": 0, "lab": false, "jacket": Color(0.18, 0.34, 0.54), "shirt": Color(0.90, 0.92, 0.94), "pants": Color(0.16, 0.20, 0.28)},
+		{"id": "lab_coat_free", "label": "Lab Ready (Free)", "cost": 0, "lab": true, "jacket": Color(0.94, 0.94, 0.93), "shirt": Color(0.28, 0.56, 0.80), "pants": Color(0.16, 0.20, 0.28)},
+		{"id": "studio_hoodie", "label": "Studio Hoodie ($45)", "cost": 45, "lab": false, "jacket": Color(0.16, 0.42, 0.32), "shirt": Color(0.16, 0.18, 0.22), "pants": Color(0.24, 0.26, 0.24)},
+		{"id": "viterbi_blazer", "label": "Viterbi Cardinal ($95)", "cost": 95, "lab": false, "jacket": Color(0.58, 0.14, 0.14), "shirt": Color(0.94, 0.92, 0.88), "pants": Color(0.12, 0.13, 0.15)},
+		{"id": "encore_black", "label": "Stage Encore ($120)", "cost": 120, "lab": false, "jacket": Color(0.12, 0.12, 0.14), "shirt": Color(0.48, 0.16, 0.18), "pants": Color(0.10, 0.10, 0.12)},
+	]
+	var pgrid := GridContainer.new()
+	pgrid.columns = 2
+	pgrid.add_theme_constant_override("h_separation", 8)
+	pgrid.add_theme_constant_override("v_separation", 8)
+	v.add_child(pgrid)
+	for pr in presets:
+		var pb := Button.new()
+		var owned := GameState.owns_clothing(str(pr["id"]))
+		pb.text = ("%s ✓" % str(pr["label"]).split(" (")[0]) if owned else str(pr["label"])
+		pb.custom_minimum_size = Vector2(0, 34)
+		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pb.pressed.connect(func() -> void:
+			AudioManager.play_click()
+			var cid := str(pr["id"])
+			if not GameState.owns_clothing(cid):
+				if not GameState.purchase_clothing(cid, int(pr["cost"]), str(pr["label"]).split(" (")[0]):
+					return
+				pb.text = "%s ✓" % str(pr["label"]).split(" (")[0]
+			GameState.wearing_lab_coat = bool(pr["lab"])
+			GameState.jacket_color = pr["jacket"]
+			GameState.shirt_color = pr["shirt"]
+			GameState.pants_color = pr["pants"]
+			GameState.equipped_outfit_name = str(pr["label"]).split(" (")[0]
+			lab_btn.button_pressed = GameState.wearing_lab_coat
+			_rebuild_preview_char()
+		)
+		pgrid.add_child(pb)
+
 	_add_swatch_grid(v, "Jacket / Outerwear", JACKET_OPTIONS,
 		func() -> Color: return GameState.jacket_color,
 		func(c: Color) -> void:
@@ -681,10 +733,10 @@ func _build_preview_scene(vp: SubViewport) -> void:
 	ring.mesh = rm
 	ring.position = Vector3(0.0, 0.005, 0.0)
 	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = AcademyTheme.CYAN
+	rmat.albedo_color = AcademyTheme.GOLD
 	rmat.emission_enabled = true
-	rmat.emission = AcademyTheme.CYAN
-	rmat.emission_energy_multiplier = 1.6
+	rmat.emission = AcademyTheme.GOLD
+	rmat.emission_energy_multiplier = 1.4
 	ring.material_override = rmat
 	vp.add_child(ring)
 
@@ -709,27 +761,33 @@ func _rebuild_preview_char() -> void:
 	_preview_char.setup(
 		GameState.skin_color,
 		GameState.hair_color,
-		GameState.jacket_color,
+		Color(0.94, 0.94, 0.93) if GameState.wearing_lab_coat else GameState.jacket_color,
 		GameState.shirt_color,
 		GameState.pants_color,
 		GameState.shoes_color,
 		null,
 		"res://assets/models/%s.glb" % GameState.player_model_style,
-		GameState.player_glasses
+		GameState.player_glasses,
+		"lab_coat" if GameState.wearing_lab_coat else ""
 	)
 	_sync_preview_profile()
 	_preview_char.play_anim(_anim_mode)
 
 
 func _process(delta: float) -> void:
-	if _preview_char != null and _auto_spin and not _dragging_rot:
-		_preview_char.rotate_y(delta * 0.42)
+	if _preview_char != null and _auto_spin and not _dragging_rot and not GameState.reduced_motion:
+		_preview_char.rotate_y(delta * 0.36)
 
 
 func _on_begin() -> void:
 	AudioManager.play_click()
 	var n := _name_edit.text.strip_edges()
 	GameState.player_name = n if not n.is_empty() else "Alex"
+	if bool(GameState.get_meta("return_to_world", false)):
+		GameState.set_meta("return_to_world", false)
+		GameState.save_game()
+		get_tree().change_scene_to_file("res://scenes/main.tscn")
+		return
 	GameState.reset_new_game()
 	GameState.spawn_in_bed = true
 	get_tree().change_scene_to_file("res://scenes/main.tscn")

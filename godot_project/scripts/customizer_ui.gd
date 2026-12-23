@@ -534,7 +534,7 @@ func open_for_spec(mode: String, source_spec: Dictionary) -> void:
 	if str(_spec.get("style", "")) == "tele" and str(_spec["gear"].get("body", "")) == "lp":
 		_spec["visual"]["_tele_mesh"] = true
 
-	_title_lbl.text = "CUSTOM LUTHIERY SHOP — BUILD TO ORDER" if _mode == "buy_custom" else "GUITAR WORKBENCH — COSMETIC & ENGINEERING SETUP"
+	_title_lbl.text = "CUSTOM LUTHIERY SHOP: BUILD TO ORDER" if _mode == "buy_custom" else "GUITAR WORKBENCH: COSMETIC & ENGINEERING SETUP"
 	_yaw = 0.25
 	_pitch = 0.0
 	_set_cam_preset("full", 1.45, 0.52)
@@ -576,12 +576,12 @@ func _compute_custom_price() -> int:
 
 func _note_for_option(key: String, id: String, is_visual: bool) -> String:
 	if is_visual:
-		return "Cosmetic only — updates the 3D guitar look without altering tension or thermal drift."
+		return "Cosmetic only: updates the 3D guitar look without altering tension or thermal drift."
 	if OPTION_NOTES.has(key):
 		var m: Dictionary = OPTION_NOTES[key]
 		if m.has(id):
 			return str(m[id])
-	return "Engineering part — sent directly to the Python thermodynamics engine."
+	return "Engineering part: sent directly to the Python thermodynamics engine."
 
 
 func _sync_preview() -> void:
@@ -673,7 +673,7 @@ func _sync_preview() -> void:
 	if _mode == "buy_custom":
 		_price_lbl.text = "Total: $%d" % total_price
 		if not GameState.purchased_guitar_id.is_empty():
-			_price_sub_lbl.text = "Already own a guitar — switch to Workbench edit mode"
+			_price_sub_lbl.text = "Already own a guitar; switch to Workbench edit mode"
 			_action_btn.text = "Already Purchased"
 			_action_btn.disabled = true
 		elif GameState.credits < total_price:
@@ -687,7 +687,7 @@ func _sync_preview() -> void:
 			_action_btn.disabled = false
 	else:
 		_price_lbl.text = "Build Value: $%d" % total_price
-		_price_sub_lbl.text = "Editing owned guitar — setup change is free"
+		_price_sub_lbl.text = "Editing owned guitar: setup change is free"
 		_action_btn.text = "Apply & Save Setup"
 		_action_btn.disabled = false
 	AcademyTheme.guide(_action_btn, not _action_btn.disabled)

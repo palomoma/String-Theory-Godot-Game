@@ -219,7 +219,7 @@ static func build_plaza_and_halls(host: Node3D, water_mat: Material, glass_mat: 
 	_build_olin_hall_facade(host, Vector3(-15.0, 0.0, 18.2), white_conc, usc_brick, glass_mat, steel_pbr)
 	_build_biegler_hall_facade(host, Vector3(28.0, 0.0, 17.5), white_conc, usc_brick, glass_mat)
 	_build_tutor_hall_upper_facade(host, Vector3(-14.5, 0.0, 34.0), usc_brick, travertine, glass_mat, steel_pbr)
-	_build_hedco_building(host, Vector3(1.5, 0.0, 34.8), usc_brick, travertine, glass_mat)
+	_build_hedco_building(host, Vector3(1.5, 0.0, 44.5), usc_brick, travertine, glass_mat)
 	_build_vivian_hall_upper_facade(host, Vector3(16.0, 0.0, 20.8), travertine, usc_brick, glass_mat)
 
 	return jets

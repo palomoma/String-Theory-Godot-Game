@@ -23,10 +23,15 @@ const THERMAL_STATIONS := {
 var mouse_sensitivity: float = 0.0024
 var fov: float = 74.0
 var head_bob_enabled: bool = true
+var sway_intensity: float = 0.5
+var invert_y: bool = false
 var master_volume: float = 0.75
 var graphics_quality: int = 1 # 0=Low, 1=Medium, 2=High
 var show_minimap: bool = true
 var show_hints: bool = true
+var reduced_motion: bool = false
+var high_contrast: bool = false
+var ui_scale: float = 1.0
 var hud_minimized: bool = false
 var realism_mode: bool = true
 var hyper_real: bool = false
@@ -51,6 +56,9 @@ var headwear: String = "none"
 var player_glasses: bool = false
 var player_height: float = 1.0
 var player_build: float = 1.0
+var wearing_lab_coat: bool = false
+var owned_clothing: Array[String] = ["basic_tee", "basic_jeans", "basic_sneakers", "lab_coat_free"]
+var equipped_outfit_name: String = "Campus Casual"
 
 # Economy & Mission Progression
 var credits: int = 500
@@ -112,7 +120,7 @@ func enable_sandbox_mode() -> void:
 				purchased_guitar = g.duplicate(true)
 				purchased_guitar_id = "dm_rg1070"
 				break
-	notification_pushed.emit("SANDBOX MODE ACTIVE — Career save is SAFE (changes are not saved to disk).")
+	notification_pushed.emit("SANDBOX MODE ACTIVE: Career save is safe (changes are not saved to disk).")
 	state_changed.emit()
 
 
@@ -123,7 +131,7 @@ func exit_sandbox_mode() -> void:
 	purchased_guitar_id = ""
 	purchased_guitar = {}
 	load_game()
-	notification_pushed.emit("Exited Sandbox Mode — restored your real career save.")
+	notification_pushed.emit("Exited Sandbox Mode: restored your real career save.")
 	state_changed.emit()
 
 
@@ -167,7 +175,7 @@ func get_objective_text() -> String:
 			return "M%d · Pick up your guitar from the apartment stand." % mission
 		if guitar_location == GuitarLocation.STUDIO_BENCH:
 			return "M%d · Lift your guitar from the Teaching Studio cradle." % mission
-		return "M%d · %s — bring your guitar to the marked lab cradle." % [mission, station["title"]]
+		return "M%d · %s: bring your guitar to the marked lab cradle." % [mission, station["title"]]
 	return "Explore the University District ($%d)." % credits
 
 
@@ -312,7 +320,7 @@ func add_credits(amount: int, reason: String = "") -> void:
 	if amount <= 0:
 		return
 	credits += amount
-	var msg := "+$%d earned!" % amount if reason.is_empty() else "+$%d — %s" % [amount, reason]
+	var msg := "+$%d earned!" % amount if reason.is_empty() else "+$%d: %s" % [amount, reason]
 	notification_pushed.emit(msg)
 	save_game()
 	state_changed.emit()
@@ -330,6 +338,26 @@ func record_gig(score: int, payout: int, song_name: String) -> void:
 	state_changed.emit()
 
 
+func owns_clothing(item_id: String) -> bool:
+	if sandbox_mode or item_id in ["basic_tee", "basic_jeans", "basic_sneakers", "lab_coat_free"]:
+		return true
+	return item_id in owned_clothing
+
+
+func purchase_clothing(item_id: String, price: int, label: String) -> bool:
+	if owns_clothing(item_id):
+		return true
+	if credits < price:
+		notification_pushed.emit("Need $%d for %s (have $%d)." % [price, label, credits])
+		return false
+	credits -= price
+	owned_clothing.append(item_id)
+	notification_pushed.emit("Unlocked %s (-$%d)." % [label, price])
+	save_game()
+	state_changed.emit()
+	return true
+
+
 func save_game() -> void:
 	# Never overwrite the player's real career save while in Sandbox Mode!
 	if sandbox_mode:
@@ -339,10 +367,15 @@ func save_game() -> void:
 			"mouse_sensitivity": mouse_sensitivity,
 			"fov": fov,
 			"head_bob_enabled": head_bob_enabled,
+			"sway_intensity": sway_intensity,
+			"invert_y": invert_y,
 			"master_volume": master_volume,
 			"graphics_quality": graphics_quality,
 			"show_minimap": show_minimap,
 			"show_hints": show_hints,
+			"reduced_motion": reduced_motion,
+			"high_contrast": high_contrast,
+			"ui_scale": ui_scale,
 			"realism_mode": realism_mode,
 			"realism_v2": true,
 			"hyper_real": hyper_real,
@@ -363,6 +396,9 @@ func save_game() -> void:
 			"glasses": player_glasses,
 			"height": player_height,
 			"build": player_build,
+			"wearing_lab_coat": wearing_lab_coat,
+			"owned_clothing": owned_clothing,
+			"equipped_outfit_name": equipped_outfit_name,
 		},
 		"progress": {
 			"has_active_save": has_active_save,
@@ -404,10 +440,15 @@ func load_game() -> void:
 		mouse_sensitivity = float(s.get("mouse_sensitivity", mouse_sensitivity))
 		fov = float(s.get("fov", fov))
 		head_bob_enabled = bool(s.get("head_bob_enabled", head_bob_enabled))
+		sway_intensity = clampf(float(s.get("sway_intensity", sway_intensity)), 0.0, 1.0)
+		invert_y = bool(s.get("invert_y", invert_y))
 		master_volume = float(s.get("master_volume", master_volume))
 		graphics_quality = int(s.get("graphics_quality", graphics_quality))
 		show_minimap = bool(s.get("show_minimap", show_minimap))
 		show_hints = bool(s.get("show_hints", show_hints))
+		reduced_motion = bool(s.get("reduced_motion", reduced_motion))
+		high_contrast = bool(s.get("high_contrast", high_contrast))
+		ui_scale = clampf(float(s.get("ui_scale", ui_scale)), 0.85, 1.25)
 		if bool(s.get("realism_v2", false)):
 			realism_mode = bool(s.get("realism_mode", true))
 		else:
@@ -431,6 +472,14 @@ func load_game() -> void:
 		player_glasses = bool(c.get("glasses", false))
 		player_height = clampf(float(c.get("height", 1.0)), 0.90, 1.12)
 		player_build = clampf(float(c.get("build", 1.0)), 0.90, 1.15)
+		wearing_lab_coat = bool(c.get("wearing_lab_coat", false))
+		equipped_outfit_name = str(c.get("equipped_outfit_name", "Campus Casual"))
+		owned_clothing.clear()
+		for item in c.get("owned_clothing", ["basic_tee", "basic_jeans", "basic_sneakers", "lab_coat_free"]):
+			owned_clothing.append(str(item))
+		for base_id in ["basic_tee", "basic_jeans", "basic_sneakers", "lab_coat_free"]:
+			if base_id not in owned_clothing:
+				owned_clothing.append(base_id)
 	if d.has("progress") and typeof(d["progress"]) == TYPE_DICTIONARY:
 		var p: Dictionary = d["progress"]
 		has_active_save = bool(p.get("has_active_save", false))

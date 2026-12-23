@@ -93,7 +93,7 @@ func configure_ideal_string() -> void:
 	)
 	_meaning_label.text = (
 		"Meaning: With L and mu held fixed at room temperature, tightening a peg increases tension F, "
-		+ "raising frequency f proportional to sqrt(F). (Mechanical law—not a thermodynamic law.)"
+		+ "raising frequency f proportional to sqrt(F). (Mechanical law, not a thermodynamic law.)"
 	)
 	_assumptions_label.text = (
 		"Assumptions: Uniform tension, rigid end supports (nut & saddle), negligible bending stiffness, small amplitude."
