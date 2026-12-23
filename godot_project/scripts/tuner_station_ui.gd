@@ -82,7 +82,23 @@ var _thermal_neck: Node3D
 var _thermal_bridge: Node3D
 var _shown_alloy := ""
 var _journey: Label
+var _objective_lbl: Label
+var _dial_ctrl: Control
+var _dial_angle: float = 0.0
+var _dial_dragging: bool = false
 var _pluck_button: Button
+
+const MISSION_BRIEFS: Dictionary = {
+	2: "Goal: Tune all 6 strings with f = (1/2L) sqrt(F/mu). What we do: Pluck each string and spin its peg CW or CCW until centered (+-3 cents).",
+	3: "Goal: See how cold recovery shifts pitch. What we do: Pluck the chilled guitar, read the neck probe, and track E2 vs E4.",
+	4: "Goal: Balance heat flow (Q = delta U) in a warm chamber. What we do: Expose the guitar to heat and record drift and retuning.",
+	5: "Goal: Compare transient thermal lag between strings and neck. What we do: Run two heat legs and log peak pitch error.",
+	6: "Goal: Handle live stage lighting heat before an encore. What we do: Sound-check under hot lights and retune before time runs out.",
+	7: "Goal: Isolate radiative heat transfer in vacuum (T^4). What we do: Run matched shutter trials and compare energy readouts.",
+	8: "Goal: Compare string alloys (Nickel vs Invar-36). What we do: Run matched thermal trials and compare peak pitch drift.",
+	9: "Goal: Test passive orbital thermal stability. What we do: Evaluate candidate builds across four matched heating and cooling legs.",
+	10: "Goal: Design a tool-free thermal stability lock. What we do: Tune flexure or compensation parts to keep pitch steady.",
+}
 var _coach_label: Label
 var _guide_toggle_btn: Button
 var _pred_box: PanelContainer
@@ -170,6 +186,13 @@ func _ready() -> void:
 	_journey.add_theme_font_size_override("font_size", 12)
 	_journey.add_theme_color_override("font_color", AcademyTheme.CYAN)
 	main_v.add_child(_journey)
+
+	_objective_lbl = Label.new()
+	_objective_lbl.text = str(MISSION_BRIEFS[2])
+	_objective_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_objective_lbl.add_theme_font_size_override("font_size", 11)
+	_objective_lbl.add_theme_color_override("font_color", AcademyTheme.GOLD)
+	main_v.add_child(_objective_lbl)
 
 	# Guided Coach Banner
 	var coach_bar := PanelContainer.new()
@@ -342,6 +365,34 @@ func _ready() -> void:
 	_bridge_lbl.add_theme_color_override("font_color", Color(0.95, 0.78, 0.44))
 	right.add_child(_bridge_lbl)
 
+	# Classic Lab-inspired CW / CCW Rotary Tuning Knob right above fine cent buttons
+	var dial_row := HBoxContainer.new()
+	dial_row.add_theme_constant_override("separation", 8)
+	dial_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	left_col.add_child(dial_row)
+
+	var b_ccw := Button.new()
+	b_ccw.text = "CCW  (-5c)"
+	b_ccw.custom_minimum_size = Vector2(104, 30)
+	b_ccw.pressed.connect(func() -> void: _spin_dial(-5.0))
+	dial_row.add_child(b_ccw)
+	_retune_buttons.append(b_ccw)
+
+	_dial_ctrl = Control.new()
+	_dial_ctrl.custom_minimum_size = Vector2(44, 44)
+	_dial_ctrl.tooltip_text = "Drag left (CCW) or right (CW) to spin the tuning knob smoothly."
+	_dial_ctrl.mouse_default_cursor_shape = Control.CURSOR_HSIZE
+	_dial_ctrl.draw.connect(_draw_rotary_dial)
+	_dial_ctrl.gui_input.connect(_on_dial_input)
+	dial_row.add_child(_dial_ctrl)
+
+	var b_cw := Button.new()
+	b_cw.text = "CW  (+5c)"
+	b_cw.custom_minimum_size = Vector2(104, 30)
+	b_cw.pressed.connect(func() -> void: _spin_dial(5.0))
+	dial_row.add_child(b_cw)
+	_retune_buttons.append(b_cw)
+
 	# Accessibility & Pluck Controls (secondary to 3D dragging)
 	var acc_row := HBoxContainer.new()
 	acc_row.add_theme_constant_override("separation", 6)
@@ -489,6 +540,8 @@ func load_purchased_guitar(spec_or_path: Variant) -> void:
 	_guidance_key = ""
 	_scope_refresh = 0.0
 	_header_title.text = "M2 · Physical Guitar Tuner"
+	if _objective_lbl != null:
+		_objective_lbl.text = str(MISSION_BRIEFS[2])
 	_close_btn.text = "Step Back [Esc]"
 	_complete_btn.visible = true
 	for c in _guitar_orient.get_children():
@@ -577,12 +630,39 @@ func load_purchased_guitar(spec_or_path: Variant) -> void:
 		_string_nuts.append(nut)
 
 	_compute_sideways_anchors()
-	_set_camera_view("full")
+	_set_camera_view("headstock")
 	if _guitar_cam != null:
 		_cam_look = _cam_target_look
 		_guitar_cam.position = _cam_look + Vector3(0.0, 0.02, _zoom_dist)
 		_guitar_cam.look_at(_cam_look)
 	_refresh_guidance_ui()
+
+
+func _spin_dial(dc: float) -> void:
+	_dial_angle += dc * 0.09
+	if _dial_ctrl != null:
+		_dial_ctrl.queue_redraw()
+	_turn_peg(_selected_idx, dc)
+
+
+func _on_dial_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_dial_dragging = event.pressed
+	elif event is InputEventMouseMotion and _dial_dragging:
+		var dc := clampf(event.relative.x * 0.65, -18.0, 18.0)
+		if absf(dc) > 0.05:
+			_spin_dial(dc)
+
+
+func _draw_rotary_dial() -> void:
+	var c := _dial_ctrl.size * 0.5
+	var r := minf(c.x, c.y) - 3.0
+	_dial_ctrl.draw_circle(c, r, Color(0.11, 0.13, 0.17))
+	_dial_ctrl.draw_arc(c, r, 0.0, TAU, 28, AcademyTheme.GOLD if _dial_dragging else AcademyTheme.EDGE, 2.0)
+	_dial_ctrl.draw_arc(c, r - 4.0, 0.0, TAU, 24, Color(0.20, 0.24, 0.30), 1.0)
+	var tip := c + Vector2(sin(_dial_angle), -cos(_dial_angle)) * (r - 5.0)
+	_dial_ctrl.draw_line(c, tip, AcademyTheme.GOLD, 2.6)
+	_dial_ctrl.draw_circle(c, 3.0, AcademyTheme.CYAN)
 
 
 func _mount_acoustic_key(index: int) -> Node3D:
@@ -609,7 +689,10 @@ func open_thermal_lab(mission: Dictionary, spec: Dictionary, server_url: String)
 	_thermal_mode = true
 	_thermal_spec = spec.duplicate(true)
 	_shown_alloy = str(spec.get("gear", {}).get("str_mat", "nickel_steel"))
-	_header_title.text = "M%d · %s" % [int(mission.get("id", 0)), str(mission.get("title", "Thermal Lab"))]
+	var mid := int(mission.get("id", 0))
+	_header_title.text = "M%d · %s" % [mid, str(mission.get("title", "Thermal Lab"))]
+	if _objective_lbl != null and MISSION_BRIEFS.has(mid):
+		_objective_lbl.text = str(MISSION_BRIEFS[mid])
 	_close_btn.text = "Leave bench [Esc]"
 	_pred_box.hide()
 	_complete_btn.hide()
