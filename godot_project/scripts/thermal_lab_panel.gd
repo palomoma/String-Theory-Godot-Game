@@ -39,7 +39,7 @@ var _last_sample := -1.0
 func _ready() -> void:
 	hide()
 	set_process(false)
-	add_theme_constant_override("separation", 5)
+	add_theme_constant_override("separation", 3)
 	_http = HTTPRequest.new()
 	_http.timeout = 5.0
 	add_child(_http)
@@ -75,20 +75,24 @@ func _ready() -> void:
 	_parts.add_child(_adjustment)
 	_fit = _add_button(_parts, "Fit selected part", _install)
 	_question = _add_label(Color("#f4db8d"))
+	var ans_row := HBoxContainer.new()
+	ans_row.add_theme_constant_override("separation", 6)
+	add_child(ans_row)
 	for i in range(3):
 		var choice := i
-		var button := _add_button(self, "", func() -> void: _queue({"action": "answer", "choice": choice}))
+		var button := _add_button(ans_row, "", func() -> void: _queue({"action": "answer", "choice": choice}))
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", 11)
 		_answers.append(button)
 	_message = _add_label(Color("#ffc87a"))
 
 	_progress = ProgressBar.new()
 	_progress.show_percentage = false
-	_progress.custom_minimum_size.y = 6
+	_progress.custom_minimum_size.y = 5
 	add_child(_progress)
 	_chart = Control.new()
-	_chart.custom_minimum_size.y = 68
+	_chart.custom_minimum_size.y = 46
 	_chart.draw.connect(_draw_temperatures)
 	add_child(_chart)
 
@@ -107,7 +111,7 @@ func _ready() -> void:
 		image.texture = load("res://assets/equations/" + equations[key][1])
 		image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		image.custom_minimum_size = Vector2(0, 44)
+		image.custom_minimum_size = Vector2(0, 30)
 		card.add_child(image)
 		add_child(card)
 		_equations[key] = card
@@ -117,7 +121,7 @@ func _ready() -> void:
 func _add_label(color: Color) -> Label:
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_font_size_override("font_size", 11)
 	label.add_theme_color_override("font_color", color)
 	add_child(label)
 	return label

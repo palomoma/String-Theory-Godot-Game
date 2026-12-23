@@ -250,16 +250,13 @@ func _ready() -> void:
 	left_col.add_child(_hover_lbl)
 
 	# RIGHT COLUMN: Prediction + Tuner + Oscilloscope + Equation Card + Telemetry
-	_right_scroll = ScrollContainer.new()
-	_right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_right_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cols.add_child(_right_scroll)
-
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_theme_constant_override("separation", 7)
-	_right_scroll.add_child(right)
+	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.size_flags_stretch_ratio = 1.18
+	right.add_theme_constant_override("separation", 4)
+	cols.add_child(right)
+	_right_scroll = null
 
 	_thermal_lab = ThermalLabPanel.new()
 	_thermal_lab.reading_updated.connect(_on_thermal_reading)
@@ -486,7 +483,8 @@ func load_purchased_guitar(spec_or_path: Variant) -> void:
 	_thermal_mode = false
 	_was_tuning = false
 	_mission_stage = ""
-	_right_scroll.scroll_vertical = 0
+	if _right_scroll != null:
+		_right_scroll.scroll_vertical = 0
 	_hover_lbl.text = VIEW_CONTROLS
 	_guidance_key = ""
 	_scope_refresh = 0.0
@@ -669,7 +667,8 @@ func _on_thermal_reading(data: Dictionary) -> void:
 	var stage := str(data["stage"])
 	if stage != _mission_stage:
 		_mission_stage = stage
-		_right_scroll.scroll_vertical = 0
+		if _right_scroll != null:
+			_right_scroll.scroll_vertical = 0
 	var can_tune := bool(data["can_tune"])
 	if _was_tuning and not can_tune:
 		end_tuning_input()

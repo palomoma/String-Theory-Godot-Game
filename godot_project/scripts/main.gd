@@ -455,7 +455,8 @@ func _on_mission2_tuner_completed() -> void:
 		"Well done, %s! All 6 strings are tuned within +-3.0 cents. You just verified the ideal vibrating-string relationship:" % GameState.player_name,
 		"  f = (1 / 2L) * sqrt(F / mu)  [See Research Notebook [N] for full LaTeX equation, assumptions, and saved log!]",
 		"Holding L and mu constant, turning a peg changes tension F, shifting pitch f proportional to sqrt(F). Remember: this is a mechanical law, NOT a thermodynamic law.",
-		"Lift your guitar from the cradle and head to Katrina's Cryo Lab. You'll move the cold guitar into warm air and listen to its pitch change."
+		# Clear dialogue guidance to Room 101 & Olin Hall
+	"Lift your guitar from the cradle and head to Olin Hall (M3 to M5), or visit Katrina in Room 101 and Stephanie in Room 102 at the Research Offices on Bloom Walk."
 	], _penkova_char)
 
 
@@ -2483,12 +2484,14 @@ func _build_research_offices() -> void:
 	_static_box("OfficeEast", Vector3(0.22, 3.30, 8.4), center + Vector3(5.89, 1.77, 0.0), brick)
 
 	# North front facade facing Bloom Walk with wide open 2.8m entry corridor
-	_static_box("OfficeFrontL", Vector3(4.6, 3.30, 0.22), center + Vector3(-3.7, 1.77, -4.09), brick)
-	_static_box("OfficeFrontR", Vector3(4.6, 3.30, 0.22), center + Vector3(3.7, 1.77, -4.09), brick)
+	_static_box("OfficeFrontL", Vector3(4.6, 0.85, 0.22), center + Vector3(-3.7, 0.54, -4.09), brick)
+	_static_box("OfficeFrontR", Vector3(4.6, 0.85, 0.22), center + Vector3(3.7, 0.54, -4.09), brick)
+	_static_box("OfficeFrontLTop", Vector3(4.6, 0.72, 0.22), center + Vector3(-3.7, 3.06, -4.09), brick)
+	_static_box("OfficeFrontRTop", Vector3(4.6, 0.72, 0.22), center + Vector3(3.7, 3.06, -4.09), brick)
+	_deco_box(Vector3(4.4, 1.74, 0.04), center + Vector3(-3.7, 1.83, -4.09), _glass_mat())
+	_deco_box(Vector3(4.4, 1.74, 0.04), center + Vector3(3.7, 1.83, -4.09), _glass_mat())
 	_static_box("OfficeFrontLintel", Vector3(2.8, 0.72, 0.22), center + Vector3(0.0, 3.06, -4.09), brick)
 	_deco_box(Vector3(12.2, 0.14, 0.40), center + Vector3(0.0, 2.74, -4.22), stone)
-	_add_framed_window(center + Vector3(-3.6, 1.75, -4.22), Vector2(1.9, 1.4), 180.0, trim, _glass_mat(), 1, 1, 0.14)
-	_add_framed_window(center + Vector3(3.6, 1.75, -4.22), Vector2(1.9, 1.4), 180.0, trim, _glass_mat(), 1, 1, 0.14)
 	_add_sign(center + Vector3(0.0, 3.22, -4.34), "RESEARCH OFFICES: KATRINA (101) & STEPHANIE (102)", Color(0.98, 0.90, 0.62)).rotation_degrees = Vector3(0, 180, 0)
 
 	# Central hallway partition walls with wide 1.8m open archways into Room 101 (West) & Room 102 (East)
@@ -2537,12 +2540,12 @@ func _build_research_offices() -> void:
 	if stand_s != null:
 		add_child(stand_s)
 
-	# Katrina Tang NPC grounded cleanly in Room 101
-	var k_pos := center + Vector3(-3.3, 0.12, 0.2)
+	# Katrina Tang NPC grounded cleanly in Room 101 (clearly visible from hallway & front window)
+	var k_pos := center + Vector3(-2.6, 0.12, -0.8)
 	_katrina_char = StylizedCharacter.new()
 	_katrina_char.name = "KatrinaNPC"
 	_katrina_char.position = k_pos
-	_katrina_char.rotation_degrees = Vector3(0, 90, 0)
+	_katrina_char.rotation_degrees = Vector3(0, 140, 0)
 	add_child(_katrina_char)
 	_katrina_char.setup(
 		Color(0.95, 0.79, 0.66),
@@ -2556,10 +2559,14 @@ func _build_research_offices() -> void:
 		false,
 		"lab_coat"
 	)
-	_katrina_char.enable_roaming(k_pos, 0.75, 0.55)
+	_katrina_char.visible = true
+	_katrina_char.enable_roaming(k_pos, 0.55, 0.45)
+	var k_tag := _add_sign(k_pos + Vector3(0.0, 2.08, 0.0), "KATRINA · 101", Color(0.60, 0.92, 1.0))
+	k_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	k_tag.pixel_size = 0.0022
 	_make_interact_box(
 		"KatrinaTrigger",
-		Vector3(1.5, 1.9, 1.5),
+		Vector3(1.6, 1.9, 1.6),
 		k_pos + Vector3(0, 0.95, 0),
 		"[E] Speak with Katrina (Room 101: Cryo Specialist)",
 		func(_actor: Node) -> void:
@@ -2569,12 +2576,12 @@ func _build_research_offices() -> void:
 			], _katrina_char)
 	)
 
-	# Stephanie Escoto-Lara NPC grounded cleanly in Room 102 (right across the corridor from Katrina!)
-	var s_pos := center + Vector3(3.3, 0.12, 0.2)
+	# Stephanie Escoto-Lara NPC grounded cleanly in Room 102 (directly across the corridor from Katrina!)
+	var s_pos := center + Vector3(2.6, 0.12, -0.8)
 	_stephanie_char = StylizedCharacter.new()
 	_stephanie_char.name = "StephanieNPC"
 	_stephanie_char.position = s_pos
-	_stephanie_char.rotation_degrees = Vector3(0, -90, 0)
+	_stephanie_char.rotation_degrees = Vector3(0, -140, 0)
 	add_child(_stephanie_char)
 	_stephanie_char.setup(
 		Color(0.95, 0.79, 0.66),
@@ -2588,10 +2595,14 @@ func _build_research_offices() -> void:
 		false,
 		"lab_coat"
 	)
-	_stephanie_char.enable_roaming(s_pos, 0.75, 0.55)
+	_stephanie_char.visible = true
+	_stephanie_char.enable_roaming(s_pos, 0.55, 0.45)
+	var s_tag := _add_sign(s_pos + Vector3(0.0, 2.08, 0.0), "STEPHANIE · 102", Color(1.0, 0.72, 0.86))
+	s_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	s_tag.pixel_size = 0.0022
 	_make_interact_box(
 		"StephanieTrigger",
-		Vector3(1.5, 1.9, 1.5),
+		Vector3(1.6, 1.9, 1.6),
 		s_pos + Vector3(0, 0.95, 0),
 		"[E] Speak with Stephanie (Room 102: Thermal & Orbital)",
 		func(_actor: Node) -> void:
