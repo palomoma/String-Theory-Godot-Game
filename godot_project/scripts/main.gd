@@ -5,6 +5,9 @@ var _hud: WorldHUD
 var _thermo: ThermoClient
 var _sun: DirectionalLight3D
 var _world_env: WorldEnvironment
+var _day_night: DayNightCycle
+var _street_lights: Array[OmniLight3D] = []
+var _free_play_ui: FreePlayUI
 var _pause_panel: PanelContainer
 var _pause_settings_panel: PanelContainer
 var _home_stand_anchor: Node3D
@@ -544,10 +547,10 @@ func _sync_fp_arms(show_arms: bool) -> void:
 				if ap != null:
 					for cand in ap.get_animation_list():
 						if str(cand).to_lower().contains("guitar_play"):
-							var res := ap.get_animation(cand)
-							if res != null:
-								res.loop_mode = Animation.LOOP_LINEAR
+							# Hold steady anatomical playing pose instead of continuous idle arm motion
 							ap.play(cand, 0.0)
+							ap.seek(0.0, true)
+							ap.pause()
 							break
 		# Subtle leather guitar strap running in camera/anchor space from upper strap horn back over left shoulder
 		var strap_m: Material = PBRMaterials.get_preset("leather") if GameState.realism_mode else _mat(Color(0.11, 0.08, 0.07), 0.78, 0.0)
@@ -889,7 +892,18 @@ func _build_pause_menu() -> void:
 		_pause_panel.visible = false
 		_player.set_ui_locked(false)
 	)
-	_add_pause_btn(pv, "Settings", func() -> void:
+	_add_pause_btn(pv, "Guitar Free Play Studio", func() -> void:
+		_pause_panel.visible = false
+		if _free_play_ui == null:
+			_free_play_ui = FreePlayUI.new()
+			_free_play_ui.closed.connect(func() -> void:
+				_player.set_ui_locked(false)
+			)
+			_hud.add_child(_free_play_ui)
+		_free_play_ui.visible = true
+		_player.set_ui_locked(true)
+	)
+	_add_pause_btn(pv, "Settings & Time of Day", func() -> void:
 		_pause_panel.visible = false
 		_pause_settings_panel.visible = true
 	)
@@ -926,8 +940,8 @@ func _build_pause_menu() -> void:
 	_pause_settings_panel.anchor_bottom = 0.5
 	_pause_settings_panel.offset_left = -210
 	_pause_settings_panel.offset_right = 210
-	_pause_settings_panel.offset_top = -195
-	_pause_settings_panel.offset_bottom = 195
+	_pause_settings_panel.offset_top = -245
+	_pause_settings_panel.offset_bottom = 245
 	_pause_settings_panel.add_theme_stylebox_override("panel", style)
 	_pause_settings_panel.visible = false
 	_hud.add_child(_pause_settings_panel)
@@ -1003,6 +1017,26 @@ func _build_pause_menu() -> void:
 	hints.text = "Navigation Guidance & Hints [G]"
 	hints.button_pressed = GameState.show_hints
 	sv.add_child(hints)
+
+	var tod_opt := OptionButton.new()
+	for idx in range(DayNightCycle.PRESETS.size()):
+		tod_opt.add_item("Sky: " + str(DayNightCycle.PRESETS[idx]["label"]), idx)
+	tod_opt.selected = 4 # Afternoon default
+	tod_opt.item_selected.connect(func(idx: int) -> void:
+		if _day_night != null and idx >= 0 and idx < DayNightCycle.PRESETS.size():
+			_day_night.set_preset(str(DayNightCycle.PRESETS[idx]["id"]))
+	)
+	sv.add_child(_lbl("Time of Day (Visual Atmosphere)"))
+	sv.add_child(tod_opt)
+
+	var pause_tod := CheckButton.new()
+	pause_tod.text = "Pause Day/Night Cycle"
+	pause_tod.button_pressed = false
+	pause_tod.toggled.connect(func(on: bool) -> void:
+		if _day_night != null:
+			_day_night.paused = on
+	)
+	sv.add_child(pause_tod)
 
 	var back := Button.new()
 	back.text = "Apply & Back"
@@ -1082,6 +1116,28 @@ func _setup_lighting() -> void:
 	_sun.light_color = Color(1.0, 0.95, 0.86)
 	add_child(_sun)
 	_apply_graphics_preset()
+
+	# Warm streetlight pools driven dynamically by DayNightCycle at dusk & night
+	for lp in [
+		Vector3(-9.5, 4.2, 2.2),
+		Vector3(2.0, 4.2, 2.2),
+		Vector3(12.5, 4.2, 2.2),
+		Vector3(1.5, 4.2, 18.2),
+		Vector3(-1.5, 4.2, 27.6),
+	]:
+		var sl := OmniLight3D.new()
+		sl.position = lp
+		sl.light_color = Color(1.0, 0.78, 0.48)
+		sl.light_energy = 0.0
+		sl.omni_range = 12.0
+		add_child(sl)
+		_street_lights.append(sl)
+
+	# Dynamic Day & Night Sky Controller (Rayleigh/Mie scattering, sun/moon/stars/clouds)
+	_day_night = DayNightCycle.new()
+	_day_night.name = "DayNightCycle"
+	add_child(_day_night)
+	_day_night.setup(e, _sun, _street_lights)
 
 	# Reflection probes for glossy showroom guitars/lacquer & university studio
 	for rp_cfg in [

@@ -73,6 +73,11 @@ func _process(_delta: float) -> void:
 		_tuning_player.volume_db = linear_to_db(maxf(vol, 0.0001))
 	_fill_ambient()
 	_fill_tuning_tone()
+	if not _strum_queue.is_empty():
+		var now_s := Time.get_ticks_msec() * 0.001
+		while not _strum_queue.is_empty() and float(_strum_queue[0]["t"]) <= now_s:
+			var item: Dictionary = _strum_queue.pop_front()
+			play_guitar_pluck(float(item["f"]), float(item["b"]))
 
 
 func start_tuning_tone(freq: float) -> void:
@@ -153,17 +158,74 @@ func play_purchase() -> void:
 	_push_chord([329.63, 415.30, 493.88, 659.25], 0.36, 0.22)
 
 
+var amp_mode: String = "clean" # clean | acoustic | overdrive | high_gain
+var tone_knob: float = 0.65 # 0.0 warm .. 1.0 bright
+var _strum_queue: Array[Dictionary] = []
+
+
+func set_amp_mode(mode_id: String) -> void:
+	amp_mode = mode_id
+
+
+func set_tone(val: float) -> void:
+	tone_knob = clampf(val, 0.0, 1.0)
+
+
+func play_metronome(accent: bool = false) -> void:
+	_push_tone(1100.0 if accent else 760.0, 0.025, 0.22 if accent else 0.14, false)
+
+
+func play_guitar_chord(freqs: Array, upstroke: bool = false, brightness: float = 0.58) -> void:
+	var ordered := freqs.duplicate()
+	if upstroke:
+		ordered.reverse()
+	var now_s := Time.get_ticks_msec() * 0.001
+	var spacing := 0.026
+	for idx in range(ordered.size()):
+		var f := float(ordered[idx])
+		if f > 20.0:
+			_strum_queue.append({"t": now_s + idx * spacing, "f": f, "b": brightness})
+
+
 func play_guitar_pluck(freq: float = 246.94, brightness: float = 0.52) -> void:
 	var playback := _sfx_player.get_stream_playback() as AudioStreamGeneratorPlayback
 	if playback == null:
 		return
-	var count := mini(int(0.34 * _sample_rate), playback.get_frames_available())
+	var clamped_f := clampf(freq, 65.0, 1400.0)
+	var period := maxi(8, int(round(_sample_rate / clamped_f)))
+	var buf := PackedFloat32Array()
+	buf.resize(period)
+	# Seed waveguide delay line with pick excitation shaped by tone & pickup brightness
+	var bright := clampf(brightness * 0.6 + tone_knob * 0.4, 0.12, 0.96)
+	var prev_noise := 0.0
+	for i in range(period):
+		var raw := randf_range(-1.0, 1.0)
+		var shaped := lerpf(prev_noise, raw, bright)
+		prev_noise = shaped
+		buf[i] = shaped
+
+	var dur := 0.62 if amp_mode == "acoustic" else 0.52
+	var count := mini(int(dur * _sample_rate), playback.get_frames_available())
+	var decay := 0.9965 if amp_mode == "acoustic" else (0.9955 if amp_mode == "clean" else 0.9972)
+	var drive := 1.0
+	if amp_mode == "overdrive":
+		drive = 2.6
+	elif amp_mode == "high_gain":
+		drive = 5.4
+	var ptr := 0
+	var prev_out := 0.0
+	var body_lp := 0.30 + bright * 0.48
 	for i in range(count):
-		var phase := TAU * freq * float(i) / _sample_rate
-		var envelope := exp(-4.2 * float(i) / maxf(float(count), 1.0))
-		var attack := minf(1.0, float(i) / 40.0)
-		var wave := sin(phase) + brightness * (0.8 * sin(2.0 * phase) + 0.43 * sin(3.0 * phase))
-		var sample := wave * envelope * attack * 0.17
+		var cur := buf[ptr]
+		var nxt := buf[(ptr + 1) % period]
+		var filtered := 0.5 * (cur + nxt) * decay
+		buf[ptr] = filtered
+		ptr = (ptr + 1) % period
+		var out := lerpf(prev_out, cur, body_lp)
+		prev_out = out
+		var sample := tanh(out * drive) * (0.28 if drive > 1.5 else 0.36)
+		var env := minf(1.0, float(i) / 14.0) * exp(-2.4 * float(i) / maxf(float(count), 1.0))
+		sample *= env
 		playback.push_frame(Vector2(sample, sample))
 
 

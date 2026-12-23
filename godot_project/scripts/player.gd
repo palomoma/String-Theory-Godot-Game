@@ -250,9 +250,13 @@ func _physics_process(delta: float) -> void:
 
 	_camera.position.y = lerpf(_camera.position.y, _base_cam_y + bob_y + _cam_step_offset, clampf(18.0 * delta, 0.0, 1.0))
 	if _hand_anchor != null:
-		var sway_mult := 0.0 if GameState.reduced_motion else GameState.sway_intensity
-		var breath := sin(Time.get_ticks_msec() * 0.0014) * 0.004 * sway_mult
-		_hand_anchor.position.y = lerpf(_hand_anchor.position.y, -0.32 + bob_y * 0.25 * sway_mult + breath, clampf(10.0 * delta, 0.0, 1.0))
+		if _carried_kind == "guitar":
+			# Keep guitar and hands steady while holding the instrument
+			_hand_anchor.position.y = lerpf(_hand_anchor.position.y, -0.32, clampf(14.0 * delta, 0.0, 1.0))
+		else:
+			var sway_mult := 0.0 if GameState.reduced_motion else GameState.sway_intensity
+			var breath := sin(Time.get_ticks_msec() * 0.0014) * 0.003 * sway_mult
+			_hand_anchor.position.y = lerpf(_hand_anchor.position.y, -0.32 + bob_y * 0.22 * sway_mult + breath, clampf(10.0 * delta, 0.0, 1.0))
 	_update_interaction_ray()
 
 
